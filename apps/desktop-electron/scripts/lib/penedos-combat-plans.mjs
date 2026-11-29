@@ -7,7 +7,7 @@ const stateRange = (id, source, fromFrame, toFrame, min, max = min) => ({
   id, source, fromFrame, toFrame, sample: 'all', min, max
 });
 
-export function createPenedosCombatPlans(common, platformer, room, eventVariables) {
+export function createPenedosCombatPlans(common, platformer, room, eventVariables, campaignEntry = false) {
   const variableOf = (name, op, value) => platformer.scripts?.find(item => item.name === name)?.script
     ?.find(command => command.op === op && (value === undefined || command.value === value))?.variable;
   const health = variableOf('penedos_teste_contato_inimigo', 'add_variable');
@@ -48,12 +48,15 @@ export function createPenedosCombatPlans(common, platformer, room, eventVariable
   const returnX = manifest.entry.x * 8 + room.player_collision_offset.x;
   const groundY = manifest.entry.y * 8 + room.player_collision_offset.y;
 
-  const dashSequence = approach => [hold('right', approach), hold('right_l', 1), hold('right', 6), hold('idle', 60)];
+  const dashSequence = (approach, settle = 60) =>
+    [hold('right', approach), hold('right_l', 1), hold('right', 6), hold('idle', settle)];
   const dashStart = 54;
   const pass = dashSequence(dashStart);
   const passEnd = frames(pass);
-  const earlyDashStart = 48;
-  const earlyDash = dashSequence(earlyDashStart);
+  // With the map-entry patrol phase, two more approach frames leave the
+  // player within contact distance as the dash expires.
+  const earlyDashStart = campaignEntry ? 50 : 48;
+  const earlyDash = dashSequence(earlyDashStart, campaignEntry ? 58 : 60);
   const earlyDashEnd = frames(earlyDash);
   return {
     'attack-crab': attack([hold('right', 54)], crab, moth),

@@ -1238,6 +1238,37 @@ npm run playtest:epilogue -- /caminho/rom-do-relatorio.gba \
   --replay-save /caminho/qa-epilogo/lighthouse-to-title-save
 ```
 
+### Piloto da campanha completa no mGBA
+
+Use uma exportação de produção do Exemplo GBA com a ROM, seu ELF e
+`export_project.json`. Os pilotos compartilham a ROM indicada no resumo.
+
+```sh
+npm run playtest:campaign -- /caminho/export-campanha /caminho/qa-campanha
+```
+
+O piloto começa com SRAM vazia, passa pelo Novo Jogo, prólogo e Porto, e
+entra em Penedos pelo mapa. Cada chegada da rota principal é produzida
+pelas entradas da etapa anterior. Os cenários alternativos executam a partir
+da mesma chegada. O percurso segue até o título depois do epílogo.
+
+A execução também faz uma travessia guiada com recargas a frio para conferir
+os checkpoints ao longo da campanha. Ela recria o núcleo mGBA, importa a
+SRAM que o jogo gravou e usa Carregar jogo. Verifica os retornos, a
+continuação dos eventos, os itens, a posição e os dados gravados conforme
+o checkpoint. Use `--female` para escolher a protagonista no Novo Jogo.
+
+O `summary.json` agrega os resultados e os logs. Reproduza os cenários
+de uma fase com `explore-gameplay.mjs --replay` e as recargas do epílogo
+com `explore-epilogue.mjs --replay-save`. O arquivo da abertura e o da
+travessia com checkpoints guardam somente as entradas agrupadas, a SRAM
+usada nos reinícios e os hashes para conferir o ponto de parada.
+
+```sh
+node scripts/playtest-exemplo-campaign-native.mjs /caminho/rom-do-relatorio.gba \
+  /caminho/qa-campanha/checkpoints --replay-native
+```
+
 ### Contratos, restauração e regressões de ROM
 
 `eventExecutionContract.ts` centraliza a interpretação inicial, duração de espera

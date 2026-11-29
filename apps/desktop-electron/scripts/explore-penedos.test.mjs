@@ -90,7 +90,23 @@ describe('Penedos movement pilot', () => {
     expect(Math.max(...plan.stateChecks.map(check => check.toFrame))).toBe(plan.destination.afterFrame);
   });
 
-  it('rejects a campaign boot, a mismatched room or an incompatible jump button', () => {
+  it('chains the real map entry using controller inputs and shifts the checks with them', () => {
+    const campaign = { ...contract, runtime_dispatch: { initial_runtime: 'menu', initial_room: 0 } };
+    const plans = createPenedosPlans(campaign, eventVariables, motion, { runtimeKind: 1, currentRoom: 1 });
+    const route = plans['entry-to-warehouse'];
+    const direct = createPenedosPlans(contract, eventVariables, motion)['entry-to-warehouse'];
+    const prefix = route.sequence.slice(0, 4);
+    const elapsed = prefix.reduce((frames, step) => frames + step.frames, 0);
+    expect(route.scope).toEqual({ runtimeKind: 1, currentRoom: 1 });
+    expect(route.bootFrames).toBe(0);
+    expect(route.sequence.slice(4)).toEqual(direct.sequence);
+    expect(route.destination.afterFrame).toBe(direct.destination.afterFrame + elapsed);
+    expect(route.stateChecks[0].fromFrame).toBe(direct.stateChecks[0].fromFrame + elapsed);
+    expect(plans['dash-ends-in-contact'].sequence[4]).toEqual({ strategy: 'right', frames: 50 });
+    expect(() => createPenedosPlans(campaign, eventVariables, motion, { runtimeKind: 3, currentRoom: 1 })).toThrow(/Penedos/);
+  });
+
+  it('rejects a campaign boot without an arrival, a mismatched room or an incompatible jump button', () => {
     expect(() => createPenedosPlans({
       ...contract, runtime_dispatch: { ...dispatch, initial_runtime: 'cutscene' }
     })).toThrow(/Penedos/);
