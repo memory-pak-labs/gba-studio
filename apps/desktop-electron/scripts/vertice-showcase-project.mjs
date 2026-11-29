@@ -5620,7 +5620,7 @@ function approvedUsinaBackgroundScene(scene, phase = "exploration") {
           playerDamage: 1,
           enemyDamage: 1,
           rewardItem: 3,
-          rewardQuantity: 1
+          rewardQuantity: 0
         }
       },
       { id: "compass", enabled: true, settings: {} },

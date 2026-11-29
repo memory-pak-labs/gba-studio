@@ -192366,7 +192366,7 @@
                 "playerDamage": 1,
                 "enemyDamage": 1,
                 "rewardItem": 3,
-                "rewardQuantity": 1
+                "rewardQuantity": 0
               }
             },
             {
@@ -239938,7 +239938,7 @@
                 "playerDamage": 1,
                 "enemyDamage": 1,
                 "rewardItem": 3,
-                "rewardQuantity": 1
+                "rewardQuantity": 0
               }
             },
             {

@@ -343,6 +343,18 @@ describe("campanha canônica O Último Farol", () => {
     }
   });
 
+  it("não altera a carta nem antecipa a célula ao vencer a sentinela", () => {
+    const raw = JSON.parse(readFileSync(templateURL, "utf8"));
+    for (const project of [raw, campaignProject()]) {
+      const contract = buildEngineExportProjectContract(project);
+      const dungeon = contract.dungeon_crawler_project;
+      // Dungeon rewards and point-click items share the persistent inventory.
+      expect(dungeon.battle.reward_quantity).toBe(0);
+      const cell = dungeon.rooms.find(room => room.name === "usina_saida").actors.find(actor => actor.cell);
+      expect(cell.on_interact).toContainEqual(expect.objectContaining({ op: "add_inventory_item", quantity: 1 }));
+    }
+  });
+
   it("divide a Usina em exploração, combate e saída até a coleta da célula", () => {
     const project = campaignProject();
 
@@ -519,7 +531,7 @@ describe("campanha canônica O Último Farol", () => {
           playerDamage: 1,
           enemyDamage: 1,
           rewardItem: 3,
-          rewardQuantity: 1
+          rewardQuantity: 0
         }
       }),
       expect.objectContaining({ id: "movement", settings: { depthSprites: true } }),
@@ -572,7 +584,7 @@ describe("campanha canônica O Último Farol", () => {
         player_damage: 1,
         enemy_damage: 1,
         reward_item: 3,
-        reward_quantity: 1
+        reward_quantity: 0
       }
     });
     expect(exported.dungeon_crawler_project.dialogue_ui?.hud_scene_bindings).toEqual(expect.arrayContaining([
