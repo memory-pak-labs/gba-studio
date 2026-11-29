@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { councilCases } from './lib/council-plans.mjs';
 import { armDialogueLayout, armEventVariablesOffset, armShmupLayout } from './lib/arm-event-layout.mjs';
 import { gameplayDevkitArm, verifyGameplayElf } from './lib/gameplay-elf.mjs';
 import { sha256 } from './lib/gameplay-mgba-snapshot.mjs';
@@ -38,17 +39,18 @@ async function stormProbe(rom, elf, templateDir, romSha256) {
 }
 
 async function main() {
-  const { values, positionals } = parseArgs({ options: { case: { type: 'string' } }, allowPositionals: true });
-  if (positionals.length !== 3) throw Error('Uso: npm run playtest:storm -- DIRETORIO_EXPORTADO QA_DO_CONSELHO NOVO_DIRETORIO_DE_QA [--case ID]');
+  const { values, positionals } = parseArgs({ options: { case: { type: 'string' }, 'council-case': { type: 'string' } }, allowPositionals: true });
+  if (positionals.length !== 3) throw Error('Uso: npm run playtest:storm -- DIRETORIO_EXPORTADO QA_DO_CONSELHO NOVO_DIRETORIO_DE_QA [--case ID] [--council-case ID]');
   if (values.case !== undefined && !stormCases.includes(values.case)) throw Error('Cenário desconhecido. Opções: ' + stormCases.join(', '));
+  const source = values['council-case'] ?? 'protect-coast';
+  if (!councilCases.includes(source)) throw Error('Cenário do Conselho desconhecido: ' + source);
   const [exportDir, councilOutput, output] = positionals.map(name => resolve(name));
   const { contract, romFile, romBytes, elf } = await readGameplayExport(exportDir);
   const data = stormContract(contract);
   const summary = JSON.parse(await readFile(join(councilOutput, 'summary.json'), 'utf8'));
-  const source = 'protect-coast';
   if (summary.scene !== 'conselho_guardia' || typeof summary.rom !== 'string' || basename(summary.rom) !== romFile
     || !summary.cases?.some(test => test.id === source && test.status === 'passed' && test.replay === source)) {
-    throw Error('É necessária a chegada aprovada à Tempestade pelo pacto de proteção da costa.');
+    throw Error('É necessária a chegada aprovada à Tempestade pelo cenário do Conselho: ' + source);
   }
   const initialDirectory = join(councilOutput, source, 'arrival');
   const initial = JSON.parse(await readFile(join(initialDirectory, 'initial.json'), 'utf8'));

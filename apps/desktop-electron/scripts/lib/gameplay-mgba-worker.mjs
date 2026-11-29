@@ -23,6 +23,7 @@ try {
   const ptr=core._malloc(rom.length);
   try{core.HEAPU8.set(rom,ptr);if(core._gba_load_rom(ptr,rom.length)!==1)throw Error('rom-load');}finally{core._free(ptr);}
   const motion = plan.eventVariables?.platformerMotion;
+  const menu = plan.scope.runtimeKind === 3 ? plan.eventVariables?.menu : undefined;
   const pointClick = plan.eventVariables?.pointClick;
   const iso = plan.eventVariables?.isometric;
   const dungeon = plan.eventVariables?.dungeon;
@@ -31,7 +32,8 @@ try {
   const battle = plan.eventVariables?.battleRpg;
   const luta = plan.eventVariables?.luta;
   const racing = plan.eventVariables?.racing;
-  const dialogueProbe = plan.scope.runtimeKind === 2 ? iso : plan.scope.runtimeKind === 9 ? novel
+  const dialogueProbe = plan.scope.runtimeKind === 3 ? menu
+    : plan.scope.runtimeKind === 2 ? iso : plan.scope.runtimeKind === 9 ? novel
     : plan.scope.runtimeKind === 4 ? shmup : plan.scope.runtimeKind === 11 ? battle
       : plan.scope.runtimeKind === 12 ? luta : pointClick;
   const inventoryIndexes = [...new Set((plan.stateChecks ?? [])
@@ -59,7 +61,7 @@ try {
         time: readText(racing.board.time), best: readText(racing.board.best),
         place: readText(racing.board.place), medal: readText(racing.board.medal) } };
     }
-    if (!telemetry || (!extendedIndexes.length && !motion && !pointClick && !iso && !dungeon && !novel && !shmup && !battle && !luta && !racing)
+    if (!telemetry || (!extendedIndexes.length && !motion && !menu && !pointClick && !iso && !dungeon && !novel && !shmup && !battle && !luta && !racing)
       || telemetry.runtimeKind !== plan.scope.runtimeKind || telemetry.currentRoom !== plan.scope.currentRoom) return telemetry;
     const extendedVariables = Object.fromEntries(extendedIndexes.map(index =>
       [index, readWord(plan.eventVariables.address + index * 4)]));
@@ -76,6 +78,7 @@ try {
       [index, readWord(inventoryProbe.inventory + index * 4)]));
     return { ...telemetry, ...(extendedIndexes.length && { extendedVariables }),
       ...(motion && { platformerMotion }), ...(pointClick && { pointClick: { ...dialogue, inventory } }),
+      ...(menu && { menu: { ...dialogue, pageComplete: readByte(menu.pageComplete) } }),
       ...(iso && { isometric: { ...dialogue, height: readWord(iso.height),
         actorX: readWord(iso.actorX), actorY: readWord(iso.actorY) } }),
       ...(battle && { battleRpg: { ...dialogue, inventory, page: readByte(battle.page),

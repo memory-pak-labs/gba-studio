@@ -69,4 +69,5 @@ export async function runGameplayPilot({ scene, output, romFile, romBytes, plans
   });
   console.log(summaryPath);
   process.exitCode = { passed: 0, failed: 1, inconclusive: 2 }[outcome];
+  return { outcome, cases };
 }

@@ -1205,6 +1205,39 @@ node scripts/explore-gameplay.mjs --rom /caminho/rom-do-relatorio.gba \
   --replay /caminho/qa-corrida/race-with-boost --out /caminho/replay-corrida --compact
 ```
 
+### Piloto de jogabilidade no epílogo
+
+Use a chegada `race-with-boost` da Corrida Final com o contrato, o ELF e a
+ROM da mesma exportação.
+
+```sh
+npm run playtest:epilogue -- /caminho/export-campanha /caminho/qa-corrida /caminho/qa-epilogo
+```
+
+O piloto seleciona Continuar no placar (Seguir História), confirma a fala
+correspondente à escolha do Conselho e a fala final, avança com A e acompanha
+o passeio pelo Porto Lumen e Farol até o título. Também verifica o retorno
+antecipado por B no Porto. Nos dois caminhos, inicia outro núcleo mGBA com
+a SRAM gerada, seleciona o espaço automático pelo menu Carregar jogo e
+confirma a campanha concluída, o controle restabelecido e a bateria intacta.
+
+Para cobrir a outra fala do Conselho, execute seu caso `explore-routes` e
+encadeie os pilotos a partir da Tempestade com
+`playtest:storm -- ... --council-case explore-routes`. Use a chegada dessa
+vitória como entrada do epílogo. O piloto lê do save a escolha esperada.
+
+O `summary.json` indica a ROM compartilhada e referencia relatos compactos
+do percurso e da recarga a frio. Preserve essa ROM para reproduzir falhas.
+Os replays da recarga usam somente a SRAM, as entradas e a identidade da ROM
+e do núcleo.
+
+```sh
+node scripts/explore-gameplay.mjs --rom /caminho/rom-do-relatorio.gba \
+  --replay /caminho/qa-epilogo/routes/results-to-port --out /caminho/replay-epilogo --compact
+npm run playtest:epilogue -- /caminho/rom-do-relatorio.gba \
+  --replay-save /caminho/qa-epilogo/lighthouse-to-title-save
+```
+
 ### Contratos, restauração e regressões de ROM
 
 `eventExecutionContract.ts` centraliza a interpretação inicial, duração de espera

@@ -12,19 +12,21 @@ const isStrategy = strategy => typeof strategy === 'string' && Object.hasOwn(STR
 const TELEMETRY_VARIABLE_COUNT = 16;
 const EVENT_VARIABLE_COUNT = 64;
 const INVENTORY_ITEM_COUNT = 16;
+const activeDialogue = state => state.menu ?? state.pointClick ?? state.isometric ?? state.dungeon
+  ?? state.visualNovel ?? state.shmup ?? state.battleRpg ?? state.luta;
 const stateReaders = {
   x: state => state.player?.x,
   y: state => state.player?.y,
   blockedDirections: state => state.collision?.blockedDirectionBits,
   onLadder: state => state.platformerMotion?.onLadder,
   gliding: state => state.platformerMotion?.gliding,
-  dialogueVisible: state => (state.pointClick ?? state.isometric ?? state.dungeon ?? state.visualNovel ?? state.shmup ?? state.battleRpg ?? state.luta)?.dialogueVisible,
-  dialogueKey: state => (state.pointClick ?? state.isometric ?? state.dungeon ?? state.visualNovel ?? state.shmup ?? state.battleRpg ?? state.luta)?.dialogueKey,
+  dialogueVisible: state => activeDialogue(state)?.dialogueVisible,
+  dialogueKey: state => activeDialogue(state)?.dialogueKey,
   isometricHeight: state => state.isometric?.height,
   isometricActorX: state => state.isometric?.actorX,
   isometricActorY: state => state.isometric?.actorY,
   inventory: (state, { index }) => (state.pointClick ?? state.dungeon ?? state.visualNovel ?? state.battleRpg)?.inventory?.[index],
-  dialoguePageComplete: state => state.visualNovel?.pageComplete,
+  dialoguePageComplete: state => (state.menu ?? state.visualNovel)?.pageComplete,
   choiceCount: state => state.visualNovel?.choiceCount,
   selectedChoice: state => state.visualNovel?.selectedChoice,
   firstActorVisible: state => typeof state.firstActor?.visible === 'boolean' ? Number(state.firstActor.visible) : undefined,
@@ -92,8 +94,8 @@ function validRamRead(address, bytes) {
 }
 
 const validWord = address => address % 4 === 0 && validRamRead(address, 4);
-const dialogueProbe = plan => plan.scope.runtimeKind === 5 ? plan.eventVariables?.pointClick
-  : plan.scope.runtimeKind === 2 ? plan.eventVariables?.isometric
+const dialogueProbe = plan => plan.scope.runtimeKind === 3 ? plan.eventVariables?.menu
+  : plan.scope.runtimeKind === 5 ? plan.eventVariables?.pointClick : plan.scope.runtimeKind === 2 ? plan.eventVariables?.isometric
     : plan.scope.runtimeKind === 6 ? plan.eventVariables?.dungeon?.dialogues?.[0]
       : plan.scope.runtimeKind === 9 ? plan.eventVariables?.visualNovel : plan.scope.runtimeKind === 4 ? plan.eventVariables?.shmup
         : plan.scope.runtimeKind === 11 ? plan.eventVariables?.battleRpg
@@ -106,6 +108,7 @@ const inventoryProbe = plan => plan.scope.runtimeKind === 5 ? plan.eventVariable
 function validEventVariables(probe) {
   const address = probe?.address;
   const motion = probe?.platformerMotion;
+  const menu = probe?.menu;
   const pointClick = probe?.pointClick;
   const iso = probe?.isometric;
   const dungeon = probe?.dungeon;
@@ -118,6 +121,8 @@ function validEventVariables(probe) {
     && address % 4 === 0 && validRamRead(address, EVENT_VARIABLE_COUNT * 4)
     && (motion === undefined || (validRamRead(motion?.onLadder, 1) && validRamRead(motion?.gliding, 1)
       && motion.onLadder !== motion.gliding))
+    && (menu === undefined || (validWord(menu?.dialogueKey) && validRamRead(menu.dialogueVisible, 1)
+      && validRamRead(menu.pageComplete, 1)))
     && (pointClick === undefined || (pointClick?.inventory % 4 === 0
       && validRamRead(pointClick.inventory, INVENTORY_ITEM_COUNT * 4)
       && validRamRead(pointClick.dialogueVisible, 1)
@@ -192,7 +197,8 @@ export function validatePlan(plan) {
       || (plan.scope.runtimeKind === 2 && plan.eventVariables?.isometric))
     && (check.source !== 'inventory' || (inventoryProbe(plan) && integer(check.index, 0, INVENTORY_ITEM_COUNT - 1)))
     && (check.relative === undefined || (check.source === 'inventory' && typeof check.relative === 'boolean'))
-    && (!['dialoguePageComplete', 'choiceCount', 'selectedChoice'].includes(check.source)
+    && (check.source !== 'dialoguePageComplete' || dialogueProbe(plan)?.pageComplete !== undefined)
+    && (!['choiceCount', 'selectedChoice'].includes(check.source)
       || (plan.scope.runtimeKind === 9 && plan.eventVariables?.visualNovel))
     && (!['shmupScore', 'shmupLives'].includes(check.source) || (plan.scope.runtimeKind === 4 && plan.eventVariables?.shmup))
     && (!check.source.startsWith('luta') || (plan.scope.runtimeKind === 12 && plan.eventVariables?.luta))
