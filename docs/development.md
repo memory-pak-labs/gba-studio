@@ -1109,6 +1109,31 @@ node scripts/explore-gameplay.mjs --rom /caminho/rom-do-relatorio.gba \
   --replay /caminho/qa-conselho/cancel-and-reselect --out /caminho/replay-conselho --compact
 ```
 
+### Piloto de jogabilidade na Tempestade
+
+Use a chegada `protect-coast` do Conselho com o contrato, o ELF e a ROM da
+mesma exportação. O piloto usa apenas entradas de controle para jogar.
+
+```sh
+npm run playtest:storm -- /caminho/export-campanha /caminho/qa-conselho /caminho/qa-tempestade
+```
+
+A primeira onda confirma a destruição dos dois drones pela pontuação e
+grava a chegada ao chefe. A partir dessa chegada, um caso colide com o
+chefe sem disparar e verifica o dano, a permanência do chefe e a ausência
+do escudo. O outro derrota o chefe com tiros, confirma o diálogo da
+blindagem e verifica a chegada ao Guardião do Relé com o escudo.
+
+Use `--case boss-contact` ou `--case boss-to-relay` para repetir um dos
+casos com sua travessia inicial. O `summary.json` indica a ROM compartilhada.
+Cada replay compacto guarda as entradas, o estado inicial do mGBA e a SRAM
+isolada. Preserve a ROM indicada no resumo para reproduzir uma falha.
+
+```sh
+node scripts/explore-gameplay.mjs --rom /caminho/rom-do-relatorio.gba \
+  --replay /caminho/qa-tempestade/boss-contact --out /caminho/replay-tempestade --compact
+```
+
 ### Contratos, restauração e regressões de ROM
 
 `eventExecutionContract.ts` centraliza a interpretação inicial, duração de espera

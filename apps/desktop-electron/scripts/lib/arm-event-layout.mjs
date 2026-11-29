@@ -65,3 +65,11 @@ export function armEventInventoryOffset(temporaryRoot, devkitarm, include) {
     inventory: 'offsetof(gbs::EventState, inventory)'
   }).inventory;
 }
+
+export function armShmupLayout(temporaryRoot, devkitarm, include) {
+  return armLayout(temporaryRoot, devkitarm, include, 'shmup.hpp', {
+    size: 'sizeof(gbs::ShmupRuntimeState)',
+    score: 'offsetof(gbs::ShmupRuntimeState, score)',
+    lives: 'offsetof(gbs::ShmupRuntimeState, lives)'
+  });
+}

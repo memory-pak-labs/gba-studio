@@ -27,7 +27,9 @@ try {
   const iso = plan.eventVariables?.isometric;
   const dungeon = plan.eventVariables?.dungeon;
   const novel = plan.eventVariables?.visualNovel;
-  const dialogueProbe = plan.scope.runtimeKind === 2 ? iso : plan.scope.runtimeKind === 9 ? novel : pointClick;
+  const shmup = plan.eventVariables?.shmup;
+  const dialogueProbe = plan.scope.runtimeKind === 2 ? iso : plan.scope.runtimeKind === 9 ? novel
+    : plan.scope.runtimeKind === 4 ? shmup : pointClick;
   const inventoryIndexes = [...new Set((plan.stateChecks ?? [])
     .filter(check => check.source === 'inventory').map(check => check.index))];
   const readByte = address => (core._gba_audio_register(address & ~1) >> ((address & 1) * 8)) & 255;
@@ -44,7 +46,7 @@ try {
   }
   function readState() {
     const telemetry = readRuntimeTelemetry(core);
-    if (!telemetry || (!extendedIndexes.length && !motion && !pointClick && !iso && !dungeon && !novel)
+    if (!telemetry || (!extendedIndexes.length && !motion && !pointClick && !iso && !dungeon && !novel && !shmup)
       || telemetry.runtimeKind !== plan.scope.runtimeKind || telemetry.currentRoom !== plan.scope.currentRoom) return telemetry;
     const extendedVariables = Object.fromEntries(extendedIndexes.map(index =>
       [index, readWord(plan.eventVariables.address + index * 4)]));
@@ -63,6 +65,7 @@ try {
       ...(motion && { platformerMotion }), ...(pointClick && { pointClick: { ...dialogue, inventory } }),
       ...(iso && { isometric: { ...dialogue, height: readWord(iso.height),
         actorX: readWord(iso.actorX), actorY: readWord(iso.actorY) } }),
+      ...(shmup && { shmup: { ...dialogue, score: core._gba_audio_register(shmup.score), lives: readByte(shmup.lives) } }),
       ...(dungeon && { dungeon: { ...dialogue, inventory } }),
       ...(novel && { visualNovel: { ...dialogue, inventory,
         pageComplete: readByte(novel.pageComplete), choiceCount: readWord(novel.choiceCount),
