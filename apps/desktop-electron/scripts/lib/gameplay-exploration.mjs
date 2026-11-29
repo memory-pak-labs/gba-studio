@@ -17,6 +17,7 @@ const stateReaders = {
   onLadder: state => state.platformerMotion?.onLadder,
   gliding: state => state.platformerMotion?.gliding,
   dialogueVisible: state => state.pointClick?.dialogueVisible,
+  dialogueKey: state => state.pointClick?.dialogueKey,
   inventory: (state, { index }) => state.pointClick?.inventory?.[index],
   variable: (state, { index }) => index < TELEMETRY_VARIABLE_COUNT
     ? state.variables?.[index]
@@ -68,7 +69,8 @@ function validEventVariables(probe) {
       && motion.onLadder !== motion.gliding))
     && (pointClick === undefined || (pointClick?.inventory % 4 === 0
       && validRamRead(pointClick.inventory, INVENTORY_ITEM_COUNT * 4)
-      && validRamRead(pointClick.dialogueVisible, 1)));
+      && validRamRead(pointClick.dialogueVisible, 1)
+      && (pointClick.dialogueKey === undefined || (pointClick.dialogueKey % 4 === 0 && validRamRead(pointClick.dialogueKey, 4)))));
 }
 
 export function plannedFrameCount(plan) {
@@ -106,11 +108,13 @@ export function validatePlan(plan) {
     validCheckWindow(check, frameCount) && typeof check.source === 'string' && Object.hasOwn(stateReaders, check.source)
     && (check.source !== 'variable' || integer(check.index, 0, variableCount - 1))
     && (!['onLadder', 'gliding'].includes(check.source) || plan.eventVariables?.platformerMotion)
-    && (!['dialogueVisible', 'inventory'].includes(check.source)
+    && (!['dialogueVisible', 'dialogueKey', 'inventory'].includes(check.source)
       || (plan.scope.runtimeKind === 5 && plan.eventVariables?.pointClick))
     && (check.source !== 'inventory' || integer(check.index, 0, INVENTORY_ITEM_COUNT - 1))
     && (!plan.destination || check.id !== 'destination')
-    && validRange(check.min, check.max)
+    && (check.source === 'dialogueKey'
+      ? plan.eventVariables?.pointClick?.dialogueKey && typeof check.equals === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(check.equals)
+      : validRange(check.min, check.max))
   )) throw new Error('invalid-state-checks');
   if (plan.bounds && (!['minX','maxX','minY','maxY'].every(k => Number.isFinite(plan.bounds[k])) || plan.bounds.minX > plan.bounds.maxX || plan.bounds.minY > plan.bounds.maxY)) throw new Error('invalid-bounds');
   if (plan.objective && !validObjective(plan.objective)) throw new Error('invalid-objective');
@@ -125,16 +129,23 @@ function auditCheck(plan, trace, check, read, min, max, relative) {
     || window.at(-1).frame <= window[0].frame) return { id, status: 'inconclusive' };
 
   const values = window.map(state => read(state, check));
-  if (!values.every(Number.isFinite)) return { id, status: 'inconclusive' };
+  const keyed = check.source === 'dialogueKey';
+  if (!values.every(keyed ? value => typeof value === 'string' : Number.isFinite)) return { id, status: 'inconclusive' };
   const baseline = relative ? values[0] : 0;
-  const scored = values.slice(1).map(value => value - baseline);
-  const withinRange = value => value >= (min ?? -Infinity) && value <= (max ?? Infinity);
+  const scored = values.slice(1).map(value => keyed ? value : value - baseline);
+  const matches = keyed ? value => value === check.equals
+    : value => value >= (min ?? -Infinity) && value <= (max ?? Infinity);
   const last = scored.at(-1);
-  const firstOutside = sample === 'all' ? scored.findIndex(value => !withinRange(value)) : -1;
+  const firstOutside = sample === 'all' ? scored.findIndex(value => !matches(value)) : -1;
   const passed = sample === 'all' ? firstOutside < 0
-    : sample === 'any' ? scored.some(withinRange) : withinRange(last);
-  const low = Math.min(...scored), high = Math.max(...scored);
-  const observed = relative ? { minDelta: low, maxDelta: high, endDelta: last } : { min: low, max: high, end: last };
+    : sample === 'any' ? scored.some(matches) : matches(last);
+  let observed;
+  if (keyed) {
+    observed = { keys: [...new Set(scored)], end: last };
+  } else {
+    const low = Math.min(...scored), high = Math.max(...scored);
+    observed = relative ? { minDelta: low, maxDelta: high, endDelta: last } : { min: low, max: high, end: last };
+  }
   if (passed) return { id, status: 'passed', observed };
   return { id, status: 'failed', frame: firstOutside < 0 ? toFrame : fromFrame + firstOutside + 1, observed };
 }

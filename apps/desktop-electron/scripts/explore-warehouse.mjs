@@ -38,9 +38,14 @@ async function main() {
     return matches[0].address;
   };
   const state = address('event_state', event.size);
+  const dialogueState = address('dialogue', dialogue.size);
   const eventVariables = {
     address: state + event.variables, romSha256,
-    pointClick: { inventory: state + event.inventory, dialogueVisible: address('dialogue', dialogue.size) + dialogue.visible }
+    pointClick: {
+      inventory: state + event.inventory,
+      dialogueVisible: dialogueState + dialogue.visible,
+      dialogueKey: dialogueState + dialogue.key
+    }
   };
   let plans = createWarehousePlans(contract, initial.player, eventVariables);
   if (values.case !== undefined) {

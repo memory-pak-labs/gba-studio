@@ -8,7 +8,7 @@ import createMGBA from "../static/WebPlayer/player/mgba-core.mjs";
 import {
   copyModuleSavedata, inspectSavedataBytes, readRuntimeTelemetry, restoreModuleSavedata
 } from "../static/WebPlayer/player/mgba-direct-player.mjs";
-import { gameplayIdentity, snapshotHashes, snapshotMGBA, writeGameplaySnapshot } from './lib/gameplay-mgba-snapshot.mjs';
+import { gameplayIdentity, snapshotMGBA, writeGameplayArrival } from "./lib/gameplay-mgba-snapshot.mjs";
 import { decodePngRgba, encodePngRgba } from "./lib/png-icons.mjs";
 import { decodeMGBAHardwareVideoState } from "./native-scene-framebuffer-contract.mjs";
 import { playCampaignEvolutions } from "./lib/campaign-evolutions-playthrough.mjs";
@@ -829,12 +829,7 @@ try {
     if (warehouseEntry) {
       assert.equal(nativeVariable(33), 1, "the mechanic activated the mission before the warehouse");
       const initial = snapshotMGBA(core);
-      const directory = path.join(output, "warehouse-entry");
-      mkdirSync(directory, { mode: 0o700 });
-      await writeGameplaySnapshot(directory, initial);
-      writeFileSync(path.join(directory, "initial.json"), JSON.stringify({
-        schema: 1, identity: await gameplayIdentity(rom, wasm), ...snapshotHashes(initial), player: warehouse.player
-      }, null, 2), { flag: "wx", mode: 0o600 });
+      await writeGameplayArrival(path.join(output, "warehouse-entry"), initial, await gameplayIdentity(rom, wasm), warehouse);
     }
     closeNativeDialogue();
     expectMusic("music-before-warehouse-load");

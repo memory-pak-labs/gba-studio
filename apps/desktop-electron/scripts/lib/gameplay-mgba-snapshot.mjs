@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { copyModuleSavedata } from '../../static/WebPlayer/player/mgba-direct-player.mjs';
 
@@ -32,6 +32,15 @@ export async function writeGameplaySnapshot(directory, initial) {
   const options = { flag: 'wx', mode: 0o600 };
   await writeFile(join(directory, 'initial.state'), initial.state, options);
   await writeFile(join(directory, 'initial.save'), initial.savedata, options);
+}
+
+export async function writeGameplayArrival(directory, initial, identity, telemetry) {
+  await mkdir(directory, { mode: 0o700 });
+  await writeGameplaySnapshot(directory, initial);
+  const { runtimeKind, currentRoom, player } = telemetry;
+  await writeFile(join(directory, 'initial.json'), JSON.stringify({
+    schema: 1, identity, ...snapshotHashes(initial), scope: { runtimeKind, currentRoom }, player
+  }, null, 2), { flag: 'wx', mode: 0o600 });
 }
 
 export async function readGameplaySnapshot(directory, manifest, identity, source) {

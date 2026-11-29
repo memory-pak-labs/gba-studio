@@ -18,7 +18,7 @@ export async function readGameplayExport(exportDir) {
   return { contract, romFile, romBytes, elf: join(exportDir, 'build', target + '.elf') };
 }
 
-export async function runGameplayPilot({ scene, output, romFile, romBytes, plans, initialDirectory }) {
+export async function runGameplayPilot({ scene, output, romFile, romBytes, plans, initialDirectory, initialDirectories }) {
   await mkdir(output, { mode: 0o700 });
   const rom = join(output, romFile);
   await writeFile(rom, romBytes, { flag: 'wx', mode: 0o600 });
@@ -29,7 +29,8 @@ export async function runGameplayPilot({ scene, output, romFile, romBytes, plans
     const caseOutput = join(output, id);
     await writeFile(planPath, JSON.stringify(plan, null, 2), { flag: 'wx', mode: 0o600 });
     const args = [explorer, '--rom', rom, '--plan', planPath, '--out', caseOutput];
-    if (initialDirectory) args.push('--initial', initialDirectory);
+    const source = initialDirectories?.[id] ?? initialDirectory;
+    if (source) args.push('--initial', source);
     const child = spawnSync(process.execPath, args, {
       encoding: 'utf8', timeout: 55_000
     });

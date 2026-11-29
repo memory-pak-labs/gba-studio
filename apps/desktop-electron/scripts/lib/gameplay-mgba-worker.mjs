@@ -5,7 +5,7 @@ import createMGBA from '../../static/WebPlayer/player/mgba-core.mjs';
 import { readRuntimeTelemetry, restoreModuleSavedata } from '../../static/WebPlayer/player/mgba-direct-player.mjs';
 import { validatePlan, plannedFrameCount, runExploration, replayInputs, auditTrace, confirmFindings } from './gameplay-exploration.mjs';
 import { createGameplayDecisionProvider } from './gameplay-decision-provider.mjs';
-import { gameplayIdentity, readGameplaySnapshot, sha256, snapshotHashes, snapshotMGBA, writeGameplaySnapshot } from './gameplay-mgba-snapshot.mjs';
+import { gameplayIdentity, readGameplaySnapshot, sha256, snapshotHashes, snapshotMGBA, writeGameplayArrival, writeGameplaySnapshot } from './gameplay-mgba-snapshot.mjs';
 const {romPath,out,replayDirectory,plan:rawPlan,initialDirectory,useJev}=workerData;
 let core;
 let recording = false, currentMask = 0;
@@ -28,6 +28,16 @@ try {
     .filter(check => check.source === 'inventory').map(check => check.index))];
   const readByte = address => (core._gba_audio_register(address & ~1) >> ((address & 1) * 8)) & 255;
   const readWord = address => core._gba_audio_register(address) | core._gba_audio_register(address + 2) << 16;
+  const checksDialogueKey = plan.stateChecks?.some(check => check.source === 'dialogueKey');
+  function readDialogueKey() {
+    const pointer = readWord(pointClick.dialogueKey) >>> 0;
+    // The core supplies the live pointer. Authored keys are immutable ASCII in the matching cartridge.
+    const offset = pointer - 0x08000000;
+    if (offset < 0 || offset >= rom.length) return undefined;
+    const bytes = rom.subarray(offset, offset + 65);
+    const end = bytes.indexOf(0);
+    return end < 0 ? undefined : bytes.toString('ascii', 0, end);
+  }
   function readState() {
     const telemetry = readRuntimeTelemetry(core);
     if (!telemetry || (!extendedIndexes.length && !motion && !pointClick)
@@ -35,8 +45,10 @@ try {
     const extendedVariables = Object.fromEntries(extendedIndexes.map(index =>
       [index, readWord(plan.eventVariables.address + index * 4)]));
     const platformerMotion = motion && { onLadder: readByte(motion.onLadder), gliding: readByte(motion.gliding) };
+    const dialogueVisible = pointClick && readByte(pointClick.dialogueVisible);
     const pointClickState = pointClick && {
-      dialogueVisible: readByte(pointClick.dialogueVisible),
+      dialogueVisible,
+      ...(checksDialogueKey && { dialogueKey: dialogueVisible === 1 ? readDialogueKey() : '' }),
       inventory: Object.fromEntries(inventoryIndexes.map(index => [index, readWord(pointClick.inventory + index * 4)]))
     };
     return { ...telemetry, ...(extendedIndexes.length && { extendedVariables }),
@@ -90,6 +102,12 @@ try {
     reproduction:'node scripts/explore-gameplay.mjs --rom SAME_ROM --replay THIS_DIRECTORY --out NEW_DIRECTORY',
     limitations:['Configured invariants require human validation of coordinate/flag semantics.','No visual, hardware, or release approval.','Missing objective/collision contracts are untested, not passed.']};
   await writeFile(join(out,'report.json'),JSON.stringify(report,null,2),{flag:'wx',mode:0o600});
+  if (plan.destination && result.reproduced && result.stateChecks?.at(-1)?.status === 'passed'
+    && [...(result.movementChecks ?? []), ...result.stateChecks].every(check => check.status === 'passed')
+    && !result.findings.some(finding => finding.status === 'confirmed-invariant')) {
+    // The last controller replay leaves the core at the first accepted destination frame.
+    await writeGameplayArrival(join(out, 'arrival'), adapter.snapshot(), identity, result.replayTrace.at(-1));
+  }
   parentPort.postMessage({ok:true,reproduced:result.reproduced,frames:result.inputs.length,findings:result.findings,movementChecks:result.movementChecks,stateChecks:result.stateChecks,apiCalls:report.apiCalls});
 }catch(error){
   // Do not persist provider errors or arbitrary exception text that may carry credentials.

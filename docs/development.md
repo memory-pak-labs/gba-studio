@@ -1003,6 +1003,31 @@ node scripts/explore-gameplay.mjs --rom /caminho/qa-armazem/exemplo.gba \
   --replay /caminho/qa-armazem/entry-to-observatory --out /caminho/replay-armazem
 ```
 
+### Piloto de jogabilidade no Observatório do Farol
+
+Rode o piloto do Armazém com esta versão do explorador. Cada rota aprovada
+até o destino grava um estado reprodutível em `arrival/`. Para o Observatório,
+a rota completa do Armazém fornece a entrada com a carta. A saída direta
+fornece a entrada sem a carta. Use o contrato e a ROM da mesma exportação.
+
+```sh
+npm run playtest:observatory -- /caminho/export-campanha /caminho/qa-armazem /caminho/qa-observatorio
+```
+
+A rota `entry-to-market` verifica os dois ajustes do telescópio, a repetição
+com o alinhamento já completo, a pista 314 da mesa e a entrada no Mercado
+Suspenso com a flag de conclusão. As variações verificam a mesa antes de
+completar o alinhamento e depois de chegar sem a carta. A porta permite
+seguir ao Mercado mesmo sem resolver a missão opcional.
+
+Use `--case ID` para selecionar uma rota. O resumo e os replays ficam no
+novo diretório de QA. Para repetir um caso, use a ROM copiada e o mesmo core.
+
+```sh
+node scripts/explore-gameplay.mjs --rom /caminho/qa-observatorio/exemplo.gba \
+  --replay /caminho/qa-observatorio/entry-to-market --out /caminho/replay-observatorio
+```
+
 ### Contratos, restauração e regressões de ROM
 
 `eventExecutionContract.ts` centraliza a interpretação inicial, duração de espera
