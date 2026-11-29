@@ -6,7 +6,16 @@ const projectFixtureTests = [
   "src/renderer/roomsWorkspace.test.tsx",
   "src/shared/sceneAnalysis.test.ts",
   "src/shared/projectCompactOpen.test.ts",
-  "scripts/opening-medium-shot-promotion.test.mjs"
+  "scripts/opening-medium-shot-promotion.test.mjs",
+  "scripts/arena-plans.test.mjs",
+  "scripts/council-plans.test.mjs",
+  "scripts/epilogue-plans.test.mjs",
+  "scripts/market-plans.test.mjs",
+  "scripts/observatory-plans.test.mjs",
+  "scripts/race-plans.test.mjs",
+  "scripts/relay-plans.test.mjs",
+  "scripts/storm-plans.test.mjs",
+  "scripts/usina-plans.test.mjs"
 ];
 
 export default defineConfig({

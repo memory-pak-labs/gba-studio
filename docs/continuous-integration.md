@@ -31,13 +31,12 @@ npm run verify:mgba-web
 node scripts/smoke-electron-welcome.mjs
 ```
 
-A auditoria funcional das 36 cenas roda em `project-integration`, com um worker,
-depois dos testes unitários. Seu limite de 60 segundos e as verificações de
-todas as cenas permanecem iguais; a separação evita concorrência de fixtures
-grandes no Windows. A medição de abertura roda separada dos demais testes e
-antes do build, sem
-outra carga pesada no mesmo job. O build já inclui typecheck. Não existe lint
-dedicado do aplicativo.
+A auditoria funcional das 36 cenas e os planos que exportam o Exemplo GBA
+inteiro rodam em `project-integration`, com um worker, depois dos testes
+unitários. A fila evita que exportações completas concorram pela CPU e pela
+memória. A medição de abertura roda separada dos demais testes e antes do
+build, sem outra carga pesada no mesmo job. O build já inclui typecheck.
+Não existe lint dedicado do aplicativo.
 
 No Linux, o último comando usa `xvfb-run -a`. Antes do teste, o runner prepara
 o helper `chrome-sandbox` da cópia de Electron baixada como
