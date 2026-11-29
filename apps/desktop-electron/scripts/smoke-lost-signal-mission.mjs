@@ -33,7 +33,8 @@ const project = JSON.parse(fs.readFileSync(projectFile));
 const exported = JSON.parse(fs.readFileSync(path.join(exportDir, 'export_project.json')));
 const inventoryIndices = lostSignalInventoryIndices(project);
 const rom = fs.readFileSync(romFile), wasm = fs.readFileSync(new URL('../static/WebPlayer/player/mgba-core.wasm', import.meta.url));
-const nm = spawnSync('/opt/devkitpro/devkitARM/bin/arm-none-eabi-objdump', ['-t','-C',romFile.replace(/\.gba$/,'.elf')], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
+const elfPath = romFile.replace(/\.gba$/, '.elf');
+const nm = spawnSync('/opt/devkitpro/devkitARM/bin/arm-none-eabi-objdump', ['-t','-C',elfPath], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
 assert.equal(nm.status, 0);
 const symbols = nm.stdout.split('\n').flatMap(line => { const m=line.match(/^([\da-f]+)\s+\w\s+.*?\s(\.[\w.]+)\s+([\da-f]+)\s+(.*)$/);return m?[{address:parseInt(m[1],16),size:parseInt(m[3],16),section:m[2],name:m[4]}]:[]; });
 const eventStatesByRuntime=nativeEventStatesByRuntime(symbols);
@@ -55,7 +56,7 @@ const core = await createMGBA({ print() {}, printErr() {}, instantiateWasm(impor
 const audioRecorder=createNativeAudioRecorder(core,output);
 const read16 = a => core._gba_audio_register(a), read32 = a => (read16(a) | read16(a + 2) << 16);
 const hash = data => createHash('sha256').update(data).digest('hex');
-const report = { passed: false, romSha256: hash(rom), captures: [], inputs: [], diagnostics: { layouts, symbols, eventStatesByRuntime, dialogues, modal, eventStates: stateSymbols, layout }, totalFrames: 0 };
+const report = { passed: false, romSha256: hash(rom), elfSha256: hash(fs.readFileSync(elfPath)), captures: [], inputs: [], diagnostics: { layouts, symbols, eventStatesByRuntime, dialogues, modal, eventStates: stateSymbols, layout }, totalFrames: 0 };
 const battleSymbols=runtimeNativeSymbols(symbols,11),battleAddress=battleSymbols.find(s=>s.name.endsWith('::state')&&s.size===layouts.battle.size)?.address,battleMenu=battleSymbols.find(s=>s.name.endsWith('::battle_menu_page'))?.address,battlePrompt=battleSymbols.find(s=>s.name.endsWith('::authored_prompt'))?.address;
 const battleEffect=battleSymbols.find(s=>s.name.endsWith('::effect_position'))?.address;
 report.diagnostics.battle={state:battleAddress,menu:battleMenu,prompt:battlePrompt,effect:battleEffect};

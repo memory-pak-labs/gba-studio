@@ -199,6 +199,41 @@ int main() {
     assert(restored_state.distance_x256 == state.distance_x256);
     assert(restored_state.lap_count == state.lap_count);
     assert(restored_state.elapsed_frames == 3612);
+    // The result hook must continue after its completed SaveGame on a cold load.
+    const gbs::EventCommand result_commands[] {
+        {gbs::EventOp::SetVariable, 11, 1, 0},
+        {gbs::EventOp::SaveGame, 0, 0, 0},
+        {gbs::EventOp::SetVariable, 12, 1, 0}
+    };
+    auto finished_room = room;
+    finished_room.on_victory = {result_commands, 3};
+    auto finished_state = state;
+    finished_state.race_result = static_cast<uint8_t>(gbs::RacingRaceResult::Victory);
+    auto finished_project = project;
+    finished_project.rooms = &finished_room;
+    gbs::EventRunner winning {};
+    gbs::start_event_runner(winning, finished_room.on_victory);
+    gbs::update_event_runner(winning, event_state);
+    assert(event_state.save_request == 1);
+    const auto continuation = gbs::racing_result_save_continuation(finished_room, finished_state, winning);
+    assert(continuation == 2);
+    assert(gbs::racing_result_save_continuation(room, state, winning) == 0);
+    gbs::UniversalSaveData result_save {};
+    assert(gbs::capture_racing_save_data(result_save, 0, finished_state, event_state, 3600, 0, continuation));
+    uint32_t restored_continuation = 0;
+    assert(gbs::apply_racing_save_data(finished_project, result_save, restored_room, restored_state,
+        restored_event_state, &restored_continuation));
+    assert(restored_continuation == continuation);
+    gbs::EventRunner after_save {};
+    assert(gbs::resume_racing_result(finished_room, restored_state, restored_continuation, after_save));
+    assert(!gbs::resume_racing_result(finished_room, restored_state, 1, after_save));
+    gbs::update_event_runner(after_save, restored_event_state);
+    assert(restored_event_state.variables[11] == 1 && restored_event_state.variables[12] == 1);
+    assert(restored_event_state.save_request == 0);
+    assert(gbs::apply_racing_save_data(project, save_data, restored_room, restored_state, restored_event_state,
+        &restored_continuation));
+    assert(restored_continuation == 0);
+
     auto untimed_save=save_data;
     untimed_save.payload_size=offsetof(gbs::RacingRuntimeState,elapsed_frames);
     assert(gbs::apply_racing_save_data(project,untimed_save,restored_room,restored_state,restored_event_state));

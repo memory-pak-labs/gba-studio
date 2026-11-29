@@ -905,6 +905,370 @@ estados de vida/fichas com o framebuffer real. Use a interface em português
 na instância isolada de QA do Play. A validação física do GBA
 continua separada.
 
+### Piloto de jogabilidade em Penedos
+
+Use a exportação com início direto em Penedos produzida por
+`build-platformer-playtest.mjs`. Mantenha juntos o contrato exportado, a ROM
+e o ELF de `build/`. O piloto usa o devkitARM e os headers do Engine Pack da
+exportação para localizar as variáveis de vida, ativação e ficha na RAM.
+O ELF é conferido contra a ROM antes da leitura. Execute o comando abaixo em `apps/desktop-electron`.
+
+```sh
+npm run playtest:penedos -- /caminho/penedos-export /caminho/penedos-piloto
+```
+
+O piloto roda no mGBA local e inicia a cena do zero em cada caso. Ele cobre
+caminhada e parada, variações de salto, bloqueio lateral no limite esquerdo,
+piso sólido e sustentação pela ponte. Com Baixo + A na ponte, ele verifica a
+queda e a perda de um ponto de vida. Antes de ativar o farol, o dano leva
+à entrada. Depois da ativação, o personagem volta ao checkpoint e mantém
+a ficha e a ativação. Sair da cena durante uma rota de dano é uma falha.
+
+Os cenários de combate verificam o ataque com B no caranguejo em terra e na
+mariposa durante o salto. Cada inimigo deve ceder uma ficha só uma vez, mesmo
+depois de outro ataque. A caminhada até o caranguejo testa dano por contato.
+O impulso com L atravessa a patrulha com a vida preservada, conforme a
+configuração da cena. Se o dash acabar com os colisores ainda sobrepostos,
+o dano volta a valer. Outro caso verifica que B não dispara o impulso e que
+o segundo L durante a recarga não reinicia o dash. O mGBA executa as entradas
+do controle e as verificações leem a telemetria ou a RAM localmente.
+
+O caso `entry-to-warehouse` percorre a fase inteira a partir da entrada.
+Ativa o farol, desce e sobe a escada, atravessa os vãos com R e verifica
+a chegada ao Armazém das Marés com o módulo de aderência. As verificações
+leem os estados de escalada e planagem na RAM e conferem os deslocamentos.
+A troca de runtime pode ter quadros sem telemetria de cena. O caso aguarda
+a sala de destino dentro do orçamento e registra falha se a rota completa
+terminar ainda em Penedos, se chegar à sala errada ou sem o módulo.
+
+```sh
+npm run playtest:penedos -- /caminho/penedos-export /caminho/penedos-travessia --case entry-to-warehouse
+```
+
+Use um diretório novo de saída. Ele recebe uma cópia da ROM e o
+`summary.json`, que indica os resultados e caminhos de cada caso.
+Os replays registram o estado inicial, SRAM isolada, entradas por frame
+e identidade da ROM e do core. A localização das variáveis estendidas
+também é guardada no replay. Para rodá-lo, bastam o explorador, o mesmo core,
+a ROM copiada e a pasta do caso. O código de saída é `0` quando os casos
+passam, `1` quando uma condição esperada falha e o replay confirma o
+resultado, ou `2` quando falta evidência para concluir. O relatório
+mantém suspeitas separadas das falhas reproduzíveis.
+
+Durante uma rodada de desenvolvimento, rode só o cenário afetado com
+`--case` e mantenha a saída anterior. Depois de corrigir a causa, gere uma
+nova ROM e execute o mesmo cenário em um novo diretório para comparar.
+Rode o conjunto completo após a correção.
+
+```sh
+npm run playtest:penedos -- /caminho/penedos-export /caminho/penedos-dash --case dash-through-enemy
+```
+
+O comando abaixo repete um caso do resumo com a mesma ROM e o mesmo core.
+
+```sh
+node scripts/explore-gameplay.mjs \
+  --rom /caminho/penedos-piloto/exemplo.gba \
+  --replay /caminho/penedos-piloto/damage-return-to-checkpoint \
+  --out /caminho/penedos-replay
+```
+
+### Piloto de jogabilidade no Armazém das Marés
+
+A partir de `apps/desktop-electron`, gere a ROM do Exemplo GBA com início no
+título. A rota nativa ativa a missão com a mecânica, percorre Penedos e grava
+o estado do mGBA e a SRAM isolada na entrada do Armazém, com a mensagem do
+módulo ainda aberta. Conserve o ELF e o contrato da mesma exportação.
+
+```sh
+node scripts/build-showcase-playtest.mjs /caminho/export-campanha
+node scripts/playtest-exemplo-campaign-native.mjs /caminho/export-campanha/build/exemplo.gba /caminho/qa-campanha \
+  --contract=/caminho/export-campanha/export_project.json --warehouse-entry
+npm run playtest:warehouse -- /caminho/export-campanha /caminho/qa-campanha /caminho/qa-armazem
+```
+
+Cada caso restaura a mesma entrada. A rota completa fecha a mensagem de
+chegada, examina a carta, abre o baú, ouve o rádio e usa a porta do Observatório.
+O piloto verifica se o cursor fica parado durante o diálogo, as quantidades
+no inventário e a flag de conclusão na sala de destino. As outras rotas
+testam o baú antes da carta, a coleta única ao revisitar os objetos, a saída
+direta e os limites do cursor com um clique em área vazia.
+
+Use `--case entry-to-observatory` para repetir só a rota completa. O
+`summary.json` lista o resultado e o diretório de evidências de cada caso.
+Repita um replay com a ROM copiada e o mesmo core, em um diretório novo.
+
+```sh
+node scripts/explore-gameplay.mjs --rom /caminho/qa-armazem/exemplo.gba \
+  --replay /caminho/qa-armazem/entry-to-observatory --out /caminho/replay-armazem
+```
+
+### Piloto de jogabilidade no Observatório do Farol
+
+Rode o piloto do Armazém com esta versão do explorador. Cada rota aprovada
+até o destino grava um estado reprodutível em `arrival/`. Para o Observatório,
+a rota completa do Armazém fornece a entrada com a carta. A saída direta
+fornece a entrada sem a carta. Use o contrato e a ROM da mesma exportação.
+
+```sh
+npm run playtest:observatory -- /caminho/export-campanha /caminho/qa-armazem /caminho/qa-observatorio
+```
+
+A rota `entry-to-market` verifica os dois ajustes do telescópio, a repetição
+com o alinhamento já completo, a pista 314 da mesa e a entrada no Mercado
+Suspenso com a flag de conclusão. As variações verificam a mesa antes de
+completar o alinhamento e depois de chegar sem a carta. A porta permite
+seguir ao Mercado mesmo sem resolver a missão opcional.
+
+Use `--case ID` para selecionar uma rota. O resumo e os replays ficam no
+novo diretório de QA. Para repetir um caso, use a ROM copiada e o mesmo core.
+
+```sh
+node scripts/explore-gameplay.mjs --rom /caminho/qa-observatorio/exemplo.gba \
+  --replay /caminho/qa-observatorio/entry-to-market --out /caminho/replay-observatorio
+```
+
+### Piloto de jogabilidade no Mercado Suspenso
+
+Use a saída `entry-to-market` do piloto do Observatório com a ROM, o ELF e o
+contrato da mesma exportação. O piloto do Mercado restaura a chegada real
+em cada caso e lê as posições na ROM sem alterar o estado do jogo.
+
+```sh
+npm run playtest:market -- /caminho/export-campanha /caminho/qa-observatorio /caminho/qa-mercado
+```
+
+A rota `entry-to-plant` registra a carga, confirma que o guarda desocupa a
+passagem uma única vez, sobe ao deck superior e chega à Usina Submersa.
+`exit-before-cargo` usa B para selecionar a porta e confirma o bloqueio
+antes da entrega. `guard-after-cargo` verifica a fala do guarda depois do
+registro. Os comandos de movimento foram medidos na rota isométrica do
+exemplo. O relatório verifica a posição e a altura nos pontos de interação.
+
+Use `--case ID` para rodar só um caso. O `summary.json` lista os replays
+gravados e o diretório `arrival/` da rota aprovada contém a entrada da Usina.
+
+```sh
+node scripts/explore-gameplay.mjs --rom /caminho/qa-mercado/exemplo.gba \
+  --replay /caminho/qa-mercado/entry-to-plant --out /caminho/replay-mercado
+```
+
+### Piloto de jogabilidade na Usina Submersa
+
+Use o checkpoint `entry-to-plant` do Mercado, com o contrato e o ELF da mesma
+exportação. A Usina reutiliza a ROM do Mercado e executa três trechos
+encadeados. Cada chegada aprovada fornece a entrada do trecho seguinte.
+
+```sh
+npm run playtest:usina -- /caminho/export-campanha /caminho/qa-mercado /caminho/qa-usina
+```
+
+A rota principal abre as válvulas na ordem correta, derrota a sentinela,
+recolhe a célula uma única vez e chega ao Conselho Guardia. Outras rotas
+conferem o reset por ordem errada, o bloqueio enquanto a sentinela está viva
+e a porta sem a célula. Use `--case ID` para executar um caso e os trechos
+necessários para chegar a ele.
+
+O `summary.json` informa o caminho da ROM relativa à saída de QA. Os
+relatórios compactos da Usina registram verificações e telemetria de entrada
+e saída. Cada replay guarda os hashes, as entradas e o estado inicial com
+SRAM. O replay pode gerar a telemetria completa por quadro em outro diretório.
+
+```sh
+node scripts/explore-gameplay.mjs --rom /caminho/rom-do-relatorio.gba \
+  --replay /caminho/qa-usina/sentinel-to-cell --out /caminho/replay-usina --compact
+```
+
+Use `--compact` também nos pilotos do Armazém, Observatório e Mercado para
+reutilizar a ROM exportada e reduzir os relatórios. Preserve a ROM indicada
+no resumo para poder repetir os replays.
+
+### Piloto de jogabilidade no Conselho Guardia
+
+Use a chegada `cell-to-council` do piloto da Usina com o contrato e o ELF da
+mesma exportação. Os casos restauram essa chegada e compartilham a ROM
+indicada no resumo da Usina.
+
+```sh
+npm run playtest:council -- /caminho/export-campanha /caminho/qa-usina /caminho/qa-conselho
+```
+
+O piloto verifica a fala inicial de Nara, a abertura e a navegação das duas
+opções, o cancelamento e a confirmação. Os casos cobrem proteger a costa,
+explorar novas rotas e reabrir a seleção após cancelar. Cada pacto concede
+sua recompensa uma única vez, registra a aliança e entra na primeira onda
+da Tempestade. Manter A pressionado para avançar a fala deixa a decisão
+pendente até uma nova confirmação.
+
+Use `--case ID` para repetir apenas um caminho. O `summary.json` informa
+a ROM e os replays compactos. A chegada à Tempestade fica em `arrival/`
+no diretório de cada caso aprovado.
+
+```sh
+node scripts/explore-gameplay.mjs --rom /caminho/rom-do-relatorio.gba \
+  --replay /caminho/qa-conselho/cancel-and-reselect --out /caminho/replay-conselho --compact
+```
+
+### Piloto de jogabilidade na Tempestade
+
+Use a chegada `protect-coast` do Conselho com o contrato, o ELF e a ROM da
+mesma exportação. O piloto usa apenas entradas de controle para jogar.
+
+```sh
+npm run playtest:storm -- /caminho/export-campanha /caminho/qa-conselho /caminho/qa-tempestade
+```
+
+A primeira onda confirma a destruição dos dois drones pela pontuação e
+grava a chegada ao chefe. A partir dessa chegada, um caso colide com o
+chefe sem disparar e verifica o dano, a permanência do chefe e a ausência
+do escudo. O outro derrota o chefe com tiros, confirma o diálogo da
+blindagem e verifica a chegada ao Guardião do Relé com o escudo.
+
+Use `--case boss-contact` ou `--case boss-to-relay` para repetir um dos
+casos com sua travessia inicial. O `summary.json` indica a ROM compartilhada.
+Cada replay compacto guarda as entradas, o estado inicial do mGBA e a SRAM
+isolada. Preserve a ROM indicada no resumo para reproduzir uma falha.
+
+```sh
+node scripts/explore-gameplay.mjs --rom /caminho/rom-do-relatorio.gba \
+  --replay /caminho/qa-tempestade/boss-contact --out /caminho/replay-tempestade --compact
+```
+
+### Piloto de jogabilidade no Guardião do Relé
+
+Use a chegada `boss-to-relay` da Tempestade com o contrato, o ELF e a ROM
+da mesma exportação.
+
+```sh
+npm run playtest:relay -- /caminho/export-campanha /caminho/qa-tempestade /caminho/qa-rele
+```
+
+O caso `cancel-and-full-health` verifica o retorno por B e uma tentativa
+de cura com HP cheio. O caso `victory-to-arena` confirma ataque, resposta
+do Guardião, troca de integrante, cura direcionada, defesa e técnica de
+Nara. Após a vitória, verifica a recompensa de combate, o crédito das
+moedas na carteira, a reativação do Relé e a chegada à Arena de Arrancada.
+
+Use `--case ID` para executar um só caso. O `summary.json` aponta para a
+ROM compartilhada. Cada replay compacto guarda o estado inicial, a SRAM
+isolada e as entradas de controle.
+
+```sh
+node scripts/explore-gameplay.mjs --rom /caminho/rom-do-relatorio.gba \
+  --replay /caminho/qa-rele/victory-to-arena --out /caminho/replay-rele --compact
+```
+
+### Piloto de jogabilidade na Arena de Arrancada
+
+Use a chegada `victory-to-arena` do Guardião do Relé com o contrato, o ELF
+e a ROM da mesma exportação.
+
+```sh
+npm run playtest:arena -- /caminho/export-campanha /caminho/qa-rele /caminho/qa-arena
+```
+
+O piloto verifica soco, chute e especial de Nara, a redução de dano ao
+defender e o contra-ataque com R. O percurso principal vence duas rodadas.
+Uma variação perde a primeira rodada e vence as duas seguintes. Ambos
+confirmam que o propulsor só é concedido na vitória da luta e que a saída
+leva à preparação da Corrida Final com o módulo.
+
+Use `--case ID` para executar um único cenário. O `summary.json` aponta
+para a ROM compartilhada. Cada replay compacto guarda o estado inicial,
+a SRAM isolada e as entradas de controle.
+
+```sh
+node scripts/explore-gameplay.mjs --rom /caminho/rom-do-relatorio.gba \
+  --replay /caminho/qa-arena/comeback-to-preparation --out /caminho/replay-arena --compact
+```
+
+### Piloto de jogabilidade na Corrida Final
+
+Use a chegada `two-rounds-to-preparation` da Arena com o contrato, o ELF e
+a ROM da mesma exportação.
+
+```sh
+npm run playtest:race -- /caminho/export-campanha /caminho/qa-arena /caminho/qa-corrida
+```
+
+O piloto seleciona Farol na preparação e completa as três voltas com e
+sem propulsor. Verifica a sequência dos quatro checkpoints em cada volta,
+o gasto de uma carga por ativação com L, a recarga até três, a tentativa
+sem carga, a velocidade e o placar de chegada.
+
+Use `--case race-with-boost` ou `--case race-without-boost` para executar
+um percurso com a largada como pré-requisito. A direção acompanha o
+traçado exportado e os replays gravam as entradas exatas em modo compacto.
+
+```sh
+node scripts/explore-gameplay.mjs --rom /caminho/rom-do-relatorio.gba \
+  --replay /caminho/qa-corrida/race-with-boost --out /caminho/replay-corrida --compact
+```
+
+### Piloto de jogabilidade no epílogo
+
+Use a chegada `race-with-boost` da Corrida Final com o contrato, o ELF e a
+ROM da mesma exportação.
+
+```sh
+npm run playtest:epilogue -- /caminho/export-campanha /caminho/qa-corrida /caminho/qa-epilogo
+```
+
+O piloto seleciona Continuar no placar (Seguir História), confirma a fala
+correspondente à escolha do Conselho e a fala final, avança com A e acompanha
+o passeio pelo Porto Lumen e Farol até o título. Também verifica o retorno
+antecipado por B no Porto. Nos dois caminhos, inicia outro núcleo mGBA com
+a SRAM gerada, seleciona o espaço automático pelo menu Carregar jogo e
+confirma a campanha concluída, o controle restabelecido e a bateria intacta.
+
+Para cobrir a outra fala do Conselho, execute seu caso `explore-routes` e
+encadeie os pilotos a partir da Tempestade com
+`playtest:storm -- ... --council-case explore-routes`. Use a chegada dessa
+vitória como entrada do epílogo. O piloto lê do save a escolha esperada.
+
+O `summary.json` indica a ROM compartilhada e referencia relatos compactos
+do percurso e da recarga a frio. Preserve essa ROM para reproduzir falhas.
+Os replays da recarga usam somente a SRAM, as entradas e a identidade da ROM
+e do núcleo.
+
+```sh
+node scripts/explore-gameplay.mjs --rom /caminho/rom-do-relatorio.gba \
+  --replay /caminho/qa-epilogo/routes/results-to-port --out /caminho/replay-epilogo --compact
+npm run playtest:epilogue -- /caminho/rom-do-relatorio.gba \
+  --replay-save /caminho/qa-epilogo/lighthouse-to-title-save
+```
+
+### Piloto da campanha completa no mGBA
+
+Use uma exportação de produção do Exemplo GBA com a ROM, seu ELF e
+`export_project.json`. Os pilotos compartilham a ROM indicada no resumo.
+
+```sh
+npm run playtest:campaign -- /caminho/export-campanha /caminho/qa-campanha
+```
+
+O piloto começa com SRAM vazia, passa pelo Novo Jogo, prólogo e Porto, e
+entra em Penedos pelo mapa. Cada chegada da rota principal é produzida
+pelas entradas da etapa anterior. Os cenários alternativos executam a partir
+da mesma chegada. O percurso segue até o título depois do epílogo.
+
+A execução também faz uma travessia guiada com recargas a frio para conferir
+os checkpoints ao longo da campanha. Ela recria o núcleo mGBA, importa a
+SRAM que o jogo gravou e usa Carregar jogo. Verifica os retornos, a
+continuação dos eventos, os itens, a posição e os dados gravados conforme
+o checkpoint. Use `--female` para escolher a protagonista no Novo Jogo.
+
+O `summary.json` agrega os resultados e os logs. Reproduza os cenários
+de uma fase com `explore-gameplay.mjs --replay` e as recargas do epílogo
+com `explore-epilogue.mjs --replay-save`. O arquivo da abertura e o da
+travessia com checkpoints guardam somente as entradas agrupadas, a SRAM
+usada nos reinícios e os hashes para conferir o ponto de parada.
+
+```sh
+node scripts/playtest-exemplo-campaign-native.mjs /caminho/rom-do-relatorio.gba \
+  /caminho/qa-campanha/checkpoints --replay-native
+```
+
 ### Contratos, restauração e regressões de ROM
 
 `eventExecutionContract.ts` centraliza a interpretação inicial, duração de espera

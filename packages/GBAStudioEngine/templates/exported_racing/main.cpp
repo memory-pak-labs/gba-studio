@@ -388,12 +388,14 @@ bool persist_racing_runtime_state(int slot_index) {
         return false;
     }
     gbs::UniversalSaveData save_data {};
+    const auto resume_index = gbs::racing_result_save_continuation(
+        project.rooms[current_room_index], runtime_state, runtime_event_runner);
     if (!gbs::capture_racing_save_data(
             save_data,
             current_room_index,
             runtime_state,
             event_state,
-            gbs::frame_count())) {
+            gbs::frame_count(), 0, resume_index)) {
         return false;
     }
     ++runtime_save_sequence;
@@ -427,6 +429,7 @@ bool restore_racing_runtime_state(int slot_index) {
     }
     gbs::UniversalSaveData save_data {};
     size_t bytes_read = 0;
+    uint32_t resume_index = 0;
     if (gbs::read_save_slot_record(
             gbastudio_racing_project::save_bank,
             static_cast<size_t>(slot_index),
@@ -440,9 +443,16 @@ bool restore_racing_runtime_state(int slot_index) {
             save_data,
             current_room_index,
             runtime_state,
-            event_state)) {
+            event_state,
+            &resume_index)) {
         return false;
     }
+    gbs::stop_event_runner(runtime_event_runner);
+    runtime_event_wait_frames = 0;
+    runtime_script_controls_dialogue = false;
+    race_result_dispatched = gbs::resume_racing_result(
+        project.rooms[current_room_index], runtime_state, resume_index, runtime_event_runner);
+    if (race_result_dispatched) event_state.racing_result = runtime_state.race_result;
     runtime_save_sequence = gbs::inspect_save_slot(
         gbastudio_racing_project::save_bank,
         static_cast<size_t>(slot_index)
@@ -555,9 +565,6 @@ void consume_event_state() {
             stream_resources_for_room(project.rooms[current_room_index]);
             apply_room_visuals();
             update_camera();
-            gbs::stop_event_runner(runtime_event_runner);
-            runtime_event_wait_frames = 0;
-            runtime_script_controls_dialogue = false;
         } else if (request == 3 &&
             gbastudio_racing_project::save_enabled &&
             slot_index >= 0 &&
@@ -1014,12 +1021,7 @@ void update_triggers() {
 void dispatch_race_result() {
     const gbs::RacingRoomData& room = project.rooms[current_room_index];
     if (race_result_dispatched) return;
-    const gbs::RacingRaceResult result = gbs::racing_result(runtime_state);
-    const gbs::EventScript script = result == gbs::RacingRaceResult::Victory
-        ? room.on_victory
-        : result == gbs::RacingRaceResult::Defeat
-            ? room.on_defeat
-            : gbs::empty_event_script();
+    const gbs::EventScript script = gbs::racing_outcome_script(room, gbs::racing_result(runtime_state));
     if (gbs::has_event_script(script)) {
         gbs::record_racing_challenge(runtime_state,room,event_state,gbs::active_dialogue_locale_id());
         race_result_dispatched = start_runtime_event_script(script);
@@ -1063,6 +1065,7 @@ int initialize_racing_runtime() {
     gbs::bind_event_scripts(event_state, project.scripts, project.script_count);
     gbs::bind_pcm_sfx_instance_assets(project.pcm_assets, project.pcm_asset_count);
     gbs::init_event_runner(runtime_event_runner);
+    race_result_dispatched = false;
     gbs::reset_runtime_telemetry();
     gbs::set_backdrop_color(gbs::rgb15(4, 12, 4));
     if (!gbs::is_valid_racing_project_data(project)) {

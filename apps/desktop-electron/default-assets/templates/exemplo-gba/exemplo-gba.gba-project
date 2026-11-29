@@ -1831,7 +1831,8 @@
         "health": 6,
         "fireInterval": 40,
         "velocityX": 0,
-        "velocityY": 0
+        "velocityY": 0,
+        "despawnOnContact": false
       },
       "eventBindings": {
         "onInit": "tempestade_farol_entrar",
@@ -160026,6 +160027,31 @@
       }
     },
     {
+      "key": "mercado_guarda_carga_registrada",
+      "character": "Guarda",
+      "text": "The cargo is registered. Follow the upper deck to the plant. To train, close this dialogue and press R. In the Arena, L returns to the Market.",
+      "portrait": "",
+      "emote": "",
+      "choices": [],
+      "choiceTranslations": {
+        "en": [],
+        "pt-BR": [],
+        "es": []
+      },
+      "textSound": "farol_sfx_texto",
+      "confirmSound": "farol_sfx_dialogo",
+      "translations": {
+        "pt-BR": "A carga já foi registrada. Siga pelo deck superior até a usina. Para treinar, feche esta fala e pressione R. Na Arena, L volta ao Mercado.",
+        "en": "The cargo is registered. Follow the upper deck to the plant. To train, close this dialogue and press R. In the Arena, L returns to the Market.",
+        "es": "La carga ya está registrada. Sigue la plataforma superior hasta la planta. Para entrenar, cierra este diálogo y pulsa R. En la Arena, L vuelve al Mercado."
+      },
+      "translationStatus": {
+        "pt-BR": "draft",
+        "en": "draft",
+        "es": "draft"
+      }
+    },
+    {
       "key": "arena_tatica_controles",
       "character": "",
       "text": "Team training: Nara attacks up close; SUPPORT reaches two tiles. Select an allied unit with A. Move, Attack or Wait; B goes back; Select ends the turn; L returns to the market.",
@@ -160456,14 +160482,39 @@
       "character": "Nara",
       "portrait": "",
       "emote": "",
-      "text": "EAST, CENTER, WEST: 3, 1, 4. The code is 314. Return through the door and speak to the keeper beside the lighthouse lens.",
+      "text": "EAST, CENTER, WEST: 3, 1, 4. The code is 314. Take the relay to the keeper by the lighthouse lens. The cartographer in Lumen Port can take you there.",
       "textSound": "farol_sfx_texto",
       "confirmSound": "farol_sfx_dialogo",
       "choices": [],
       "translations": {
-        "pt-BR": "LESTE, CENTRO, OESTE: 3, 1, 4. A combinação é 314. Volte pela porta e fale com o guardião junto à lente do farol.",
-        "es": "ESTE, CENTRO, OESTE: 3, 1, 4. La combinación es 314. Vuelve por la puerta y habla con el guardián junto a la lente del faro.",
-        "en": "EAST, CENTER, WEST: 3, 1, 4. The code is 314. Return through the door and speak to the keeper beside the lighthouse lens."
+        "pt-BR": "LESTE, CENTRO, OESTE: 3, 1, 4. A combinação é 314. Leve a peça ao guardião junto à lente do farol. O cartógrafo no Porto de Lúmen pode levar você até lá.",
+        "es": "ESTE, CENTRO, OESTE: 3, 1, 4. La combinación es 314. Lleva la pieza al guardián junto a la lente del faro. El cartógrafo del Puerto de Lumen puede llevarte allí.",
+        "en": "EAST, CENTER, WEST: 3, 1, 4. The code is 314. Take the relay to the keeper by the lighthouse lens. The cartographer in Lumen Port can take you there."
+      },
+      "choiceTranslations": {
+        "pt-BR": [],
+        "es": [],
+        "en": []
+      },
+      "translationStatus": {
+        "pt-BR": "draft-ai",
+        "es": "draft-ai",
+        "en": "draft-ai"
+      }
+    },
+    {
+      "key": "signal_need_chart",
+      "character": "Nara",
+      "portrait": "",
+      "emote": "",
+      "text": "The table needs the nautical chart to put the signals in order. The chart is in the Tidal Warehouse.",
+      "textSound": "farol_sfx_texto",
+      "confirmSound": "farol_sfx_dialogo",
+      "choices": [],
+      "translations": {
+        "pt-BR": "A mesa precisa da carta náutica para ordenar os sinais. A carta está no Armazém das Marés.",
+        "es": "La mesa necesita la carta náutica para ordenar las señales. La carta está en el Almacén de las Mareas.",
+        "en": "The table needs the nautical chart to put the signals in order. The chart is in the Tidal Warehouse."
       },
       "choiceTranslations": {
         "pt-BR": [],
@@ -165489,9 +165540,24 @@
       "name": "guardiao_vitoria",
       "roomName": "guardiao_rele",
       "category": "Cena",
-      "detail": "Autoria: guardiao_vitoria. Sequência editável com 3 passos. Os eventos chamados permanecem acessíveis na timeline. Vínculos: rooms.15 (onVictory).",
+      "detail": "Autoria: guardiao_vitoria. Sequência editável com 6 passos. Os eventos chamados permanecem acessíveis na timeline. Vínculos: rooms.15 (onVictory).",
       "command": "noop",
       "steps": [
+        {
+          "id": "event-guardian-win-check-reward",
+          "command": "if_variable var_relay_cleared 0",
+          "isEnabled": true
+        },
+        {
+          "id": "event-guardian-win-credit-gold",
+          "command": "add_item currency_gold 40",
+          "isEnabled": true
+        },
+        {
+          "id": "event-guardian-win-close-reward",
+          "command": "condition_end",
+          "isEnabled": true
+        },
         {
           "id": "event-guardian-win-step-1",
           "command": "set_variable var_relay_cleared 1",
@@ -166356,7 +166422,7 @@
         },
         {
           "id": "observatorio_do_farol_mapa-step-11",
-          "command": "show_dialogue signal_need_parts",
+          "command": "show_dialogue signal_need_chart",
           "isEnabled": true
         },
         {
@@ -167151,6 +167217,11 @@
         {
           "id": "iso-v4-mercado_ao_entrar-3",
           "command": "remove_button r",
+          "isEnabled": true
+        },
+        {
+          "id": "mercado_ao_entrar-release-b",
+          "command": "remove_button b",
           "isEnabled": true
         },
         {
@@ -170470,8 +170541,28 @@
           "isEnabled": true
         },
         {
+          "id": "iso-v4-mercado_falar_guarda-1-if-registered",
+          "command": "if_variable var_market_shortcut 1",
+          "isEnabled": true
+        },
+        {
+          "id": "iso-v4-mercado_falar_guarda-1-registered",
+          "command": "show_dialogue mercado_guarda_carga_registrada",
+          "isEnabled": true
+        },
+        {
+          "id": "iso-v4-mercado_falar_guarda-1-else",
+          "command": "else",
+          "isEnabled": true
+        },
+        {
           "id": "iso-v4-mercado_falar_guarda-1",
           "command": "show_dialogue mercado_guarda",
+          "isEnabled": true
+        },
+        {
+          "id": "iso-v4-mercado_falar_guarda-1-end",
+          "command": "condition_end",
           "isEnabled": true
         }
       ],
@@ -173100,6 +173191,11 @@
         {
           "id": "coast_restore_mercado_suspenso-1",
           "command": "fade_audio_volume music 100 45 var_audio_music_volume var_audio_master_volume",
+          "isEnabled": true
+        },
+        {
+          "id": "coast_restore_mercado_suspenso-2",
+          "command": "remove_button b",
           "isEnabled": true
         }
       ]
@@ -192286,7 +192382,7 @@
                 "playerDamage": 1,
                 "enemyDamage": 1,
                 "rewardItem": 3,
-                "rewardQuantity": 1
+                "rewardQuantity": 0
               }
             },
             {
@@ -239858,7 +239954,7 @@
                 "playerDamage": 1,
                 "enemyDamage": 1,
                 "rewardItem": 3,
-                "rewardQuantity": 1
+                "rewardQuantity": 0
               }
             },
             {
@@ -283443,7 +283539,8 @@
         "width": 48,
         "height": 48,
         "health": 6,
-        "fireInterval": 40
+        "fireInterval": 40,
+        "despawnOnContact": false
       },
       "eventBindings": {
         "onInit": "tempestade_farol_entrar",

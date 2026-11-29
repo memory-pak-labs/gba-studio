@@ -2152,7 +2152,11 @@ describe("materialização canônica de Vértice", () => {
     expect(eventCommands("mercado_falar_guarda")).toEqual(["call_procedure showcase_base_market_guard", "if_variable_greater_than var_council_path 0", "call_procedure showcase_coast_report", "condition_end"]);
     expect(eventCommands("showcase_base_market_guard")).toEqual([
       "attach_button r mercado_entrar_arena true",
-      "show_dialogue mercado_guarda"
+      "if_variable var_market_shortcut 1",
+      "show_dialogue mercado_guarda_carga_registrada",
+      "else",
+      "show_dialogue mercado_guarda",
+      "condition_end"
     ]);
     expect(eventCommands("mercado_entrar_arena")).toEqual([
       "change_scene arena_tatica 5 9 down"

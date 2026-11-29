@@ -12,6 +12,15 @@ describe('full-project fixture scheduling', () => {
     expect(integration?.include).toContain(file);
     expect(performance.include).not.toContain(file);
   });
+  it('keeps campaign plans that export the whole game out of the parallel unit pool', () => {
+    const chapters = ['arena', 'council', 'epilogue', 'market', 'observatory', 'race', 'relay', 'storm', 'usina'];
+    for (const chapter of chapters) {
+      const file = 'scripts/' + chapter + '-plans.test.mjs';
+      expect(unit.exclude).toContain(file);
+      expect(integration?.include).toContain(file);
+      expect(performance.include).not.toContain(file);
+    }
+  });
   it('runs large project fixtures alone, after unit tests and before performance', () => {
     expect(integration?.maxWorkers).toBe(1);
     expect(integration?.fileParallelism).toBe(false);

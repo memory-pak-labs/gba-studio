@@ -14332,6 +14332,9 @@ def emit_shmup_enemies(output, wave, wave_index, asset_report=None, base_dir=Non
                 raise SystemExit(f"{description} precisa declarar frame_indices e loops booleano")
             symbol = emit_topdown_animation_frame_subset(output, f"shmup_enemy_{wave_index}_{enemy_index}", "idle", clip, asset_report, description, base_dir)
             animation_expr = f"&{symbol}"
+        despawn_on_contact = enemy.get("despawn_on_contact", True)
+        if not isinstance(despawn_on_contact, bool):
+            raise SystemExit(f"shmup_project.waves[{wave_index}].enemies[{enemy_index}].despawn_on_contact must be boolean")
         enemy_entries.append(
             "    gbs::ShmupEnemyData { "
             f"{cpp_string_literal(enemy.get('name', f'enemy_{enemy_index}'))}, "
@@ -14348,7 +14351,7 @@ def emit_shmup_enemies(output, wave, wave_index, asset_report=None, base_dir=Non
             f"{on_destroy}, "
             f"{on_hit_player}, "
             f"{resource_group_expr}, "
-            f"{enemy_metasprite_expr}, {animation_expr} "
+            f"{enemy_metasprite_expr}, {animation_expr}, {str(despawn_on_contact).lower()} "
             "},"
         )
 

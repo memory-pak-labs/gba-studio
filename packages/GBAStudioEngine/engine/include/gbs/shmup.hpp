@@ -252,6 +252,7 @@ struct ShmupEnemyData {
     const char* resource_bank_group_name;
     const MetaSprite* metasprite = nullptr;
     const SpriteAnimation* animation = nullptr;
+    bool despawn_on_contact = true;
 };
 
 // An absolute scene clock keeps shared streamed sheets in phase, including

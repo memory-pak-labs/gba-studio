@@ -1293,10 +1293,12 @@ void update_platformer_npc_scripts(
 void update_platformer_npc_player_hit_scripts(
     const gbs::PlatformerRoomData& room_data,
     gbs::EventState& event_state,
-    gbs::Rect player_bounds
+    gbs::Rect player_bounds,
+    bool passes_through_actors
 ) {
     for (size_t index = 0; index < platformer_npc_count; ++index) {
-        const bool touching = gbs::platformer_actor_intersects_npc(
+        // Clear the latch while passing through so contact can resume when the dash ends.
+        const bool touching = !passes_through_actors && gbs::platformer_actor_intersects_npc(
             player_bounds,
             platformer_npc_runtimes[index]
         );
@@ -1993,13 +1995,14 @@ gbs::RuntimeAdapterFrameResult update_platformer_runtime(const gbs::RuntimeFrame
                 room_data->config.max_fall_speed_x256
             );
         }
+        const bool passes_through_actors = player.dashing && room_data->config.dash_through >= 1;
         // Contact events must see the attempted position, before solid actors roll it back.
-        update_platformer_npc_player_hit_scripts(*room_data, event_state, player.bounds_pixels);
+        update_platformer_npc_player_hit_scripts(*room_data, event_state, player.bounds_pixels, passes_through_actors);
         if (player_event_active) {
             gbs::snap_platformer_actor_to_npcs(player, player_bounds_before_update,
                 platformer_npc_runtimes, platformer_npc_count, room_data->config.platform_actor_collision_group);
         }
-        if (player_event_active && !(player.dashing && room_data->config.dash_through >= 1) &&
+        if (player_event_active && !passes_through_actors &&
             gbs::platformer_actor_intersects_npcs(player.bounds_pixels, platformer_npc_runtimes, platformer_npc_count)) {
             player.bounds_pixels = player_bounds_before_update;
             player.movement_remainder_x256 = player_remainder_before_update;

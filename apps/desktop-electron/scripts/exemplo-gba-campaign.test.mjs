@@ -294,7 +294,7 @@ describe("campanha canônica O Último Farol", () => {
     expect(commands(project, "mercado_ao_entrar")).toEqual([
       "if_variable porto_player_health 0", "set_variable porto_player_health 3", "condition_end",
       "play_music farol_falesias",
-      "set_camera_property pan_y 0", "remove_button l", "remove_button r",
+      "set_camera_property pan_y 0", "remove_button l", "remove_button r", "remove_button b",
       "if_variable var_market_shortcut 1", "set_actor_position market-guard-v1 23 3",
       "else", "set_actor_position market-guard-v1 24 3", "condition_end"
     ]);
@@ -320,6 +320,39 @@ describe("campanha canônica O Último Farol", () => {
       "show_dialogue mercado_saida_bloqueada",
       "condition_end"
     ]);
+  });
+
+  it("devolve B à seleção nativa do Mercado e muda a fala do guarda após o registro", () => {
+    const raw = JSON.parse(readFileSync(templateURL, "utf8"));
+    for (const project of [raw, campaignProject()]) {
+      const room = project.rooms.find(room => room.name === "mercado_suspenso");
+      const initial = bootPreviewRuntimeAtRoom(project, "mercado_suspenso", { skipBootEvents: true });
+      const withInheritedAttack = runPreviewRuntimeEvent(initial, "penedos_ao_entrar");
+      expect(withInheritedAttack.nativeEvents.buttons.b).toBeDefined();
+      for (const entry of [room.eventBindings.onInit, room.eventBindings.onRestore].filter(Boolean)) {
+        expect(commands(project, entry)).toContain("remove_button b");
+        const restored = runPreviewRuntimeEvent(withInheritedAttack, entry);
+        expect(restored.nativeEvents.buttons.b).toBeUndefined();
+      }
+      for (const [open, expected] of [[0, "mercado_guarda"], [1, "mercado_guarda_carga_registrada"]]) {
+        const prepared = { ...initial, variables: { ...initial.variables, var_market_shortcut: open } };
+        const guard = runPreviewRuntimeEvent(prepared, "mercado_falar_guarda");
+        expect(guard.activeDialogue?.key).toBe(expected);
+        expect(guard.nativeEvents.buttons.r).toBeDefined();
+      }
+    }
+  });
+
+  it("não altera a carta nem antecipa a célula ao vencer a sentinela", () => {
+    const raw = JSON.parse(readFileSync(templateURL, "utf8"));
+    for (const project of [raw, campaignProject()]) {
+      const contract = buildEngineExportProjectContract(project);
+      const dungeon = contract.dungeon_crawler_project;
+      // Dungeon rewards and point-click items share the persistent inventory.
+      expect(dungeon.battle.reward_quantity).toBe(0);
+      const cell = dungeon.rooms.find(room => room.name === "usina_saida").actors.find(actor => actor.cell);
+      expect(cell.on_interact).toContainEqual(expect.objectContaining({ op: "add_inventory_item", quantity: 1 }));
+    }
   });
 
   it("divide a Usina em exploração, combate e saída até a coleta da célula", () => {
@@ -498,7 +531,7 @@ describe("campanha canônica O Último Farol", () => {
           playerDamage: 1,
           enemyDamage: 1,
           rewardItem: 3,
-          rewardQuantity: 1
+          rewardQuantity: 0
         }
       }),
       expect.objectContaining({ id: "movement", settings: { depthSprites: true } }),
@@ -551,7 +584,7 @@ describe("campanha canônica O Último Farol", () => {
         player_damage: 1,
         enemy_damage: 1,
         reward_item: 3,
-        reward_quantity: 1
+        reward_quantity: 0
       }
     });
     expect(exported.dungeon_crawler_project.dialogue_ui?.hud_scene_bindings).toEqual(expect.arrayContaining([
@@ -596,7 +629,16 @@ describe("campanha canônica O Último Farol", () => {
     runtime = run(runtime, "usina_encontrar_guardia");
     runtime = run(runtime, "conselho_confirmar_alianca");
     runtime = run(runtime, "tempestade_alcancar_rele");
+    const beforeRelayReward = runtime;
+    const initialGold = runtime.inventory.currency_gold ?? 0;
+    const reward = buildEngineExportProjectContract(project).battle_rpg_project.encounters
+      .find(encounter => encounter.name === "guardiao_rele").rewards.gold;
     runtime = run(runtime, "guardiao_vitoria");
+    expect(runtime.inventory.currency_gold).toBe(initialGold + reward);
+    expect(runtime.saveSlots[0].inventory.currency_gold).toBe(initialGold + reward);
+    const repeatedVictory = run({ ...beforeRelayReward, inventory: runtime.inventory, variables: runtime.variables },
+      "guardiao_vitoria");
+    expect(repeatedVictory.inventory.currency_gold).toBe(initialGold + reward);
     runtime = run(runtime, "arena_vencer_rival");
     runtime = run(runtime, "race_enter_topdown");
     expect(runtime.currentRoom?.name).toBe("circuito_final");

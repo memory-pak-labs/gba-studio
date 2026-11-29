@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import createMGBA from "../static/WebPlayer/player/mgba-core.mjs";
 import {
-  copyModuleSavedata, inspectSavedataBytes, readRuntimeTelemetry, restoreModuleSavedata
+  copyModuleSavedata, inspectSavedataBytes, readRuntimeTelemetry
 } from "../static/WebPlayer/player/mgba-direct-player.mjs";
+import { gameplayIdentity, snapshotMGBA, writeGameplayArrival } from "./lib/gameplay-mgba-snapshot.mjs";
+import { bootNativeRom, nativeCampaignRecorder, nativeEndpoint, replayNativeCampaign } from "./lib/native-campaign-replay.mjs";
 import { decodePngRgba, encodePngRgba } from "./lib/png-icons.mjs";
 import { decodeMGBAHardwareVideoState } from "./native-scene-framebuffer-contract.mjs";
 import { playCampaignEvolutions } from "./lib/campaign-evolutions-playthrough.mjs";
@@ -16,8 +18,7 @@ import { readNativeCoastState, readNativePlayerAnimation, readNativeSpriteAnimat
 
 // Both modes drive the controller. The scene audit uses menu shortcuts in its test ROM.
 const [romPath, output] = process.argv.slice(2);
-assert.ok(romPath && output, "usage: node scripts/playtest-exemplo-campaign-native.mjs ROM OUTPUT [--skip-prologue] [--female] [--chapter-two | --chapter-three | --finale | --player-scenes] --contract=EXPORT_JSON [--map=ROM_MAP]");
-mkdirSync(output, { recursive: true });
+assert.ok(romPath && output, "usage: node scripts/playtest-exemplo-campaign-native.mjs ROM OUTPUT [--skip-prologue] [--female] [--chapter-two | --chapter-three | --finale | --player-scenes] [--penedos-entry | --warehouse-entry] [--compact] --contract=EXPORT_JSON [--map=ROM_MAP]");
 const rom = readFileSync(romPath);
 const wasm = readFileSync(new URL("../static/WebPlayer/player/mgba-core.wasm", import.meta.url));
 const core = await createMGBA({
@@ -28,12 +29,25 @@ const core = await createMGBA({
     return instance.exports;
   }
 });
+if (process.argv.includes("--replay-native")) {
+  const replay = JSON.parse(readFileSync(path.join(output, "replay.json"), "utf8"));
+  const identity = await gameplayIdentity(rom, wasm);
+  const proof = replayNativeCampaign(core, rom, output, replay, identity);
+  console.log(JSON.stringify(proof, null, 2));
+  process.exit(proof.passed ? 0 : 1);
+}
+const compact = process.argv.includes("--compact");
+mkdirSync(output, compact ? { mode: 0o700 } : { recursive: true });
 const skipPrologue = process.argv.includes("--skip-prologue");
 const female = process.argv.includes("--female");
 const finale = process.argv.includes("--finale");
 const sceneAudit = process.argv.includes("--player-scenes");
 const chapterThree = finale || process.argv.includes("--chapter-three");
-const chapterTwo = chapterThree || process.argv.includes("--chapter-two");
+const penedosEntry = process.argv.includes("--penedos-entry");
+const warehouseEntry = process.argv.includes("--warehouse-entry");
+const chapterTwo = chapterThree || warehouseEntry || process.argv.includes("--chapter-two");
+assert.ok(!warehouseEntry || !sceneAudit, "--warehouse-entry uses campaign progression");
+assert.ok(!penedosEntry || (!chapterTwo && !sceneAudit), "--penedos-entry stops after reaching Penedos");
 const contractPath = process.argv.find((argument) => argument.startsWith("--contract="))?.slice("--contract=".length);
 assert.ok(contractPath, "campaign navigation requires the production export contract");
 const exported = contractPath ? JSON.parse(readFileSync(contractPath, "utf8")) : null;
@@ -49,14 +63,17 @@ function menuSceneIndex(name) {
   return index;
 }
 const mapPath = process.argv.find((argument) => argument.startsWith("--map="))?.slice("--map=".length) || romPath?.replace(/\.gba$/, ".map");
-const linkMap = finale ? readFileSync(mapPath, "utf8") : null;
+const linkMap = finale && existsSync(mapPath) ? readFileSync(mapPath, "utf8") : null;
 const evidence = [];
 const inputs = [];
 let emulatedFrames = 0;
 let passed = false;
 let restoreTrace = null;
+let failure;
+const recorder = compact ? nativeCampaignRecorder(output) : null;
 function run(keys, frames) {
   inputs.push({ startFrame: emulatedFrames, keys, frames });
+  recorder?.step(keys, frames);
   core._gba_set_keys(keys);
   for (let index = 0; index < frames; index++) {
     core._gba_run_frame(); emulatedFrames++;
@@ -70,27 +87,24 @@ function run(keys, frames) {
   }
 }
 function press(keys, settle = 90) { run(keys, 4); run(0, settle); }
-function boot(savedata) {
-  assert.equal(core._gba_init(), 1);
-  const pointer = core._malloc(rom.length);
-  core.HEAPU8.set(rom, pointer);
-  assert.equal(core._gba_load_rom(pointer, rom.length), 1);
-  core._free(pointer);
-  if (savedata) assert.equal(restoreModuleSavedata(core, savedata), true);
+function boot(savedata, checkpoint = "new-game") {
+  recorder?.boot(savedata, checkpoint);
+  bootNativeRom(core, rom, savedata);
   run(0, 1500);
 }
 function capture(label) {
   const state = readRuntimeTelemetry(core);
   assert.ok(state, `${label}: valid telemetry`);
-  const pixels = core.HEAPU8.slice(core._gba_framebuffer(), core._gba_framebuffer() + 240 * 160 * 4);
-  writeFileSync(path.join(output, `${label}.png`), encodePngRgba({ width: 240, height: 160, pixels }));
-  for (let i = 3; i < pixels.length; i += 4) pixels[i] = 255;
-  const diagnostics = nativeDiagnostics && state.runtimeKind === 1 ? {
+  if (!compact || label === "failure") {
+    const pixels = core.HEAPU8.slice(core._gba_framebuffer(), core._gba_framebuffer() + 240 * 160 * 4);
+    writeFileSync(path.join(output, `${label}.png`), encodePngRgba({ width: 240, height: 160, pixels }));
+  }
+  const diagnostics = !compact && nativeDiagnostics && state.runtimeKind === 1 ? {
     platformer: platformerDiagnostic(),
     variables: Array.from({ length: 64 }, (_, index) => platformerVariable(index)),
     ui: nativeUI()
   } : undefined;
-  evidence.push({ label, emulatedFrames, state, diagnostics, ui: nativeDiagnostics ? nativeUI() : undefined });
+  evidence.push({ label, emulatedFrames, state, diagnostics, ui: !compact && nativeDiagnostics ? nativeUI() : undefined });
   return state;
 }
 function expectRoom(label, kind, room) {
@@ -113,12 +127,12 @@ function expectCheckpoint(label, kind, room) {
   assert.equal(view.getUint16(offset + 4, true), 4, `${label}: universal schema`);
   assert.equal(savedata[offset + 6], kind, `${label}: saved runtime`);
   assert.equal(view.getInt32(offset + 8, true), room, `${label}: saved scene`);
-  writeFileSync(path.join(output, `${label}.sav`), savedata);
+  if (!compact) writeFileSync(path.join(output, `${label}.sav`), savedata);
   evidence.push({label, inspected, runtimeKind: kind, room});
   return savedata;
 }
 function loadCheckpoint(savedata, label, kind, room, sourceKind = null) {
-  core._gba_destroy(); boot(savedata);
+  core._gba_destroy(); boot(savedata, label);
   expectRoom(`${label}-title`, 3, menuSceneIndex("title"));
   assert.deepEqual(copyModuleSavedata(core), savedata, `${label}: opening preserves the whole battery`);
   const inspectedSave = inspectSavedataBytes(savedata);
@@ -141,6 +155,7 @@ function loadCheckpoint(savedata, label, kind, room, sourceKind = null) {
 function expectMusic(label) {
   const audio = {samples: 0, nonSilentSamples: 0, peak: 0};
   inputs.push({startFrame: emulatedFrames, keys: 0, frames: 180});
+  recorder?.step(0, 180);
   core._gba_set_keys(0);
   for (let frame = 0; frame < 180; frame++) {
     core._gba_run_frame(); emulatedFrames++;
@@ -330,15 +345,12 @@ function clickPointClickHotspot(name, label) {
 
 function tap(keys, settle = 80) { run(keys, 16); run(0, settle); }
 
-const racingAddresses = new Map();
 function racingSymbol(symbol, size) {
-  if (racingAddresses.has(symbol)) return racingAddresses.get(symbol);
-  const match = linkMap.match(new RegExp(`\\.bss\\.\\S*L${symbol.length}${symbol}E\\s*\n\\s*(0x[\\da-fA-F]+)\\s+(0x[\\da-fA-F]+)\\s+[^\n]*racing_runtime\\.o`));
-  assert.ok(match, `production link map contains racing ${symbol}`);
-  assert.equal(Number(match[2]), size, `${symbol}: native layout matches the tested header`);
-  const address = Number(match[1]);
+  const addresses = runtimeNativeSymbols(matchingNativeDiagnostics().symbols, 7)
+    .filter(entry => entry.name.endsWith("::" + symbol) && entry.size === size);
+  assert.equal(addresses.length, 1, `matching production ELF contains racing ${symbol}`);
+  const [{ address }] = addresses;
   assert.ok(address >= 0x02000000 && address + size <= 0x02040000, "diagnostic symbol is in EWRAM");
-  racingAddresses.set(symbol, address);
   return address;
 }
 function nativeRead32(address) {
@@ -712,9 +724,9 @@ try {
   assert.equal(introView.getUint16(introUniversalOffset + 4, true), 4, "intro uses the current universal save schema");
   assert.equal(introView.getInt32(introUniversalOffset + 28 + 17 * 4, true), female ? 1 : 0,
     "gender selection is stored in the real prologue checkpoint");
-  writeFileSync(path.join(output, "intro.sav"), introSave);
+  if (!compact) writeFileSync(path.join(output, "intro.sav"), introSave);
   core._gba_destroy();
-  boot(introSave);
+  boot(introSave, "loaded-prologue");
   expectRoom("title-before-intro-load", 3, menuSceneIndex("title"));
   assert.deepEqual(copyModuleSavedata(core), introSave, "opening preserves the intro checkpoint");
   press(8); press(16, 20); press(1, 100);
@@ -763,12 +775,12 @@ try {
   const inspected = inspectSavedataBytes(savedata);
   assert.equal(inspected.slot?.status, "ok", "autosave has a valid checksum");
   assert.equal(inspected.hasUniversalSlotRecord, true, "autosave contains the universal runtime record");
-  writeFileSync(path.join(output, "campaign.sav"), savedata);
+  if (!compact) writeFileSync(path.join(output, "campaign.sav"), savedata);
   evidence.push({ label: "save-integrity", inspected });
 
   // Restart the core and restore only battery data, never an emulator checkpoint.
   core._gba_destroy();
-  boot(savedata);
+  boot(savedata, "loaded-port");
   const fresh = expectRoom("fresh-title", 3, menuSceneIndex("title"));
   assert.equal(fresh.variables[1], 0, "new execution has no restored campaign flag before Load");
   assert.deepEqual(copyModuleSavedata(core), savedata, "opening preserves all existing battery data");
@@ -800,8 +812,15 @@ try {
   press(16, 30); press(1, 90);
   const locked = expectRoom("warehouse-still-locked", 10, 2);
   assert.equal(locked.variables[4], 0, "warehouse requires the Penedos upgrade");
-  press(64, 30); press(1, 900);
-  expectRoom("penedos-from-map", 1, 0);
+  press(64, 30);
+  if (penedosEntry) {
+    press(1, 60);
+    for (let wait = 0; wait < 900 && (readRuntimeTelemetry(core)?.runtimeKind !== 1 || readRuntimeTelemetry(core)?.currentRoom !== 0); wait++) run(0, 1);
+  } else press(1, 900);
+  const penedos = expectRoom("penedos-from-map", 1, 0);
+  if (penedosEntry) {
+    await writeGameplayArrival(path.join(output, "penedos-entry"), snapshotMGBA(core), await gameplayIdentity(rom, wasm), penedos);
+  }
   if (chapterTwo) {
     const approvedRoute = JSON.parse(readFileSync(new URL("./platformer-approved-playtest-route.json", import.meta.url), "utf8"));
     const restart = approvedRoute.findIndex(([label]) => label === "restart-route");
@@ -823,6 +842,11 @@ try {
     finishPenedosFromCheckpoint(approvedRoute);
     const warehouse = expectRoom("warehouse-after-grip", 5, 0);
     assert.equal(warehouse.variables[4], 1, "native pickup awards the grip module");
+    if (warehouseEntry) {
+      assert.equal(nativeVariable(33), 1, "the mechanic activated the mission before the warehouse");
+      const initial = snapshotMGBA(core);
+      await writeGameplayArrival(path.join(output, "warehouse-entry"), initial, await gameplayIdentity(rom, wasm), warehouse);
+    }
     closeNativeDialogue();
     expectMusic("music-before-warehouse-load");
     const warehouseSave = expectCheckpoint("warehouse-checkpoint", 5, 0);
@@ -1019,15 +1043,19 @@ try {
   console.log(`PASS: native opening, prologue, mechanic, fresh-ROM save/load, pause menus and map travel${chapterTwo ? ", Penedos upgrade, point-click chapters and checkpoints through Mercado" : ""}${chapterThree ? ", market cargo, sentinel victory, cell save/load, council, storm clear and relay entry" : ""}${finale ? ", Guardian victory, two fighting rounds, background fidelity, three racing laps, ending and fresh-ROM completion Load" : ""}`);
   }
 } catch (error) {
-  evidence.push({ label: "failure-detail", error: String(error) });
+  failure = { error: String(error), lastEvidence: evidence.at(-1)?.label, frame: emulatedFrames };
+  evidence.push({ label: "failure-detail", ...failure });
   if (readRuntimeTelemetry(core)) capture("failure");
   throw error;
 } finally {
   writeFileSync(path.join(output, "result.json"), JSON.stringify({
     passed, skipPrologue, female, chapterTwo, chapterThree, finale, sceneAudit, romSha256: createHash("sha256").update(rom).digest("hex"),
     linkMapSha256: linkMap ? createHash("sha256").update(linkMap).digest("hex") : undefined,
-    emulatedFrames, inputs, evidence,
+    emulatedFrames, ...(compact ? { compact, replay: "replay.json" } : { inputs }), evidence,
     limitations: [finale ? "Optional branches and arbitrary mid-combat checkpoints are not exercised by this campaign route." : chapterThree ? "Relay victory, fighting match, racing finish and checkpoints in these families are not exercised." : chapterTwo ? "Challenges after entering Mercado and campaign ending are not exercised." : "Remaining challenges and campaign ending are not exercised by this first route.", "Emulator evidence does not validate physical hardware."]
   }, null, 2) + "\n");
+  if (recorder) {
+    recorder.archive({ identity: await gameplayIdentity(rom, wasm), endpoint: nativeEndpoint(core), passed, failure });
+  }
   core._gba_destroy();
 }
