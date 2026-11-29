@@ -1,6 +1,6 @@
 import { mkdtemp, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { expect, it } from 'vitest';
 import { collectCampaignFailureReplays } from './collect-campaign-failure-replays.mjs';
 
@@ -68,6 +68,6 @@ it('collects failing route, checkpoint, epilogue and cold save payloads only', a
       'checkpoints', 'epilogue/completed-save', 'epilogue/routes/to-title', 'penedos/to-warehouse'
     ]);
     expect((await readdir(output, { recursive: true, withFileTypes: true })).filter(entry => entry.isFile())
-      .map(entry => join(entry.parentPath.slice(output.length + 1), entry.name)).sort()).toEqual(files.sort());
+      .map(entry => relative(output, join(entry.parentPath, entry.name)).split(sep).join('/')).sort()).toEqual(files.sort());
   });
 });

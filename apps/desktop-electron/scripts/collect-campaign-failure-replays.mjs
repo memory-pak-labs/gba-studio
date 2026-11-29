@@ -1,6 +1,6 @@
 import { constants } from 'node:fs';
 import { copyFile, lstat, mkdir, readFile, readdir } from 'node:fs/promises';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const caseId = /^[a-z0-9][a-z0-9-]*$/;
@@ -31,7 +31,7 @@ export async function collectCampaignFailureReplays(campaign, output) {
       await mkdir(dirname(target), { recursive: true, mode: 0o700 });
       await copyFile(join(directory, file), target, constants.COPYFILE_EXCL);
     }
-    collected.push(name);
+    collected.push(name.split(sep).join('/'));
   }
 
   async function collectGameplay(stage) {
