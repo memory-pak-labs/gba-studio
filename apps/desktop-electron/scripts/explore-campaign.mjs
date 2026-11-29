@@ -55,6 +55,13 @@ async function main() {
       report: report ? join(id, filename) : null, ...(report?.replay && { replay: join(id, report.replay) }),
       ...(ending && { titleReached: ending.runtimeKind === 3 && ending.variables[14] === 1 }) });
     console.log(id + ' · ' + status);
+    if (status !== 'passed') {
+      for (const problem of problems) {
+        console.log('  ' + problem.id + ' · ' + problem.status + (problem.reason ? ' · ' + problem.reason : ''));
+      }
+      if (child.stderr) console.error(child.stderr.trimEnd());
+      if (child.error) console.error(child.error.message);
+    }
   }
 
   const qa = id => join(output, id);
@@ -85,7 +92,9 @@ async function main() {
     return null;
   });
   const checkpointRestarts = sequence?.segments?.slice(1).map(segment => segment.checkpoint) ?? [];
-  const finished = stages.find(stage => stage.id === 'checkpoints')?.titleReached && checkpointRestarts.length > 0;
+  const checkpointStage = stages.find(stage => stage.id === 'checkpoints');
+  if (checkpointStage.status === 'passed') console.log('Cold checkpoint loads passed: ' + checkpointRestarts.length);
+  const finished = checkpointStage.titleReached && checkpointRestarts.length > 0;
   const outcome = stages.some(stage => stage.status === 'failed') ? 'failed'
     : !finished || stages.some(stage => stage.status !== 'passed') ? 'inconclusive' : 'passed';
   const summary = join(output, 'summary.json');

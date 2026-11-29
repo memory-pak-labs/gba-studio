@@ -254,3 +254,72 @@ jobs:
           path: apps/desktop-electron/artifacts/ci-rom-replay
           if-no-files-found: warn
           retention-days: 7
+
+  campaign-playtest:
+    name: Full campaign and checkpoints (mGBA)
+    needs: rom-regressions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/desktop-electron/package-lock.json
+      - run: npm ci
+        working-directory: apps/desktop-electron
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: CI-ROM-Engine-Pack
+          path: packages/GBAStudioEngine/dist/GBAStudioEnginePack
+      - name: Build the production ROM and play both profiles through the ending
+        id: campaign
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/campaign-playtest"
+          chmod +x packages/GBAStudioEngine/dist/GBAStudioEnginePack/tools/{assetc,gbsbuild}
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" \
+            -v "$RUNNER_TEMP/campaign-playtest:/campaign" \
+            -v "$(dirname "$(command -v node)"):/node/bin:ro" \
+            -w /work/apps/desktop-electron \
+            devkitpro/devkitarm@sha256:15b79ce75822c289538d8153da5fa7aafe5e6adc32ad8a575a197beca0f0761b \
+            bash -euc '
+              export PATH=/node/bin:$PATH
+              apt-get update && apt-get install -y --no-install-recommends python3-pil
+              node scripts/build-showcase-playtest.mjs /campaign/export
+              result=0
+              play_profile() {
+                local profile="$1"
+                shift
+                if ! node scripts/explore-campaign.mjs /campaign/export "/campaign/$profile" "$@"; then
+                  result=1
+                  if [ -d "/campaign/$profile" ]; then
+                    node scripts/collect-campaign-failure-replays.mjs "/campaign/$profile" "/campaign/failure-replays/$profile" || result=1
+                  fi
+                fi
+              }
+              play_profile male
+              play_profile female --female
+              exit "$result"
+            '
+      - name: Check for compact failure replays
+        id: replays
+        if: failure() && steps.campaign.outcome == 'failure'
+        run: |
+          replays="$RUNNER_TEMP/campaign-playtest/failure-replays"
+          if [ -d "$replays" ]; then
+            sudo chown -R "$(id -u):$(id -g)" "$replays"
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Upload compact campaign failure replays
+        if: failure() && steps.replays.outputs.available == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: CI-campaign-failure-replays
+          path: ${{ runner.temp }}/campaign-playtest/failure-replays
+          if-no-files-found: error
+          retention-days: 7

@@ -73,6 +73,31 @@ describe('CI platform coverage and evidence', () => {
     expect(producerSteps[restore].if).toBe('always()');
     expect(producerSteps[restore].run).toContain('"$RUNNER_TEMP/rom-regressions"');
   });
+  it('runs both campaign profiles on the pinned ARM image and uploads only compact failures', () => {
+    const jobs = workflow().jobs;
+    const campaign = jobs['campaign-playtest'];
+    expect(campaign.needs).toBe('rom-regressions');
+    expect(campaign['runs-on']).toBe('ubuntu-24.04');
+    const image = commands(jobs['rom-regressions']).match(/devkitpro\/devkitarm@sha256:[a-f0-9]{64}/)[0];
+    const download = steps(campaign).filter(step => step.uses?.startsWith('actions/download-artifact@'));
+    expect(download.map(step => step.with.name)).toEqual(['CI-ROM-Engine-Pack']);
+    expect(download[0].with['run-id']).toBeUndefined();
+    const play = steps(campaign).find(step => step.id === 'campaign');
+    expect(play.run).toContain(image);
+    expect(play.run).toContain('build-showcase-playtest.mjs /campaign/export');
+    expect(play.run).toContain('play_profile male');
+    expect(play.run).toContain('play_profile female --female');
+    expect(play.run).toContain('node scripts/explore-campaign.mjs /campaign/export');
+    expect(play.run).toContain('collect-campaign-failure-replays.mjs');
+    expect(play.run).toContain('exit "$result"');
+    expect(play['continue-on-error']).toBeUndefined();
+    const [upload] = artifacts(campaign);
+    expect(artifacts(campaign)).toHaveLength(1);
+    expect(upload.if).toBe("failure() && steps.replays.outputs.available == 'true'");
+    expect(upload.with.path).toBe('${{ runner.temp }}/campaign-playtest/failure-replays');
+    expect(upload.with['retention-days']).toBe(7);
+  });
+
   it('keeps actions pinned and grants no publishing permissions', () => {
     const w = workflow(); expect(w.permissions).toEqual({ contents: 'read' });
     for (const job of Object.values(w.jobs)) for (const step of steps(job)) {

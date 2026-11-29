@@ -11,6 +11,7 @@ aprovado; consulte os resultados do commit que será integrado.
 | Testes host da engine | clang | MSYS2 UCRT64/clang | clang do Xcode |
 | Compilação ARM e roteiros funcionais das 14 ROMs | devkitPro fixado por digest | — | — |
 | Replay das mesmas ROMs e comparação de 28 frames | Node/core mGBA fixado | Node/core mGBA fixado | Node/core mGBA fixado |
+| Campanha do Exemplo GBA e recargas a frio | devkitPro fixado por digest e mGBA | — | — |
 
 ## Editor e logs
 
@@ -81,6 +82,28 @@ Essa comparação verifica a reprodução do mesmo binário/core em hosts
 diferentes. Os controles, colisão, áudio e save dos roteiros funcionais são
 testados no produtor; o replay declara `functionalReplay: false` e não atribui
 ao Windows/macOS uma compilação ou um roteiro que não executou.
+
+## Campanha completa e checkpoints
+
+O job `campaign-playtest` usa o Engine Pack do mesmo run e compila uma única
+ROM de produção do Exemplo GBA. Executa o piloto completo com os dois
+personagens, do Novo Jogo até voltar ao título. Para cada personagem,
+também joga a travessia com recargas a frio dos checkpoints, usando a
+SRAM gravada pelo jogo e o menu Carregar jogo.
+
+Uma falha ou um resultado inconclusivo do piloto deixa o job vermelho. O
+log mostra a etapa. O artefato `CI-campaign-failure-replays` só é criado
+quando houver um replay compacto de falha. Contém as entradas e os estados
+ou saves que o replay precisa. A pasta de trabalho, os casos aprovados,
+as capturas e a ROM da campanha ficam no runner descartável.
+
+Para reproduzir, use o commit do run, o `CI-ROM-Engine-Pack` desse run e o
+digest do container indicado em `.github/workflows/ci.yml`. Restaure a
+permissão de execução de `tools/assetc` e `tools/gbsbuild` após baixar o Pack.
+Refaça a exportação com `node scripts/build-showcase-playtest.mjs /campaign/export`
+no container. O `replay.json` identifica a ROM e o core mGBA por hash.
+Selecione a pasta do caso no artefato, sob `male/` ou `female/`, e use
+o comando correspondente no [guia do piloto](development.md#piloto-da-campanha-completa-no-mgba).
 
 ## Limites de aprovação
 
