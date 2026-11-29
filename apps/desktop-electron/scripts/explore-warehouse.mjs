@@ -9,12 +9,12 @@ import { runtimeNativeSymbols } from './lib/native-ui-diagnostics.mjs';
 import { createWarehousePlans, warehouseScene } from './lib/warehouse-plans.mjs';
 
 async function main() {
-  const { values, positionals } = parseArgs({ options: { case: { type: 'string' } }, allowPositionals: true });
+  const { values, positionals } = parseArgs({ options: { case: { type: 'string' }, compact: { type: 'boolean' } }, allowPositionals: true });
   if (positionals.length !== 3) {
-    throw Error('Uso: npm run playtest:warehouse -- DIRETORIO_EXPORTADO QA_DA_CAMPANHA NOVO_DIRETORIO_DE_QA [--case ID]');
+    throw Error('Uso: npm run playtest:warehouse -- DIRETORIO_EXPORTADO QA_DA_CAMPANHA NOVO_DIRETORIO_DE_QA [--case ID] [--compact]');
   }
   const [exportDir, campaignOutput, output] = positionals.map(value => resolve(value));
-  const { contract, romFile, romBytes, elf } = await readGameplayExport(exportDir);
+  const { contract, romFile, romBytes, builtRom, elf } = await readGameplayExport(exportDir);
   const initialDirectory = join(campaignOutput, 'warehouse-entry');
   const initial = JSON.parse(await readFile(join(initialDirectory, 'initial.json'), 'utf8'));
   const { diagnostics, romSha256, elfSha256 } = JSON.parse(await readFile(join(campaignOutput, 'abi', 'report.json'), 'utf8'));
@@ -52,7 +52,7 @@ async function main() {
     if (!Object.hasOwn(plans, values.case)) throw Error('Cenário do Armazém desconhecido. Opções: ' + Object.keys(plans).join(', '));
     plans = { [values.case]: plans[values.case] };
   }
-  await runGameplayPilot({ scene: warehouseScene, output, romFile, romBytes, plans, initialDirectory });
+  await runGameplayPilot({ scene: warehouseScene, output, romFile, romBytes, romSource: values.compact ? builtRom : undefined, compact: values.compact, plans, initialDirectory });
 }
 
 main().catch(error => {

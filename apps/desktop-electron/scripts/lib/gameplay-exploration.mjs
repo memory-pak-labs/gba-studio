@@ -16,12 +16,15 @@ const stateReaders = {
   blockedDirections: state => state.collision?.blockedDirectionBits,
   onLadder: state => state.platformerMotion?.onLadder,
   gliding: state => state.platformerMotion?.gliding,
-  dialogueVisible: state => (state.pointClick ?? state.isometric)?.dialogueVisible,
-  dialogueKey: state => (state.pointClick ?? state.isometric)?.dialogueKey,
+  dialogueVisible: state => (state.pointClick ?? state.isometric ?? state.dungeon)?.dialogueVisible,
+  dialogueKey: state => (state.pointClick ?? state.isometric ?? state.dungeon)?.dialogueKey,
   isometricHeight: state => state.isometric?.height,
   isometricActorX: state => state.isometric?.actorX,
   isometricActorY: state => state.isometric?.actorY,
-  inventory: (state, { index }) => state.pointClick?.inventory?.[index],
+  inventory: (state, { index }) => (state.pointClick ?? state.dungeon)?.inventory?.[index],
+  firstActorVisible: state => typeof state.firstActor?.visible === 'boolean' ? Number(state.firstActor.visible) : undefined,
+  enemyHp: state => state.collision?.currentFlags,
+  playerHp: state => state.collision?.currentSlope,
   variable: (state, { index }) => index < TELEMETRY_VARIABLE_COUNT
     ? state.variables?.[index]
     : state.extendedVariables?.[index]
@@ -64,13 +67,17 @@ function validRamRead(address, bytes) {
 
 const validWord = address => address % 4 === 0 && validRamRead(address, 4);
 const dialogueProbe = plan => plan.scope.runtimeKind === 5 ? plan.eventVariables?.pointClick
-  : plan.scope.runtimeKind === 2 ? plan.eventVariables?.isometric : undefined;
+  : plan.scope.runtimeKind === 2 ? plan.eventVariables?.isometric
+    : plan.scope.runtimeKind === 6 ? plan.eventVariables?.dungeon?.dialogues?.[0] : undefined;
+const inventoryProbe = plan => plan.scope.runtimeKind === 5 ? plan.eventVariables?.pointClick
+  : plan.scope.runtimeKind === 6 ? plan.eventVariables?.dungeon : undefined;
 
 function validEventVariables(probe) {
   const address = probe?.address;
   const motion = probe?.platformerMotion;
   const pointClick = probe?.pointClick;
   const iso = probe?.isometric;
+  const dungeon = probe?.dungeon;
   return typeof probe?.romSha256 === 'string' && /^[a-f0-9]{64}$/.test(probe.romSha256)
     && address % 4 === 0 && validRamRead(address, EVENT_VARIABLE_COUNT * 4)
     && (motion === undefined || (validRamRead(motion?.onLadder, 1) && validRamRead(motion?.gliding, 1)
@@ -80,7 +87,10 @@ function validEventVariables(probe) {
       && validRamRead(pointClick.dialogueVisible, 1)
       && (pointClick.dialogueKey === undefined || validWord(pointClick.dialogueKey))))
     && (iso === undefined || (validWord(iso?.height) && validWord(iso.actorX) && validWord(iso.actorY)
-      && validWord(iso.dialogueKey) && validRamRead(iso.dialogueVisible, 1)));
+      && validWord(iso.dialogueKey) && validRamRead(iso.dialogueVisible, 1)))
+    && (dungeon === undefined || (dungeon?.inventory % 4 === 0 && validRamRead(dungeon.inventory, INVENTORY_ITEM_COUNT * 4)
+      && Array.isArray(dungeon.dialogues) && integer(dungeon.dialogues.length, 1, 3)
+      && dungeon.dialogues.every(dialogue => validWord(dialogue?.dialogueKey) && validRamRead(dialogue.dialogueVisible, 1))));
 }
 
 export function plannedFrameCount(plan) {
@@ -121,8 +131,8 @@ export function validatePlan(plan) {
     && (!['dialogueVisible', 'dialogueKey'].includes(check.source) || dialogueProbe(plan))
     && (!['isometricHeight', 'isometricActorX', 'isometricActorY'].includes(check.source)
       || (plan.scope.runtimeKind === 2 && plan.eventVariables?.isometric))
-    && (check.source !== 'inventory' || (plan.scope.runtimeKind === 5 && plan.eventVariables?.pointClick
-      && integer(check.index, 0, INVENTORY_ITEM_COUNT - 1)))
+    && (check.source !== 'inventory' || (inventoryProbe(plan) && integer(check.index, 0, INVENTORY_ITEM_COUNT - 1)))
+    && (!['enemyHp', 'playerHp'].includes(check.source) || plan.scope.runtimeKind === 6)
     && (!plan.destination || check.id !== 'destination')
     && (check.source === 'dialogueKey'
       ? dialogueProbe(plan)?.dialogueKey && typeof check.equals === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(check.equals)

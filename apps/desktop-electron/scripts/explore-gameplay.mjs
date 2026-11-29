@@ -5,7 +5,8 @@ import { validatePlan } from './lib/gameplay-exploration.mjs';
 const args=process.argv.slice(2),options={};
 for(let i=0;i<args.length;i++){
   const key=args[i];if(key==='--jev'){options.useJev=true;continue;}
-  if(!['--rom','--plan','--out','--replay','--initial'].includes(key)||!args[i+1]||args[i+1].startsWith('--'))throw Error('Uso: --rom ROM --plan JSON --out NOVO_DIRETORIO [--jev | --initial DIRETORIO], ou --replay DIRETORIO em vez de --plan.');
+  if(key==='--compact'){options.compact=true;continue;}
+  if(!['--rom','--plan','--out','--replay','--initial'].includes(key)||!args[i+1]||args[i+1].startsWith('--'))throw Error('Uso: --rom ROM --plan JSON --out NOVO_DIRETORIO [--jev | --initial DIRETORIO] [--compact], ou --replay DIRETORIO em vez de --plan.');
   options[key.slice(2)]=args[++i];
 }
 if(!options.rom||!options.out||Boolean(options.plan)===Boolean(options.replay))throw Error('Informe --rom, --out e exatamente um de --plan/--replay.');
@@ -26,7 +27,7 @@ if(snapshotDirectory){
 }
 const out=resolve(options.out);await mkdir(out,{mode:0o700}); // Refuse overwrite, including previous evidence.
 if(options.useJev)console.log('Jev opt-in: até 4 resumos numéricos; nenhum nome, ROM, imagem ou caminho será enviado. Sem configuração, fallback local.');
-const worker=new Worker(new URL('./lib/gameplay-mgba-worker.mjs',import.meta.url),{workerData:{romPath,out,plan,replayDirectory,initialDirectory,useJev:Boolean(options.useJev)},stdout:true,stderr:true});
+const worker=new Worker(new URL('./lib/gameplay-mgba-worker.mjs',import.meta.url),{workerData:{romPath,out,plan,replayDirectory,initialDirectory,compact:Boolean(options.compact),useJev:Boolean(options.useJev)},stdout:true,stderr:true});
 const partial={initial:null,attemptedInputs:[],lastObserved:null};
 // Discard emulator chatter; reports use structured observations only.
 worker.stdout.resume();worker.stderr.resume();

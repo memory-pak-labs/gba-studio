@@ -46,10 +46,19 @@ export function armIsometricGameplayLayout(temporaryRoot, devkitarm, include) {
     y: 'offsetof(gbs::IsoActor, tile) + offsetof(gbs::IsoCoord, y)',
     z: 'offsetof(gbs::IsoActor, tile) + offsetof(gbs::IsoCoord, z)'
   });
-  const dialogue = armLayout(temporaryRoot, devkitarm, include, 'dialogue.hpp', {
+  return { actor, dialogue: armDialogueLayout(temporaryRoot, devkitarm, include) };
+}
+
+export function armDialogueLayout(temporaryRoot, devkitarm, include) {
+  return armLayout(temporaryRoot, devkitarm, include, 'dialogue.hpp', {
     size: 'sizeof(gbs::DialogueState)',
     visible: 'offsetof(gbs::DialogueState, visible)',
     key: 'offsetof(gbs::DialogueState, key)'
   });
-  return { actor, dialogue };
+}
+
+export function armEventInventoryOffset(temporaryRoot, devkitarm, include) {
+  return armLayout(temporaryRoot, devkitarm, include, 'event.hpp', {
+    inventory: 'offsetof(gbs::EventState, inventory)'
+  }).inventory;
 }

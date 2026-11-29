@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { plannedFrameCount } from './gameplay-exploration.mjs';
 
@@ -15,21 +15,28 @@ export async function readGameplayExport(exportDir) {
   const romInfo = await stat(builtRom);
   if (!romInfo.isFile() || romInfo.size > 32 * 1024 * 1024) throw new Error('Arquivo de ROM inválido.');
   const romBytes = await readFile(builtRom);
-  return { contract, romFile, romBytes, elf: join(exportDir, 'build', target + '.elf') };
+  return { contract, romFile, romBytes, builtRom, elf: join(exportDir, 'build', target + '.elf') };
 }
 
-export async function runGameplayPilot({ scene, output, romFile, romBytes, plans, initialDirectory, initialDirectories }) {
+export async function runGameplayPilot({ scene, output, romFile, romBytes, plans, initialDirectory, initialDirectories, romSource, prerequisites, compact }) {
   await mkdir(output, { mode: 0o700 });
-  const rom = join(output, romFile);
-  await writeFile(rom, romBytes, { flag: 'wx', mode: 0o600 });
+  const rom = romSource ?? join(output, romFile);
+  if (!romSource) await writeFile(rom, romBytes, { flag: 'wx', mode: 0o600 });
 
   const cases = [];
   for (const [id, plan] of Object.entries(plans)) {
+    const prerequisite = prerequisites?.[id];
+    if (prerequisite && !cases.some(test => test.id === prerequisite && test.status === 'passed')) {
+      cases.push({ id, status: 'inconclusive', reason: 'prerequisite-not-passed', prerequisite, checks: [], findings: [], replay: null });
+      console.log(id + ' · aguardou ' + prerequisite);
+      continue;
+    }
     const planPath = join(output, id + '.plan.json');
     const caseOutput = join(output, id);
     await writeFile(planPath, JSON.stringify(plan, null, 2), { flag: 'wx', mode: 0o600 });
     const args = [explorer, '--rom', rom, '--plan', planPath, '--out', caseOutput];
-    const source = initialDirectories?.[id] ?? initialDirectory;
+    const source = prerequisite ? join(output, prerequisite, 'arrival') : initialDirectories?.[id] ?? initialDirectory;
+    if (compact) args.push('--compact');
     if (source) args.push('--initial', source);
     const child = spawnSync(process.execPath, args, {
       encoding: 'utf8', timeout: 55_000
@@ -57,7 +64,7 @@ export async function runGameplayPilot({ scene, output, romFile, romBytes, plans
   const outcome = cases.some(test => test.status === 'failed') ? 'failed'
     : cases.some(test => test.status === 'inconclusive') ? 'inconclusive' : 'passed';
   const summaryPath = join(output, 'summary.json');
-  await writeFile(summaryPath, JSON.stringify({ schema: 1, scene, rom: romFile, outcome, cases }, null, 2), {
+  await writeFile(summaryPath, JSON.stringify({ schema: 1, scene, rom: relative(output, rom), outcome, cases }, null, 2), {
     flag: 'wx', mode: 0o600
   });
   console.log(summaryPath);

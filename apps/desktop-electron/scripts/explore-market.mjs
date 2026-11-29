@@ -38,11 +38,11 @@ async function marketProbe(rom, elf, templateDir, guardIndex, romSha256) {
 }
 
 async function main() {
-  const { values, positionals } = parseArgs({ options: { case: { type: 'string' } }, allowPositionals: true });
-  if (positionals.length !== 3) throw Error('Uso: npm run playtest:market -- DIRETORIO_EXPORTADO QA_DO_OBSERVATORIO NOVO_DIRETORIO_DE_QA [--case ID]');
+  const { values, positionals } = parseArgs({ options: { case: { type: 'string' }, compact: { type: 'boolean' } }, allowPositionals: true });
+  if (positionals.length !== 3) throw Error('Uso: npm run playtest:market -- DIRETORIO_EXPORTADO QA_DO_OBSERVATORIO NOVO_DIRETORIO_DE_QA [--case ID] [--compact]');
   if (values.case !== undefined && !marketCases.includes(values.case)) throw Error('Cenário do Mercado desconhecido. Opções: ' + marketCases.join(', '));
   const [exportDir, observatoryOutput, output] = positionals.map(name => resolve(name));
-  const { contract, romFile, romBytes, elf } = await readGameplayExport(exportDir);
+  const { contract, romFile, romBytes, builtRom, elf } = await readGameplayExport(exportDir);
   const data = marketContract(contract);
   const romSha256 = sha256(romBytes);
   const summary = JSON.parse(await readFile(join(observatoryOutput, 'summary.json'), 'utf8'));
@@ -57,7 +57,7 @@ async function main() {
   const probe = await marketProbe(romBytes, elf, contract.template_dir, data.guardIndex, romSha256);
   const chosen = values.case ? [values.case] : marketCases;
   const plans = Object.fromEntries(chosen.map(id => [id, createMarketPlan(data, initial.player, probe, id)]));
-  await runGameplayPilot({ scene: marketScene, output, romFile, romBytes, plans, initialDirectory });
+  await runGameplayPilot({ scene: marketScene, output, romFile, romBytes, romSource: values.compact ? builtRom : undefined, compact: values.compact, plans, initialDirectory });
 }
 
 main().catch(error => {

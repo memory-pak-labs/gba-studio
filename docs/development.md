@@ -1053,6 +1053,36 @@ node scripts/explore-gameplay.mjs --rom /caminho/qa-mercado/exemplo.gba \
   --replay /caminho/qa-mercado/entry-to-plant --out /caminho/replay-mercado
 ```
 
+### Piloto de jogabilidade na Usina Submersa
+
+Use o checkpoint `entry-to-plant` do Mercado, com o contrato e o ELF da mesma
+exportação. A Usina reutiliza a ROM do Mercado e executa três trechos
+encadeados. Cada chegada aprovada fornece a entrada do trecho seguinte.
+
+```sh
+npm run playtest:usina -- /caminho/export-campanha /caminho/qa-mercado /caminho/qa-usina
+```
+
+A rota principal abre as válvulas na ordem correta, derrota a sentinela,
+recolhe a célula uma única vez e chega ao Conselho Guardia. Outras rotas
+conferem o reset por ordem errada, o bloqueio enquanto a sentinela está viva
+e a porta sem a célula. Use `--case ID` para executar um caso e os trechos
+necessários para chegar a ele.
+
+O `summary.json` informa o caminho da ROM relativa à saída de QA. Os
+relatórios compactos da Usina registram verificações e telemetria de entrada
+e saída. Cada replay guarda os hashes, as entradas e o estado inicial com
+SRAM. O replay pode gerar a telemetria completa por quadro em outro diretório.
+
+```sh
+node scripts/explore-gameplay.mjs --rom /caminho/rom-do-relatorio.gba \
+  --replay /caminho/qa-usina/sentinel-to-cell --out /caminho/replay-usina --compact
+```
+
+Use `--compact` também nos pilotos do Armazém, Observatório e Mercado para
+reutilizar a ROM exportada e reduzir os relatórios. Preserve a ROM indicada
+no resumo para poder repetir os replays.
+
 ### Contratos, restauração e regressões de ROM
 
 `eventExecutionContract.ts` centraliza a interpretação inicial, duração de espera

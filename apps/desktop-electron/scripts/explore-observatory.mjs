@@ -8,15 +8,15 @@ import { createObservatoryPlan, observatoryCases, observatoryScene } from './lib
 import { warehouseScene } from './lib/warehouse-plans.mjs';
 
 async function main() {
-  const { values, positionals } = parseArgs({ options: { case: { type: 'string' } }, allowPositionals: true });
+  const { values, positionals } = parseArgs({ options: { case: { type: 'string' }, compact: { type: 'boolean' } }, allowPositionals: true });
   if (positionals.length !== 3) {
-    throw Error('Uso: npm run playtest:observatory -- DIRETORIO_EXPORTADO QA_DO_ARMAZEM NOVO_DIRETORIO_DE_QA [--case ID]');
+    throw Error('Uso: npm run playtest:observatory -- DIRETORIO_EXPORTADO QA_DO_ARMAZEM NOVO_DIRETORIO_DE_QA [--case ID] [--compact]');
   }
   if (values.case !== undefined && !Object.hasOwn(observatoryCases, values.case)) {
     throw Error('Cenário do Observatório desconhecido. Opções: ' + Object.keys(observatoryCases).join(', '));
   }
   const [exportDir, warehouseOutput, output] = positionals.map(value => resolve(value));
-  const { contract, romFile, romBytes } = await readGameplayExport(exportDir);
+  const { contract, romFile, romBytes, builtRom } = await readGameplayExport(exportDir);
   const romSha256 = sha256(romBytes);
   const summary = JSON.parse(await readFile(join(warehouseOutput, 'summary.json'), 'utf8'));
   const expectedRoom = contract.point_click_project?.scenes?.findIndex(scene => scene.name === observatoryScene);
@@ -46,7 +46,7 @@ async function main() {
     plans[id] = createObservatoryPlan(contract, player, eventVariables, id);
     initialDirectories[id] = initialDirectory;
   }
-  await runGameplayPilot({ scene: observatoryScene, output, romFile, romBytes, plans, initialDirectories });
+  await runGameplayPilot({ scene: observatoryScene, output, romFile, romBytes, romSource: values.compact ? builtRom : undefined, compact: values.compact, plans, initialDirectories });
 }
 
 main().catch(error => {

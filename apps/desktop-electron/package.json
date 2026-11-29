@@ -48,6 +48,7 @@
     "playtest:warehouse": "node scripts/explore-warehouse.mjs",
     "playtest:observatory": "node scripts/explore-observatory.mjs",
     "playtest:market": "node scripts/explore-market.mjs",
+    "playtest:usina": "node scripts/explore-usina.mjs",
     "smoke:play-window": "node scripts/smoke-play-window.mjs",
     "smoke:author-stress-rom": "node scripts/smoke-author-stress-rom.mjs",
     "smoke:events-runtime-export": "node scripts/smoke-events-runtime-export.mjs",

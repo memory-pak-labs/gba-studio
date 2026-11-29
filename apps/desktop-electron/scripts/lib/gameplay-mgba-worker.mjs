@@ -6,7 +6,7 @@ import { readRuntimeTelemetry, restoreModuleSavedata } from '../../static/WebPla
 import { validatePlan, plannedFrameCount, runExploration, replayInputs, auditTrace, confirmFindings } from './gameplay-exploration.mjs';
 import { createGameplayDecisionProvider } from './gameplay-decision-provider.mjs';
 import { gameplayIdentity, readGameplaySnapshot, sha256, snapshotHashes, snapshotMGBA, writeGameplayArrival, writeGameplaySnapshot } from './gameplay-mgba-snapshot.mjs';
-const {romPath,out,replayDirectory,plan:rawPlan,initialDirectory,useJev}=workerData;
+const {romPath,out,replayDirectory,plan:rawPlan,initialDirectory,compact,useJev}=workerData;
 let core;
 let recording = false, currentMask = 0;
 try {
@@ -25,14 +25,15 @@ try {
   const motion = plan.eventVariables?.platformerMotion;
   const pointClick = plan.eventVariables?.pointClick;
   const iso = plan.eventVariables?.isometric;
+  const dungeon = plan.eventVariables?.dungeon;
   const dialogueProbe = plan.scope.runtimeKind === 2 ? iso : pointClick;
   const inventoryIndexes = [...new Set((plan.stateChecks ?? [])
     .filter(check => check.source === 'inventory').map(check => check.index))];
   const readByte = address => (core._gba_audio_register(address & ~1) >> ((address & 1) * 8)) & 255;
   const readWord = address => core._gba_audio_register(address) | core._gba_audio_register(address + 2) << 16;
   const checksDialogueKey = plan.stateChecks?.some(check => check.source === 'dialogueKey');
-  function readDialogueKey() {
-    const pointer = readWord(dialogueProbe.dialogueKey) >>> 0;
+  function readDialogueKey(address) {
+    const pointer = readWord(address) >>> 0;
     // The core supplies the live pointer. Authored keys are immutable ASCII in the matching cartridge.
     const offset = pointer - 0x08000000;
     if (offset < 0 || offset >= rom.length) return undefined;
@@ -42,24 +43,25 @@ try {
   }
   function readState() {
     const telemetry = readRuntimeTelemetry(core);
-    if (!telemetry || (!extendedIndexes.length && !motion && !pointClick && !iso)
+    if (!telemetry || (!extendedIndexes.length && !motion && !pointClick && !iso && !dungeon)
       || telemetry.runtimeKind !== plan.scope.runtimeKind || telemetry.currentRoom !== plan.scope.currentRoom) return telemetry;
     const extendedVariables = Object.fromEntries(extendedIndexes.map(index =>
       [index, readWord(plan.eventVariables.address + index * 4)]));
     const platformerMotion = motion && { onLadder: readByte(motion.onLadder), gliding: readByte(motion.gliding) };
-    const dialogueVisible = dialogueProbe && readByte(dialogueProbe.dialogueVisible);
+    const activeDialogue = dungeon?.dialogues.find(field => readByte(field.dialogueVisible) === 1);
+    const dialogueVisible = dungeon ? Number(Boolean(activeDialogue)) : dialogueProbe && readByte(dialogueProbe.dialogueVisible);
     const dialogue = {
       dialogueVisible,
-      ...(checksDialogueKey && { dialogueKey: dialogueVisible === 1 ? readDialogueKey() : '' })
+      ...(checksDialogueKey && { dialogueKey: dialogueVisible === 1
+        ? readDialogueKey((activeDialogue ?? dialogueProbe).dialogueKey) : '' })
     };
-    const pointClickState = pointClick && {
-      ...dialogue,
-      inventory: Object.fromEntries(inventoryIndexes.map(index => [index, readWord(pointClick.inventory + index * 4)]))
-    };
+    const inventory = (pointClick || dungeon) && Object.fromEntries(inventoryIndexes.map(index =>
+      [index, readWord((pointClick ?? dungeon).inventory + index * 4)]));
     return { ...telemetry, ...(extendedIndexes.length && { extendedVariables }),
-      ...(motion && { platformerMotion }), ...(pointClick && { pointClick: pointClickState }),
+      ...(motion && { platformerMotion }), ...(pointClick && { pointClick: { ...dialogue, inventory } }),
       ...(iso && { isometric: { ...dialogue, height: readWord(iso.height),
-        actorX: readWord(iso.actorX), actorY: readWord(iso.actorY) } }) };
+        actorX: readWord(iso.actorX), actorY: readWord(iso.actorY) } }),
+      ...(dungeon && { dungeon: { ...dialogue, inventory } }) };
   }
   const adapter={
     snapshot:()=>snapshotMGBA(core),
@@ -104,7 +106,9 @@ try {
     rng:'Captured in mGBA state; no independent engine seed injection',initialSave:'Captured SRAM; original ROM and user save files are never written'};
   if(replayDirectory) await writeGameplaySnapshot(out,initial);
   await writeFile(join(out,'replay.json'),JSON.stringify(recordedReplay,null,2),{flag:'wx',mode:0o600});
-  const report={schema:1,scene:plan.scene,identity,initialTelemetry:result.trace[0],...result,
+  const { trace, replayTrace, ...summary } = result;
+  const report={schema:1,scene:plan.scene,identity,initialTelemetry:trace[0],
+    ...(compact ? { ...summary, compact: true, finalTelemetry: trace.at(-1) } : result),
     apiCalls:result.decisions.reduce((n,d)=>n+(d.calls??0),0),releaseApproval:false,
     reproduction:'node scripts/explore-gameplay.mjs --rom SAME_ROM --replay THIS_DIRECTORY --out NEW_DIRECTORY',
     limitations:['Configured invariants require human validation of coordinate/flag semantics.','No visual, hardware, or release approval.','Missing objective/collision contracts are untested, not passed.']};
