@@ -1028,6 +1028,31 @@ node scripts/explore-gameplay.mjs --rom /caminho/qa-observatorio/exemplo.gba \
   --replay /caminho/qa-observatorio/entry-to-market --out /caminho/replay-observatorio
 ```
 
+### Piloto de jogabilidade no Mercado Suspenso
+
+Use a saída `entry-to-market` do piloto do Observatório com a ROM, o ELF e o
+contrato da mesma exportação. O piloto do Mercado restaura a chegada real
+em cada caso e lê as posições na ROM sem alterar o estado do jogo.
+
+```sh
+npm run playtest:market -- /caminho/export-campanha /caminho/qa-observatorio /caminho/qa-mercado
+```
+
+A rota `entry-to-plant` registra a carga, confirma que o guarda desocupa a
+passagem uma única vez, sobe ao deck superior e chega à Usina Submersa.
+`exit-before-cargo` usa B para selecionar a porta e confirma o bloqueio
+antes da entrega. `guard-after-cargo` verifica a fala do guarda depois do
+registro. Os comandos de movimento foram medidos na rota isométrica do
+exemplo. O relatório verifica a posição e a altura nos pontos de interação.
+
+Use `--case ID` para rodar só um caso. O `summary.json` lista os replays
+gravados e o diretório `arrival/` da rota aprovada contém a entrada da Usina.
+
+```sh
+node scripts/explore-gameplay.mjs --rom /caminho/qa-mercado/exemplo.gba \
+  --replay /caminho/qa-mercado/entry-to-plant --out /caminho/replay-mercado
+```
+
 ### Contratos, restauração e regressões de ROM
 
 `eventExecutionContract.ts` centraliza a interpretação inicial, duração de espera

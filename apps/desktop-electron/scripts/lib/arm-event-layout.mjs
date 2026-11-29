@@ -38,3 +38,18 @@ export function armPlatformerMotionLayout(temporaryRoot, devkitarm, include) {
     gliding: 'offsetof(gbs::PlatformerActor, gliding)'
   });
 }
+
+export function armIsometricGameplayLayout(temporaryRoot, devkitarm, include) {
+  const actor = armLayout(temporaryRoot, devkitarm, include, 'isometric.hpp', {
+    size: 'sizeof(gbs::IsoActor)',
+    x: 'offsetof(gbs::IsoActor, tile) + offsetof(gbs::IsoCoord, x)',
+    y: 'offsetof(gbs::IsoActor, tile) + offsetof(gbs::IsoCoord, y)',
+    z: 'offsetof(gbs::IsoActor, tile) + offsetof(gbs::IsoCoord, z)'
+  });
+  const dialogue = armLayout(temporaryRoot, devkitarm, include, 'dialogue.hpp', {
+    size: 'sizeof(gbs::DialogueState)',
+    visible: 'offsetof(gbs::DialogueState, visible)',
+    key: 'offsetof(gbs::DialogueState, key)'
+  });
+  return { actor, dialogue };
+}

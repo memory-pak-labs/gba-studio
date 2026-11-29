@@ -1,5 +1,5 @@
 // Local testing contract. No engine coordinates or collision semantics are inferred.
-export const STRATEGIES = Object.freeze({ idle: 0, right: 16, left: 32, up: 64, down: 128, a: 1, b: 2, right_a: 17, left_a: 33, down_a: 129, right_r: 272, l: 512, right_l: 528 });
+export const STRATEGIES = Object.freeze({ idle: 0, right: 16, left: 32, up: 64, down: 128, a: 1, b: 2, right_a: 17, left_a: 33, down_a: 129, right_r: 272, l: 512, right_l: 528, up_left: 96, up_right: 80, down_left: 160, down_right: 144 });
 const integer = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max;
 const MAX_STEPS = 20;
 const MAX_FRAMES_PER_STEP = 120;
@@ -16,8 +16,11 @@ const stateReaders = {
   blockedDirections: state => state.collision?.blockedDirectionBits,
   onLadder: state => state.platformerMotion?.onLadder,
   gliding: state => state.platformerMotion?.gliding,
-  dialogueVisible: state => state.pointClick?.dialogueVisible,
-  dialogueKey: state => state.pointClick?.dialogueKey,
+  dialogueVisible: state => (state.pointClick ?? state.isometric)?.dialogueVisible,
+  dialogueKey: state => (state.pointClick ?? state.isometric)?.dialogueKey,
+  isometricHeight: state => state.isometric?.height,
+  isometricActorX: state => state.isometric?.actorX,
+  isometricActorY: state => state.isometric?.actorY,
   inventory: (state, { index }) => state.pointClick?.inventory?.[index],
   variable: (state, { index }) => index < TELEMETRY_VARIABLE_COUNT
     ? state.variables?.[index]
@@ -59,10 +62,15 @@ function validRamRead(address, bytes) {
   return integer(address, 0x02000000, 0x02040000 - bytes) || integer(address, 0x03000000, 0x03008000 - bytes);
 }
 
+const validWord = address => address % 4 === 0 && validRamRead(address, 4);
+const dialogueProbe = plan => plan.scope.runtimeKind === 5 ? plan.eventVariables?.pointClick
+  : plan.scope.runtimeKind === 2 ? plan.eventVariables?.isometric : undefined;
+
 function validEventVariables(probe) {
   const address = probe?.address;
   const motion = probe?.platformerMotion;
   const pointClick = probe?.pointClick;
+  const iso = probe?.isometric;
   return typeof probe?.romSha256 === 'string' && /^[a-f0-9]{64}$/.test(probe.romSha256)
     && address % 4 === 0 && validRamRead(address, EVENT_VARIABLE_COUNT * 4)
     && (motion === undefined || (validRamRead(motion?.onLadder, 1) && validRamRead(motion?.gliding, 1)
@@ -70,7 +78,9 @@ function validEventVariables(probe) {
     && (pointClick === undefined || (pointClick?.inventory % 4 === 0
       && validRamRead(pointClick.inventory, INVENTORY_ITEM_COUNT * 4)
       && validRamRead(pointClick.dialogueVisible, 1)
-      && (pointClick.dialogueKey === undefined || (pointClick.dialogueKey % 4 === 0 && validRamRead(pointClick.dialogueKey, 4)))));
+      && (pointClick.dialogueKey === undefined || validWord(pointClick.dialogueKey))))
+    && (iso === undefined || (validWord(iso?.height) && validWord(iso.actorX) && validWord(iso.actorY)
+      && validWord(iso.dialogueKey) && validRamRead(iso.dialogueVisible, 1)));
 }
 
 export function plannedFrameCount(plan) {
@@ -108,12 +118,14 @@ export function validatePlan(plan) {
     validCheckWindow(check, frameCount) && typeof check.source === 'string' && Object.hasOwn(stateReaders, check.source)
     && (check.source !== 'variable' || integer(check.index, 0, variableCount - 1))
     && (!['onLadder', 'gliding'].includes(check.source) || plan.eventVariables?.platformerMotion)
-    && (!['dialogueVisible', 'dialogueKey', 'inventory'].includes(check.source)
-      || (plan.scope.runtimeKind === 5 && plan.eventVariables?.pointClick))
-    && (check.source !== 'inventory' || integer(check.index, 0, INVENTORY_ITEM_COUNT - 1))
+    && (!['dialogueVisible', 'dialogueKey'].includes(check.source) || dialogueProbe(plan))
+    && (!['isometricHeight', 'isometricActorX', 'isometricActorY'].includes(check.source)
+      || (plan.scope.runtimeKind === 2 && plan.eventVariables?.isometric))
+    && (check.source !== 'inventory' || (plan.scope.runtimeKind === 5 && plan.eventVariables?.pointClick
+      && integer(check.index, 0, INVENTORY_ITEM_COUNT - 1)))
     && (!plan.destination || check.id !== 'destination')
     && (check.source === 'dialogueKey'
-      ? plan.eventVariables?.pointClick?.dialogueKey && typeof check.equals === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(check.equals)
+      ? dialogueProbe(plan)?.dialogueKey && typeof check.equals === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(check.equals)
       : validRange(check.min, check.max))
   )) throw new Error('invalid-state-checks');
   if (plan.bounds && (!['minX','maxX','minY','maxY'].every(k => Number.isFinite(plan.bounds[k])) || plan.bounds.minX > plan.bounds.maxX || plan.bounds.minY > plan.bounds.maxY)) throw new Error('invalid-bounds');

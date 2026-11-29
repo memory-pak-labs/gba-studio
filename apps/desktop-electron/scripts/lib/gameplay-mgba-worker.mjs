@@ -24,13 +24,15 @@ try {
   try{core.HEAPU8.set(rom,ptr);if(core._gba_load_rom(ptr,rom.length)!==1)throw Error('rom-load');}finally{core._free(ptr);}
   const motion = plan.eventVariables?.platformerMotion;
   const pointClick = plan.eventVariables?.pointClick;
+  const iso = plan.eventVariables?.isometric;
+  const dialogueProbe = plan.scope.runtimeKind === 2 ? iso : pointClick;
   const inventoryIndexes = [...new Set((plan.stateChecks ?? [])
     .filter(check => check.source === 'inventory').map(check => check.index))];
   const readByte = address => (core._gba_audio_register(address & ~1) >> ((address & 1) * 8)) & 255;
   const readWord = address => core._gba_audio_register(address) | core._gba_audio_register(address + 2) << 16;
   const checksDialogueKey = plan.stateChecks?.some(check => check.source === 'dialogueKey');
   function readDialogueKey() {
-    const pointer = readWord(pointClick.dialogueKey) >>> 0;
+    const pointer = readWord(dialogueProbe.dialogueKey) >>> 0;
     // The core supplies the live pointer. Authored keys are immutable ASCII in the matching cartridge.
     const offset = pointer - 0x08000000;
     if (offset < 0 || offset >= rom.length) return undefined;
@@ -40,19 +42,24 @@ try {
   }
   function readState() {
     const telemetry = readRuntimeTelemetry(core);
-    if (!telemetry || (!extendedIndexes.length && !motion && !pointClick)
+    if (!telemetry || (!extendedIndexes.length && !motion && !pointClick && !iso)
       || telemetry.runtimeKind !== plan.scope.runtimeKind || telemetry.currentRoom !== plan.scope.currentRoom) return telemetry;
     const extendedVariables = Object.fromEntries(extendedIndexes.map(index =>
       [index, readWord(plan.eventVariables.address + index * 4)]));
     const platformerMotion = motion && { onLadder: readByte(motion.onLadder), gliding: readByte(motion.gliding) };
-    const dialogueVisible = pointClick && readByte(pointClick.dialogueVisible);
-    const pointClickState = pointClick && {
+    const dialogueVisible = dialogueProbe && readByte(dialogueProbe.dialogueVisible);
+    const dialogue = {
       dialogueVisible,
-      ...(checksDialogueKey && { dialogueKey: dialogueVisible === 1 ? readDialogueKey() : '' }),
+      ...(checksDialogueKey && { dialogueKey: dialogueVisible === 1 ? readDialogueKey() : '' })
+    };
+    const pointClickState = pointClick && {
+      ...dialogue,
       inventory: Object.fromEntries(inventoryIndexes.map(index => [index, readWord(pointClick.inventory + index * 4)]))
     };
     return { ...telemetry, ...(extendedIndexes.length && { extendedVariables }),
-      ...(motion && { platformerMotion }), ...(pointClick && { pointClick: pointClickState }) };
+      ...(motion && { platformerMotion }), ...(pointClick && { pointClick: pointClickState }),
+      ...(iso && { isometric: { ...dialogue, height: readWord(iso.height),
+        actorX: readWord(iso.actorX), actorY: readWord(iso.actorY) } }) };
   }
   const adapter={
     snapshot:()=>snapshotMGBA(core),
