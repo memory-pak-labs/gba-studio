@@ -264,6 +264,7 @@ struct RacingAffineRasterFrame {
 
 struct RacingSavePayload {
     RacingRuntimeState runtime_state;
+    uint32_t result_resume_index = 0;
 };
 
 constexpr bool is_valid_racing_config(const RacingConfig& config) {
@@ -1039,19 +1040,50 @@ constexpr RacingRuntimeState make_racing_runtime_state(const RacingRoomData& roo
     };
 }
 
+constexpr EventScript racing_outcome_script(const RacingRoomData& room, RacingRaceResult result) {
+    if (result == RacingRaceResult::Victory) return room.on_victory;
+    if (result == RacingRaceResult::Defeat) return room.on_defeat;
+    return empty_event_script();
+}
+
+inline bool racing_result_save_index_is_valid(EventScript script, size_t index) {
+    return has_event_script(script) && index > 0 && index <= script.command_count &&
+        script.commands[index - 1].op == EventOp::SaveGame;
+}
+
+inline uint32_t racing_result_save_continuation(
+    const RacingRoomData& room, const RacingRuntimeState& state, const EventRunner& runner
+) {
+    const EventScript script = racing_outcome_script(room, racing_result(state));
+    if (!runner.active || runner.call_depth != 0 || runner.script.commands != script.commands ||
+        !racing_result_save_index_is_valid(script, runner.command_index)) return 0;
+    return static_cast<uint32_t>(runner.command_index);
+}
+
+inline bool resume_racing_result(
+    const RacingRoomData& room, const RacingRuntimeState& state, uint32_t index, EventRunner& runner
+) {
+    const EventScript script = racing_outcome_script(room, racing_result(state));
+    if (!racing_result_save_index_is_valid(script, index)) return false;
+    start_event_runner(runner, script);
+    runner.command_index = index;
+    return true;
+}
+
 inline bool capture_racing_save_data(
     UniversalSaveData& save_data,
     int room_index,
     const RacingRuntimeState& runtime_state,
     const EventState& event_state,
     uint32_t play_time_frames = 0,
-    uint16_t flags = 0
+    uint16_t flags = 0,
+    uint32_t result_resume_index = 0
 ) {
     static_assert(
         sizeof(RacingSavePayload) <= universal_save_payload_capacity,
         "racing save payload exceeds the universal envelope"
     );
-    const RacingSavePayload payload { runtime_state };
+    const RacingSavePayload payload { runtime_state, result_resume_index };
     return make_universal_save_data(
         save_data,
         UniversalSaveRuntime::Racing,
@@ -1069,7 +1101,7 @@ inline bool capture_racing_save_data(
         play_time_frames,
         flags,
         &payload,
-        sizeof(payload),
+        result_resume_index == 0 ? sizeof(RacingRuntimeState) : sizeof(payload),
         event_state.text_variables,
         text_variable_count
     );
@@ -1080,7 +1112,8 @@ inline bool apply_racing_save_data(
     const UniversalSaveData& save_data,
     int& room_index,
     RacingRuntimeState& runtime_state,
-    EventState& event_state
+    EventState& event_state,
+    uint32_t* result_resume_index = nullptr
 ) {
     if (!is_valid_universal_save_data(save_data) ||
         save_data.runtime != UniversalSaveRuntime::Racing ||
@@ -1093,8 +1126,10 @@ inline bool apply_racing_save_data(
     constexpr size_t legacy_size = (offsetof(RacingRuntimeState, heading_x256) + 3u) & ~3u;
     const bool legacy = save_data.payload_size == legacy_size;
     const bool untimed = save_data.payload_size == offsetof(RacingRuntimeState, elapsed_frames);
+    const bool without_resume = save_data.payload_size == sizeof(RacingRuntimeState);
     if (!read_universal_save_payload(save_data, UniversalSaveRuntime::Racing, &payload,
-            legacy ? legacy_size : untimed ? offsetof(RacingRuntimeState, elapsed_frames) : sizeof(payload))) return false;
+            legacy ? legacy_size : untimed ? offsetof(RacingRuntimeState, elapsed_frames) :
+            without_resume ? sizeof(RacingRuntimeState) : sizeof(payload))) return false;
     if(legacy) {
         payload.runtime_state.heading_x256 = payload.runtime_state.heading * 256;
         payload.runtime_state.collision_frames = 0;
@@ -1136,6 +1171,7 @@ inline bool apply_racing_save_data(
     event_state.player_x = position.x;
     event_state.player_y = position.y;
     event_state.player_direction = 0;
+    if (result_resume_index != nullptr) *result_resume_index = payload.result_resume_index;
     return true;
 }
 
