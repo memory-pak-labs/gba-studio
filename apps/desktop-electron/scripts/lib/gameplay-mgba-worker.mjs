@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import createMGBA from '../../static/WebPlayer/player/mgba-core.mjs';
 import { readRuntimeTelemetry, copyModuleSavedata, restoreModuleSavedata } from '../../static/WebPlayer/player/mgba-direct-player.mjs';
-import { validatePlan, runExploration, replayInputs, auditTrace, confirmFindings } from './gameplay-exploration.mjs';
+import { validatePlan, plannedFrameCount, runExploration, replayInputs, auditTrace, confirmFindings } from './gameplay-exploration.mjs';
 import { createGameplayDecisionProvider } from './gameplay-decision-provider.mjs';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const {romPath,out,replayDirectory,plan:rawPlan,useJev}=workerData;
@@ -33,7 +33,7 @@ try {
     const replay=JSON.parse(await readFile(join(replayDirectory,'replay.json'),'utf8'));
     plan=validatePlan(replay.plan);
     if(replay.schema!==1||Object.entries(identity).some(([k,v])=>replay.identity?.[k]!==v))throw Error('replay-identity');
-    if(!Array.isArray(replay.inputs)||replay.inputs.length>plan.steps*plan.framesPerStep||replay.inputs.some(k=>!Number.isInteger(k)||k<0||k>1023))throw Error('replay-inputs');
+    if(!Array.isArray(replay.inputs)||replay.inputs.length>plannedFrameCount(plan)||replay.inputs.some(k=>!Number.isInteger(k)||k<0||k>1023))throw Error('replay-inputs');
     initial={state:await readFile(join(replayDirectory,'initial.state')),savedata:await readFile(join(replayDirectory,'initial.save'))};
     if(hash(initial.state)!==replay.initialStateSha256||hash(initial.savedata)!==replay.initialSaveSha256)throw Error('replay-initial-hash');
     adapter.restore(initial);
@@ -42,7 +42,10 @@ try {
     const trace=await replayInputs(adapter,initial,replay.inputs),replayTrace=await replayInputs(adapter,initial,replay.inputs);
     const reproduced=JSON.stringify(trace)===JSON.stringify(replayTrace)&&hash(JSON.stringify(trace))===replay.traceSha256;
     const audit=auditTrace(plan,trace,replay.inputs);
-    result={inputs:replay.inputs,trace,replayTrace,decisions:[],reproduced,objectiveReached:audit.objectiveReached,coverage:audit.coverage,findings:confirmFindings(audit,auditTrace(plan,replayTrace,replay.inputs),reproduced)};
+    result = {
+      ...audit, inputs: replay.inputs, trace, replayTrace, decisions: [], reproduced,
+      findings: confirmFindings(audit, auditTrace(plan, replayTrace, replay.inputs), reproduced)
+    };
   }else{
     plan=validatePlan(rawPlan);core._gba_set_keys(0);
     for(let frame=0;frame<plan.bootFrames;frame++)adapter.step();
@@ -66,9 +69,9 @@ try {
     reproduction:'node scripts/explore-gameplay.mjs --rom SAME_ROM --replay THIS_DIRECTORY --out NEW_DIRECTORY',
     limitations:['Configured invariants require human validation of coordinate/flag semantics.','No visual, hardware, or release approval.','Missing objective/collision contracts are untested, not passed.']};
   await writeFile(join(out,'report.json'),JSON.stringify(report,null,2),{flag:'wx',mode:0o600});
-  parentPort.postMessage({ok:true,reproduced:result.reproduced,frames:result.inputs.length,findings:result.findings,apiCalls:report.apiCalls});
+  parentPort.postMessage({ok:true,reproduced:result.reproduced,frames:result.inputs.length,findings:result.findings,movementChecks:result.movementChecks,apiCalls:report.apiCalls});
 }catch(error){
   // Do not persist provider errors or arbitrary exception text that may carry credentials.
-  const allowed=['initial-scope-mismatch','invalid-plan','invalid-bounds','invalid-objective','invalid-collision-mask','core-init','rom-load','snapshot','restore-state','restore-save','replay-identity','replay-inputs','replay-initial-hash'];
+  const allowed=['initial-scope-mismatch','invalid-plan','invalid-bounds','invalid-objective','invalid-movement-checks','invalid-collision-mask','core-init','rom-load','snapshot','restore-state','restore-save','replay-identity','replay-inputs','replay-initial-hash'];
   parentPort.postMessage({ok:false,code:allowed.includes(error?.message)?error.message:'runner-exception',status:'inconclusive'});
 }finally{core?._gba_destroy();}

@@ -51,3 +51,62 @@ it('checks declared objectives and forbidden collision flags only within scope',
  const a=auditTrace(p,[{...state(1),variables:[1],collision:{currentFlags:4}}],[]);
  expect(a.objectiveReached).toBe(true);expect(a.findings[0].code).toBe('forbidden-collision-flags');
 });
+
+const sequencePlan = {
+  schema: 1, scene: 'platformer', bootFrames: 2, scope: plan.scope,
+  sequence: [{ strategy: 'right_a', frames: 2 }, { strategy: 'left', frames: 3 }],
+  movementChecks: [
+    { id: 'takeoff', axis: 'y', fromFrame: 0, toFrame: 2, sample: 'any', maxDelta: -3 },
+    { id: 'reverse', axis: 'x', fromFrame: 2, toFrame: 5, sample: 'end', maxDelta: -3 },
+    { id: 'bounds', axis: 'x', fromFrame: 2, toFrame: 5, sample: 'all', minDelta: -4, maxDelta: 1 }
+  ]
+};
+
+describe('frame-based input sequences', () => {
+  it('validates bounds, check windows and exclusive sequence mode', () => {
+    expect(validatePlan(sequencePlan)).toEqual(sequencePlan);
+    const movement = sequencePlan.movementChecks[0];
+    for (const patch of [
+      { steps: 2 }, { sequence: [] }, { sequence: [{ strategy: 'unknown', frames: 1 }] },
+      { sequence: [{ strategy: 'right', frames: 121 }] },
+      { movementChecks: [movement, movement] },
+      { movementChecks: [{ ...movement, toFrame: 6 }] },
+      { movementChecks: [{ ...movement, fromFrame: 2 }] },
+      { movementChecks: [{ ...movement, minDelta: 0 }] }
+    ]) {
+      expect(() => validatePlan({ ...sequencePlan, ...patch })).toThrow();
+    }
+  });
+
+  it('runs unequal holds exactly and confirms only replayed movement failures', async () => {
+    let frame = 0, keys = 0;
+    const positions = [[10, 10], [11, 8], [12, 6], [12, 7], [11, 9], [10, 10]];
+    const adapter = {
+      snapshot: () => 0,
+      restore: (initial) => { frame = initial; },
+      read: () => ({ ...state(frame, positions[frame][0]), player: { x: positions[frame][0], y: positions[frame][1] } }),
+      keys: (mask) => { keys = mask; },
+      step: () => { frame++; }
+    };
+    const result = await runExploration(sequencePlan, adapter, {
+      choose: () => { throw new Error('scripted inputs should skip the provider'); }
+    });
+    expect(result.inputs).toEqual([17, 17, 32, 32, 32]);
+    expect(result.reproduced).toBe(true);
+    expect(result.movementChecks.map(({ status }) => status)).toEqual(['passed', 'failed', 'passed']);
+    expect(result.findings).toEqual([
+      { code: 'movement:reverse', frame: 5, kind: 'violation', status: 'confirmed-invariant' }
+    ]);
+    expect(keys).toBe(0);
+  });
+
+  it('marks a truncated or discontinuous check window as inconclusive', () => {
+    for (const trace of [[state(0)], [state(0), null, state(2)], [
+      state(0), { ...state(1), currentRoom: 2 }, state(2)
+    ]]) {
+      const audit = auditTrace(sequencePlan, trace, []);
+      expect(audit.movementChecks[0].status).toBe('inconclusive');
+      expect(audit.findings.some(({ kind }) => kind === 'violation')).toBe(false);
+    }
+  });
+});

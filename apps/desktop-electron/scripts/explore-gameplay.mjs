@@ -14,6 +14,7 @@ async function boundedFile(file,max){const s=await stat(file);if(!s.isFile()||s.
 const romPath=resolve(options.rom);await boundedFile(romPath,32*1024*1024);
 let plan;const replayDirectory=options.replay?resolve(options.replay):undefined;
 if(options.plan){await boundedFile(options.plan,16384);plan=validatePlan(JSON.parse(await readFile(options.plan,'utf8')));}
+if (plan?.sequence && options.useJev) throw Error('Sequências de quadros usam entradas prescritas, sem Jev.');
 if(replayDirectory){await boundedFile(join(replayDirectory,'replay.json'),65536);await boundedFile(join(replayDirectory,'initial.state'),8*1024*1024);await boundedFile(join(replayDirectory,'initial.save'),1024*1024);}
 const out=resolve(options.out);await mkdir(out,{mode:0o700}); // Refuse overwrite, including previous evidence.
 if(options.useJev)console.log('Jev opt-in: até 4 resumos numéricos; nenhum nome, ROM, imagem ou caminho será enviado. Sem configuração, fallback local.');
@@ -38,4 +39,6 @@ const result=await new Promise(resolveResult=>{
 await worker.terminate();
 if(!result.ok)await writeFile(join(out,'failure.json'),JSON.stringify({...result,partial},null,2),{flag:'wx',mode:0o600});
 console.log(JSON.stringify({out,...result},null,2));
-process.exitCode=!result.ok||!result.reproduced?2:result.findings.some(f=>f.status==='confirmed-invariant')?1:0;
+if (!result.ok || !result.reproduced) process.exitCode = 2;
+else if (result.findings.some(f => f.status === 'confirmed-invariant')) process.exitCode = 1;
+else if (result.movementChecks?.some(check => check.status === 'inconclusive')) process.exitCode = 2;

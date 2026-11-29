@@ -1,23 +1,74 @@
 // Local testing contract. No engine coordinates or collision semantics are inferred.
 export const STRATEGIES = Object.freeze({ idle: 0, right: 16, left: 32, up: 64, down: 128, a: 1, b: 2, right_a: 17, left_a: 33 });
 const integer = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max;
+const MAX_STEPS = 20;
+const MAX_FRAMES_PER_STEP = 120;
+const isStrategy = strategy => typeof strategy === 'string' && Object.hasOwn(STRATEGIES, strategy);
+
+export function plannedFrameCount(plan) {
+  return plan.sequence
+    ? plan.sequence.reduce((total, step) => total + step.frames, 0)
+    : plan.steps * plan.framesPerStep;
+}
+
 export function validatePlan(plan) {
   if (!plan || plan.schema !== 1 || typeof plan.scene !== 'string' || !plan.scene.trim() || plan.scene.length > 128
-    || !integer(plan.bootFrames, 0, 600) || !integer(plan.steps, 1, 20) || !integer(plan.framesPerStep, 1, 120)
-    || !Array.isArray(plan.strategies) || !plan.strategies.length || plan.strategies.length > 9
-    || plan.strategies.some(s => !Object.hasOwn(STRATEGIES, s)) || new Set(plan.strategies).size !== plan.strategies.length
+    || !integer(plan.bootFrames, 0, 600)
     || !integer(plan.scope?.currentRoom, 0, 65535) || !integer(plan.scope?.runtimeKind, 0, 255)) throw new Error('invalid-plan');
+  if (plan.sequence !== undefined) {
+    if (!Array.isArray(plan.sequence) || !integer(plan.sequence.length, 1, MAX_STEPS)
+      || plan.sequence.some(step => !step || !isStrategy(step.strategy) || !integer(step.frames, 1, MAX_FRAMES_PER_STEP))
+      || ['steps', 'framesPerStep', 'strategies'].some(field => Object.hasOwn(plan, field))) throw new Error('invalid-plan');
+  } else if (!integer(plan.steps, 1, MAX_STEPS) || !integer(plan.framesPerStep, 1, MAX_FRAMES_PER_STEP)
+    || !Array.isArray(plan.strategies) || !integer(plan.strategies.length, 1, 9)
+    || plan.strategies.some(strategy => !isStrategy(strategy))
+    || new Set(plan.strategies).size !== plan.strategies.length) throw new Error('invalid-plan');
+
+  if (plan.movementChecks !== undefined) {
+    const frameCount = plannedFrameCount(plan);
+    const checks = plan.movementChecks;
+    if (!Array.isArray(checks) || !integer(checks.length, 1, 20) || checks.some(check => !check
+      || typeof check.id !== 'string' || !/^[a-z][a-z0-9-]{0,47}$/.test(check.id)
+      || !['x', 'y'].includes(check.axis) || !['any', 'end', 'all'].includes(check.sample)
+      || !integer(check.fromFrame, 0, frameCount - 1)
+      || !integer(check.toFrame, check.fromFrame + 1, frameCount)
+      || (check.minDelta === undefined && check.maxDelta === undefined)
+      || (check.minDelta !== undefined && !Number.isFinite(check.minDelta))
+      || (check.maxDelta !== undefined && !Number.isFinite(check.maxDelta))
+      || (check.minDelta ?? -Infinity) > (check.maxDelta ?? Infinity))
+      || new Set(checks.map(check => check.id)).size !== checks.length) throw new Error('invalid-movement-checks');
+  }
   if (plan.bounds && (!['minX','maxX','minY','maxY'].every(k => Number.isFinite(plan.bounds[k])) || plan.bounds.minX > plan.bounds.maxX || plan.bounds.minY > plan.bounds.maxY)) throw new Error('invalid-bounds');
   if (plan.objective && (!integer(plan.objective.variable, 0, 15) || !Number.isSafeInteger(plan.objective.equals))) throw new Error('invalid-objective');
   if (plan.forbiddenCollisionFlags !== undefined && !integer(plan.forbiddenCollisionFlags, 1, 0xffffffff)) throw new Error('invalid-collision-mask');
   return plan;
 }
 const sameScope = (p, s) => s?.currentRoom === p.scope.currentRoom && s?.runtimeKind === p.scope.runtimeKind;
+function auditMovementCheck(plan, trace, check) {
+  const { id, axis, fromFrame, toFrame, sample, minDelta = -Infinity, maxDelta = Infinity } = check;
+  const window = trace.slice(fromFrame, toFrame + 1);
+  if (window.length !== toFrame - fromFrame + 1
+    || window.some(state => !sameScope(plan, state) || !Number.isFinite(state?.player?.[axis]) || !Number.isFinite(state?.frame))
+    || window.at(-1).frame <= window[0].frame) return { id, status: 'inconclusive' };
+
+  const baseline = window[0].player[axis];
+  const deltas = window.slice(1).map(state => state.player[axis] - baseline);
+  const withinRange = delta => delta >= minDelta && delta <= maxDelta;
+  const endDelta = deltas.at(-1);
+  const firstOutside = sample === 'all' ? deltas.findIndex(delta => !withinRange(delta)) : -1;
+  const passed = sample === 'all' ? firstOutside < 0
+    : sample === 'any' ? deltas.some(withinRange) : withinRange(endDelta);
+  const observed = { minDelta: Math.min(...deltas), maxDelta: Math.max(...deltas), endDelta };
+  if (passed) return { id, status: 'passed', observed };
+  return { id, status: 'failed', frame: firstOutside < 0 ? toFrame : fromFrame + firstOutside + 1, observed };
+}
+
 export function auditTrace(plan, trace, inputs) {
   const findings = [];
   const add = (code, frame, kind) => { if (!findings.some(f => f.code === code)) findings.push({code,frame,kind}); };
   let objectiveReached = plan.objective ? false : null;
   let stagnant = 0, idleClock = 0;
+  const stagnationFrames = plan.framesPerStep ?? 60;
   for (let i = 0; i < trace.length; i++) {
     const s = trace[i], before = trace[i-1];
     if (!s || !Number.isFinite(s.frame) || !Number.isFinite(s.player?.x) || !Number.isFinite(s.player?.y)) { add('telemetry-unavailable',i,'suspected'); continue; }
@@ -35,11 +86,20 @@ export function auditTrace(plan, trace, inputs) {
       idleClock = s.frame === before.frame ? idleClock+1 : 0;
       stagnant = (inputs[i-1] & 240) && s.player.x === before.player.x && s.player.y === before.player.y ? stagnant+1 : 0;
       // Deliberate blocking at a wall/menu is not a confirmed bug.
-      if (idleClock >= plan.framesPerStep) add('runtime-clock-stalled',i,'suspected');
-      if (stagnant >= plan.framesPerStep) add('player-not-moving',i,'suspected');
+      if (idleClock >= stagnationFrames) add('runtime-clock-stalled',i,'suspected');
+      if (stagnant >= stagnationFrames) add('player-not-moving',i,'suspected');
     }
   }
-  return {findings, objectiveReached, coverage:{bounds:plan.bounds?'configured':'not-configured',collision:plan.forbiddenCollisionFlags!==undefined?'configured':'not-configured',objective:plan.objective?'configured':'not-configured'}};
+  const coverage = {
+    bounds: plan.bounds ? 'configured' : 'not-configured',
+    collision: plan.forbiddenCollisionFlags !== undefined ? 'configured' : 'not-configured',
+    objective: plan.objective ? 'configured' : 'not-configured'
+  };
+  const movement = plan.movementChecks?.map(check => auditMovementCheck(plan, trace, check));
+  for (const check of movement ?? []) {
+    if (check.status === 'failed') add('movement:' + check.id, check.frame, 'violation');
+  }
+  return { findings, objectiveReached, coverage, ...(movement && { movementChecks: movement }) };
 }
 export function confirmFindings(first, repeated, identical) {
   return first.findings.map(f => ({...f,status: f.kind === 'violation' && identical && repeated.findings.some(r => r.code === f.code && r.frame === f.frame && r.kind === 'violation') ? 'confirmed-invariant' : 'suspected'}));
@@ -57,15 +117,24 @@ export async function runExploration(plan, adapter, provider) {
   let executionError = null;
   if (!sameScope(plan, trace[0])) throw new Error('initial-scope-mismatch');
   try {
-    for (let step = 0; step < plan.steps; step++) {
-      if (!sameScope(plan,trace.at(-1))) break;
-      const local = plan.strategies[step % plan.strategies.length];
-      const decision = provider ? await provider.choose({latest:trace.at(-1), previous:trace[Math.max(0,trace.length-1-plan.framesPerStep)], step},plan.strategies,local) : {strategy:local,source:'local'};
-      const strategy = plan.strategies.includes(decision?.strategy) ? decision.strategy : local;
-      decisions.push({...decision,strategy,step});
-      for (let frame=0;frame<plan.framesPerStep;frame++) {
-        inputs.push(STRATEGIES[strategy]); adapter.keys(STRATEGIES[strategy]); adapter.step(); trace.push(adapter.read());
-        if (!sameScope(plan,trace.at(-1))) break;
+    const schedule = plan.sequence ?? Array.from({ length: plan.steps }, (_, step) => ({
+      strategy: plan.strategies[step % plan.strategies.length],
+      frames: plan.framesPerStep
+    }));
+    for (const [step, { strategy: local, frames }] of schedule.entries()) {
+      if (!sameScope(plan, trace.at(-1))) break;
+      const decision = provider && !plan.sequence
+        ? await provider.choose({ latest: trace.at(-1), previous: trace[Math.max(0, trace.length - 1 - frames)], step }, plan.strategies, local)
+        : { strategy: local, source: 'local' };
+      const strategy = plan.strategies?.includes(decision?.strategy) ? decision.strategy : local;
+      decisions.push({ ...decision, strategy, step });
+      const mask = STRATEGIES[strategy];
+      for (let frame = 0; frame < frames; frame++) {
+        inputs.push(mask);
+        adapter.keys(mask);
+        adapter.step();
+        trace.push(adapter.read());
+        if (!sameScope(plan, trace.at(-1))) break;
       }
     }
   } catch { executionError = 'emulator-exception'; }
@@ -75,5 +144,8 @@ export async function runExploration(plan, adapter, provider) {
   catch { executionError = 'emulator-exception'; }
   const reproduced = !executionError && JSON.stringify(trace) === JSON.stringify(replayTrace);
   const audit = auditTrace(plan,trace,inputs);
-  return {inputs,trace,replayTrace,decisions,reproduced,executionError,coverage:audit.coverage,objectiveReached:audit.objectiveReached,findings:confirmFindings(audit,auditTrace(plan,replayTrace,inputs),reproduced)};
+  return {
+    ...audit, inputs, trace, replayTrace, decisions, reproduced, executionError,
+    findings: confirmFindings(audit, auditTrace(plan, replayTrace, inputs), reproduced)
+  };
 }
