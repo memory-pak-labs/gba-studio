@@ -18,6 +18,7 @@ describe('approved Tempestade integration',()=>{
   expect(full.asset_pack.assets.find(a=>a.id==='tempestade_approved_explosion').bank_groups).toEqual(['scene_tempestade']);
   expect(c.backgrounds[0]).toMatchObject({width_tiles:96,height_tiles:20});
   expect(c.waves).toHaveLength(2);
+  expect(c.waves[1].enemies[0].despawn_on_contact).toBe(false);
   expect(c.waves.every(w=>w.on_defeat?.some(s=>s.op==='wait'))).toBe(true);
   for(const action of ['idle','fly','bank_up','bank_down','shoot','hurt','explosion']) expect(c.player.animations[action]).toBeDefined();
   expect(c.player.animations.fly.frame_indices).toHaveLength(3);
@@ -30,6 +31,17 @@ describe('approved Tempestade integration',()=>{
   for(const name of ['tempestade_inicial','tempestade_farol'])expect(c.dialogue_ui.hud_scene_bindings).toContainEqual({scene_name:name,preset_id:h.id});
   expect(h.components.filter(x=>x.value_binding).map(x=>[x.value_binding,x.width])).toEqual([['lives',16],['wave',16],['score',48]]);
   expect(p.rooms.find(r=>r.name==='tempestade').campaign.nextScene).toBe('guardiao_rele');
+ });
+ it('requires the contact policy only when an enemy survives collisions',()=>{
+  const p=source(), full=buildEngineExportProjectContract(p);
+  const [drones, boss]=full.shmup_project.waves;
+  expect(drones.enemies.every(enemy=>enemy.despawn_on_contact===undefined)).toBe(true);
+  expect(boss.enemies[0].despawn_on_contact).toBe(false);
+  expect(full.requires.features).toContain('shmup_enemy_contact_policy');
+  delete p.actors.find(actor=>actor.id==='tempestade-approved-actor-boss').shmup.despawnOnContact;
+  const legacy=buildEngineExportProjectContract(p);
+  expect(legacy.shmup_project.waves[1].enemies[0].despawn_on_contact).toBeUndefined();
+  expect(legacy.requires.features).not.toContain('shmup_enemy_contact_policy');
  });
  it('keeps the existing projectile defaults for projects without explicit flight geometry',()=>{
   const p=source();delete p.settings.shmup.projectileOffset;delete p.settings.shmup.projectileSize;

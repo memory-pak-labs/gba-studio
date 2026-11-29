@@ -1831,7 +1831,8 @@
         "health": 6,
         "fireInterval": 40,
         "velocityX": 0,
-        "velocityY": 0
+        "velocityY": 0,
+        "despawnOnContact": false
       },
       "eventBindings": {
         "onInit": "tempestade_farol_entrar",
@@ -283523,7 +283524,8 @@
         "width": 48,
         "height": 48,
         "health": 6,
-        "fireInterval": 40
+        "fireInterval": 40,
+        "despawnOnContact": false
       },
       "eventBindings": {
         "onInit": "tempestade_farol_entrar",

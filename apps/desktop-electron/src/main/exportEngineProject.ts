@@ -1770,6 +1770,7 @@ export interface EngineExportShmupEnemy {
   score: number;
   fire_interval: number;
   projectile_offset?: { x: number; y: number };
+  despawn_on_contact?: boolean;
   on_spawn?: EngineExportProjectEventCommand[];
   on_destroy?: EngineExportProjectEventCommand[];
   on_hit_player?: EngineExportProjectEventCommand[];
@@ -9187,6 +9188,7 @@ function buildShmupProject(
         movement: stringField(enemyConfig, "movement", "linear"),
         health: Math.max(1, Math.min(255, integerField(enemyConfig, "health", 1))),
         score: featureRuntime.pointsPerEnemy,
+        ...(enemyConfig.despawnOnContact === false ? { despawn_on_contact: false } : {}),
         fire_interval: projectileLaunch ? Math.max(1, Math.min(255, integerField(enemyConfig, "fireInterval", 24))) : 0,
         ...(projectileLaunch ? {
           projectile_offset: { x: projectileLaunch.direction === "left" ? -4 : 16, y: 8 }
@@ -11058,6 +11060,8 @@ function buildEngineExportProjectContractUncached(
   const isLuta = kind === "luta";
   const isPointClick = kind === "point_click";
   const isShmup = kind === "shmup";
+  const shmupProject = isShmup || (isMixedRuntime && mixedRuntimeKinds.includes("shmup"))
+    ? buildShmupProject(data, pluginRegistry) : undefined;
   const isVisualNovel = kind === "visual_novel";
   const isMenu = kind === "menu";
   const isCutscene = kind === "cutscene";
@@ -11397,6 +11401,9 @@ function buildEngineExportProjectContractUncached(
   if (extendedBackgroundRooms.some(room => roomAffinePresentation(room).enabled || roomSceneComposition(room).layers.some(layer => layer.enabled && layer.kind === "affine_bg")) ||
       extendedBackgroundRooms.length > 0 && projectArray(data,"events").some(event => eventSteps(event).some(step => /^(set|animate|reset)_background_scale\b/.test(stringField(step,"command","")))))
     features.push("events.background_scale_profiles");
+  if (shmupProject?.waves.some(wave => wave.enemies.some(enemy => enemy.despawn_on_contact === false))) {
+    features.push("shmup_enemy_contact_policy");
+  }
   features.push("hardware.gba_native_contract");
   features.push("events.native_authoring_v2");
   if (exportRoomsForKind(data, "topdown").some(room => {
@@ -11523,7 +11530,7 @@ function buildEngineExportProjectContractUncached(
           ...(mixedRuntimeKinds.includes("platformer") ? { platformer_project: buildPlatformerProject(data, pluginRegistry) } : {}),
           ...(mixedRuntimeKinds.includes("isometric") ? { isometric_project: buildIsometricProject(data, pluginRegistry) } : {}),
           ...(mixedRuntimeKinds.includes("point_click") ? { point_click_project: buildPointClickProject(data, pluginRegistry) } : {}),
-          ...(mixedRuntimeKinds.includes("shmup") ? { shmup_project: buildShmupProject(data, pluginRegistry) } : {}),
+          ...(shmupProject ? { shmup_project: shmupProject } : {}),
           ...(mixedRuntimeKinds.includes("menu") ? { menu_project: buildMenuProject(data, pluginRegistry) } : {}),
           ...(mixedRuntimeKinds.includes("dungeon_crawler") ? { dungeon_crawler_project: buildDungeonCrawlerProject(data, pluginRegistry) } : {}),
           ...(mixedRuntimeKinds.includes("racing") ? { racing_project: buildRacingProject(data, pluginRegistry) } : {}),
@@ -11547,8 +11554,8 @@ function buildEngineExportProjectContractUncached(
           ? { luta_project: buildLutaProject(data, pluginRegistry) }
         : isPointClick
           ? { point_click_project: buildPointClickProject(data, pluginRegistry) }
-          : isShmup
-            ? { shmup_project: buildShmupProject(data, pluginRegistry) }
+          : shmupProject
+            ? { shmup_project: shmupProject }
             : isVisualNovel
               ? { visual_novel_project: buildVisualNovelProject(data, pluginRegistry) }
               : isMenu

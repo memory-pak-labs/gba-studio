@@ -24,6 +24,17 @@ class ShmupEventBindingsTests(unittest.TestCase):
         self.assertLess(projectile.index('EventOp::Wait'), projectile.index('EventOp::RumbleOnFor'))
         self.assertNotIn('shmup_wave_1_projectile_on_hit_player_commands', header)
 
+    def test_only_an_opted_in_enemy_survives_player_contact(self):
+        header = assetc.emit_shmup_project_data_header({'waves': [{'enemies': [
+            {'name': 'drone'}, {'name': 'boss', 'despawn_on_contact': False}
+        ]}]})
+        drone = next(line for line in header.splitlines() if 'ShmupEnemyData { "drone"' in line)
+        boss = next(line for line in header.splitlines() if 'ShmupEnemyData { "boss"' in line)
+        self.assertTrue(drone.endswith(', true },'))
+        self.assertTrue(boss.endswith(', false },'))
+        with self.assertRaisesRegex(SystemExit, 'despawn_on_contact must be boolean'):
+            assetc.emit_shmup_project_data_header({'waves': [{'enemies': [{'despawn_on_contact': "false"}]}]})
+
     def test_indexed_timer_callback_is_exported_including_empty_slots(self):
         header = assetc.emit_shmup_project_data_header({
             'waves': [{'name': 'wind', 'enemies': [], 'on_start': [

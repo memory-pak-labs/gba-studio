@@ -1605,7 +1605,7 @@ void handle_collisions() {
         };
         if (gbs::intersects(enemy_rect, player_rect)) {
             damage_player(enemy.on_hit_player);
-            runtime_enemy.active = false;
+            if (enemy.despawn_on_contact) runtime_enemy.active = false;
         }
     }
 }

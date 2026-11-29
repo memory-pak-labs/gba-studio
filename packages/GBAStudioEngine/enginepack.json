@@ -562,6 +562,7 @@
       "shmup_player_damage",
       "shmup_player_invulnerability",
       "shmup_wave_clear_transition",
+      "shmup_enemy_contact_policy",
       "shmup_enemy_waves",
       "shmup_enemy_movement",
       "shmup_projectile_collision",
