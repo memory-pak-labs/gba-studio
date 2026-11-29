@@ -905,36 +905,43 @@ estados de vida/fichas com o framebuffer real. Use a interface em português
 na instância isolada de QA do Play. A validação física do GBA
 continua separada.
 
-### Piloto de movimento e salto em Penedos
+### Piloto de jogabilidade em Penedos
 
-Use a ROM com início direto em Penedos produzida por
-`build-platformer-playtest.mjs`. Em `apps/desktop-electron`:
+Use a exportação com início direto em Penedos produzida por
+`build-platformer-playtest.mjs`. Mantenha juntos o contrato exportado, a ROM
+e o ELF de `build/`. O piloto usa o devkitARM e os headers do Engine Pack da
+exportação para localizar as variáveis de vida, ativação e ficha na RAM.
+O ELF é conferido contra a ROM antes da leitura. Execute o comando abaixo em `apps/desktop-electron`.
 
 ```sh
 npm run playtest:penedos -- /caminho/penedos-export /caminho/penedos-piloto
 ```
 
-O piloto roda no mGBA local e inicia a cena do zero em cada caso. Ele testa
-caminhada, inversão e parada, salto curto e sustentado, salto cedo e tarde
-durante o movimento e inversão no ar. As verificações usam o deslocamento
-do jogador e os limites da cena. O salto cedo pode pousar no trecho da ponte
-um tile abaixo do ponto de partida. A execução usa apenas entradas GBA
-prescritas, sem chamadas a serviços externos.
+O piloto roda no mGBA local e inicia a cena do zero em cada caso. Ele cobre
+caminhada e parada, variações de salto, bloqueio lateral no limite esquerdo,
+piso sólido e sustentação pela ponte. Com Baixo + A na ponte, ele verifica a
+queda e a perda de um ponto de vida. Antes de ativar o farol, o dano leva
+à entrada. Depois da ativação, o personagem volta ao checkpoint e mantém
+a ficha e a ativação. Sair da cena durante uma rota de dano é uma falha.
+Todos os casos usam entradas do controle e leituras
+de telemetria ou RAM. A execução é local.
 
 Use um diretório novo de saída. Ele recebe uma cópia da ROM e o
 `summary.json`, que indica os resultados e caminhos de cada caso.
 Os replays registram o estado inicial, SRAM isolada, entradas por frame
-e identidade da ROM e do core. O código de saída é `0` quando os casos
+e identidade da ROM e do core. A localização das variáveis estendidas
+também é guardada no replay. Para rodá-lo, bastam o explorador, o mesmo core,
+a ROM copiada e a pasta do caso. O código de saída é `0` quando os casos
 passam, `1` quando uma condição esperada falha e o replay confirma o
 resultado, ou `2` quando falta evidência para concluir. O relatório
 mantém suspeitas separadas das falhas reproduzíveis.
 
-Para repetir um caso apontado no resumo com a mesma ROM e o mesmo core:
+O comando abaixo repete um caso do resumo com a mesma ROM e o mesmo core.
 
 ```sh
 node scripts/explore-gameplay.mjs \
   --rom /caminho/penedos-piloto/exemplo.gba \
-  --replay /caminho/penedos-piloto/jump-early \
+  --replay /caminho/penedos-piloto/damage-return-to-checkpoint \
   --out /caminho/penedos-replay
 ```
 

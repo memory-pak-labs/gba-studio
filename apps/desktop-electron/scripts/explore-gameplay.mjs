@@ -41,4 +41,5 @@ if(!result.ok)await writeFile(join(out,'failure.json'),JSON.stringify({...result
 console.log(JSON.stringify({out,...result},null,2));
 if (!result.ok || !result.reproduced) process.exitCode = 2;
 else if (result.findings.some(f => f.status === 'confirmed-invariant')) process.exitCode = 1;
-else if (result.movementChecks?.some(check => check.status === 'inconclusive')) process.exitCode = 2;
+else if ([...(result.movementChecks ?? []), ...(result.stateChecks ?? [])]
+  .some(check => check.status === 'inconclusive')) process.exitCode = 2;

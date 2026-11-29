@@ -1,9 +1,47 @@
 // Local testing contract. No engine coordinates or collision semantics are inferred.
-export const STRATEGIES = Object.freeze({ idle: 0, right: 16, left: 32, up: 64, down: 128, a: 1, b: 2, right_a: 17, left_a: 33 });
+export const STRATEGIES = Object.freeze({ idle: 0, right: 16, left: 32, up: 64, down: 128, a: 1, b: 2, right_a: 17, left_a: 33, down_a: 129, right_r: 272 });
 const integer = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max;
 const MAX_STEPS = 20;
 const MAX_FRAMES_PER_STEP = 120;
 const isStrategy = strategy => typeof strategy === 'string' && Object.hasOwn(STRATEGIES, strategy);
+
+const TELEMETRY_VARIABLE_COUNT = 16;
+const EVENT_VARIABLE_COUNT = 64;
+const stateReaders = {
+  x: state => state.player?.x,
+  y: state => state.player?.y,
+  blockedDirections: state => state.collision?.blockedDirectionBits,
+  variable: (state, { index }) => index < TELEMETRY_VARIABLE_COUNT
+    ? state.variables?.[index]
+    : state.extendedVariables?.[index]
+};
+
+function validCheckWindow(check, frameCount) {
+  return check && typeof check.id === 'string' && /^[a-z][a-z0-9-]{0,47}$/.test(check.id)
+    && ['any', 'end', 'all'].includes(check.sample)
+    && integer(check.fromFrame, 0, frameCount - 1)
+    && integer(check.toFrame, check.fromFrame + 1, frameCount);
+}
+
+function validRange(min, max) {
+  return (min !== undefined || max !== undefined)
+    && (min === undefined || Number.isFinite(min))
+    && (max === undefined || Number.isFinite(max))
+    && (min ?? -Infinity) <= (max ?? Infinity);
+}
+
+function validChecks(checks, acceptsCheck) {
+  return Array.isArray(checks) && integer(checks.length, 1, 20)
+    && checks.every(acceptsCheck) && new Set(checks.map(check => check.id)).size === checks.length;
+}
+
+function validEventVariables(probe) {
+  const address = probe?.address;
+  const bytes = EVENT_VARIABLE_COUNT * 4;
+  return typeof probe?.romSha256 === 'string' && /^[a-f0-9]{64}$/.test(probe.romSha256)
+    && address % 4 === 0
+    && (integer(address, 0x02000000, 0x02040000 - bytes) || integer(address, 0x03000000, 0x03008000 - bytes));
+}
 
 export function plannedFrameCount(plan) {
   return plan.sequence
@@ -14,6 +52,7 @@ export function plannedFrameCount(plan) {
 export function validatePlan(plan) {
   if (!plan || plan.schema !== 1 || typeof plan.scene !== 'string' || !plan.scene.trim() || plan.scene.length > 128
     || !integer(plan.bootFrames, 0, 600)
+    || (plan.stayInScope !== undefined && typeof plan.stayInScope !== 'boolean')
     || !integer(plan.scope?.currentRoom, 0, 65535) || !integer(plan.scope?.runtimeKind, 0, 255)) throw new Error('invalid-plan');
   if (plan.sequence !== undefined) {
     if (!Array.isArray(plan.sequence) || !integer(plan.sequence.length, 1, MAX_STEPS)
@@ -24,41 +63,42 @@ export function validatePlan(plan) {
     || plan.strategies.some(strategy => !isStrategy(strategy))
     || new Set(plan.strategies).size !== plan.strategies.length) throw new Error('invalid-plan');
 
-  if (plan.movementChecks !== undefined) {
-    const frameCount = plannedFrameCount(plan);
-    const checks = plan.movementChecks;
-    if (!Array.isArray(checks) || !integer(checks.length, 1, 20) || checks.some(check => !check
-      || typeof check.id !== 'string' || !/^[a-z][a-z0-9-]{0,47}$/.test(check.id)
-      || !['x', 'y'].includes(check.axis) || !['any', 'end', 'all'].includes(check.sample)
-      || !integer(check.fromFrame, 0, frameCount - 1)
-      || !integer(check.toFrame, check.fromFrame + 1, frameCount)
-      || (check.minDelta === undefined && check.maxDelta === undefined)
-      || (check.minDelta !== undefined && !Number.isFinite(check.minDelta))
-      || (check.maxDelta !== undefined && !Number.isFinite(check.maxDelta))
-      || (check.minDelta ?? -Infinity) > (check.maxDelta ?? Infinity))
-      || new Set(checks.map(check => check.id)).size !== checks.length) throw new Error('invalid-movement-checks');
-  }
+  const frameCount = plannedFrameCount(plan);
+  if (plan.movementChecks !== undefined && !validChecks(plan.movementChecks, check =>
+    validCheckWindow(check, frameCount) && ['x', 'y'].includes(check.axis) && validRange(check.minDelta, check.maxDelta)
+  )) throw new Error('invalid-movement-checks');
+
+  if (plan.eventVariables !== undefined && !validEventVariables(plan.eventVariables)) throw new Error('invalid-event-variables');
+  const variableCount = plan.eventVariables ? EVENT_VARIABLE_COUNT : TELEMETRY_VARIABLE_COUNT;
+  if (plan.stateChecks !== undefined && !validChecks(plan.stateChecks, check =>
+    validCheckWindow(check, frameCount) && typeof check.source === 'string' && Object.hasOwn(stateReaders, check.source)
+    && (check.source !== 'variable' || integer(check.index, 0, variableCount - 1))
+    && validRange(check.min, check.max)
+  )) throw new Error('invalid-state-checks');
   if (plan.bounds && (!['minX','maxX','minY','maxY'].every(k => Number.isFinite(plan.bounds[k])) || plan.bounds.minX > plan.bounds.maxX || plan.bounds.minY > plan.bounds.maxY)) throw new Error('invalid-bounds');
   if (plan.objective && (!integer(plan.objective.variable, 0, 15) || !Number.isSafeInteger(plan.objective.equals))) throw new Error('invalid-objective');
   if (plan.forbiddenCollisionFlags !== undefined && !integer(plan.forbiddenCollisionFlags, 1, 0xffffffff)) throw new Error('invalid-collision-mask');
   return plan;
 }
 const sameScope = (p, s) => s?.currentRoom === p.scope.currentRoom && s?.runtimeKind === p.scope.runtimeKind;
-function auditMovementCheck(plan, trace, check) {
-  const { id, axis, fromFrame, toFrame, sample, minDelta = -Infinity, maxDelta = Infinity } = check;
+function auditCheck(plan, trace, check, read, min, max, relative) {
+  const { id, fromFrame, toFrame, sample } = check;
   const window = trace.slice(fromFrame, toFrame + 1);
   if (window.length !== toFrame - fromFrame + 1
-    || window.some(state => !sameScope(plan, state) || !Number.isFinite(state?.player?.[axis]) || !Number.isFinite(state?.frame))
+    || window.some(state => !sameScope(plan, state) || !Number.isFinite(state?.frame))
     || window.at(-1).frame <= window[0].frame) return { id, status: 'inconclusive' };
 
-  const baseline = window[0].player[axis];
-  const deltas = window.slice(1).map(state => state.player[axis] - baseline);
-  const withinRange = delta => delta >= minDelta && delta <= maxDelta;
-  const endDelta = deltas.at(-1);
-  const firstOutside = sample === 'all' ? deltas.findIndex(delta => !withinRange(delta)) : -1;
+  const values = window.map(state => read(state, check));
+  if (!values.every(Number.isFinite)) return { id, status: 'inconclusive' };
+  const baseline = relative ? values[0] : 0;
+  const scored = values.slice(1).map(value => value - baseline);
+  const withinRange = value => value >= (min ?? -Infinity) && value <= (max ?? Infinity);
+  const last = scored.at(-1);
+  const firstOutside = sample === 'all' ? scored.findIndex(value => !withinRange(value)) : -1;
   const passed = sample === 'all' ? firstOutside < 0
-    : sample === 'any' ? deltas.some(withinRange) : withinRange(endDelta);
-  const observed = { minDelta: Math.min(...deltas), maxDelta: Math.max(...deltas), endDelta };
+    : sample === 'any' ? scored.some(withinRange) : withinRange(last);
+  const low = Math.min(...scored), high = Math.max(...scored);
+  const observed = relative ? { minDelta: low, maxDelta: high, endDelta: last } : { min: low, max: high, end: last };
   if (passed) return { id, status: 'passed', observed };
   return { id, status: 'failed', frame: firstOutside < 0 ? toFrame : fromFrame + firstOutside + 1, observed };
 }
@@ -72,7 +112,10 @@ export function auditTrace(plan, trace, inputs) {
   for (let i = 0; i < trace.length; i++) {
     const s = trace[i], before = trace[i-1];
     if (!s || !Number.isFinite(s.frame) || !Number.isFinite(s.player?.x) || !Number.isFinite(s.player?.y)) { add('telemetry-unavailable',i,'suspected'); continue; }
-    if (!sameScope(plan,s)) { add('scene-changed',i,'suspected'); continue; }
+    if (!sameScope(plan, s)) {
+      add('scene-changed', i, plan.stayInScope ? 'violation' : 'suspected');
+      continue;
+    }
     if (plan.bounds && (s.player.x < plan.bounds.minX || s.player.x > plan.bounds.maxX || s.player.y < plan.bounds.minY || s.player.y > plan.bounds.maxY)) add('player-bounds',i,'violation');
     if (plan.forbiddenCollisionFlags !== undefined) {
       if (!Number.isInteger(s.collision?.currentFlags)) add('collision-telemetry-unavailable',i,'suspected');
@@ -92,14 +135,23 @@ export function auditTrace(plan, trace, inputs) {
   }
   const coverage = {
     bounds: plan.bounds ? 'configured' : 'not-configured',
-    collision: plan.forbiddenCollisionFlags !== undefined ? 'configured' : 'not-configured',
+    collision: plan.forbiddenCollisionFlags !== undefined || plan.stateChecks?.some(check => check.source === 'blockedDirections')
+      ? 'configured' : 'not-configured',
     objective: plan.objective ? 'configured' : 'not-configured'
   };
-  const movement = plan.movementChecks?.map(check => auditMovementCheck(plan, trace, check));
-  for (const check of movement ?? []) {
-    if (check.status === 'failed') add('movement:' + check.id, check.frame, 'violation');
+  const movement = plan.movementChecks?.map(check =>
+    auditCheck(plan, trace, check, stateReaders[check.axis], check.minDelta, check.maxDelta, true));
+  const state = plan.stateChecks?.map(check =>
+    auditCheck(plan, trace, check, stateReaders[check.source], check.min, check.max, false));
+  for (const [category, checks] of [['movement', movement], ['state', state]]) {
+    for (const check of checks ?? []) {
+      if (check.status === 'failed') add(category + ':' + check.id, check.frame, 'violation');
+    }
   }
-  return { findings, objectiveReached, coverage, ...(movement && { movementChecks: movement }) };
+  return {
+    findings, objectiveReached, coverage,
+    ...(movement && { movementChecks: movement }), ...(state && { stateChecks: state })
+  };
 }
 export function confirmFindings(first, repeated, identical) {
   return first.findings.map(f => ({...f,status: f.kind === 'violation' && identical && repeated.findings.some(r => r.code === f.code && r.frame === f.frame && r.kind === 'violation') ? 'confirmed-invariant' : 'suspected'}));

@@ -110,3 +110,68 @@ describe('frame-based input sequences', () => {
     }
   });
 });
+
+describe('collision and checkpoint state checks', () => {
+  const withStateChecks = {
+    ...sequencePlan,
+    eventVariables: { address: 0x02001000, romSha256: 'a'.repeat(64) },
+    stateChecks: [
+      { id: 'wall-contact', source: 'blockedDirections', fromFrame: 0, toFrame: 2, sample: 'any', min: 2, max: 2 },
+      { id: 'health-loss', source: 'variable', index: 27, fromFrame: 2, toFrame: 5, sample: 'all', min: 2, max: 2 },
+      { id: 'respawn-x', source: 'x', fromFrame: 2, toFrame: 5, sample: 'end', min: 160, max: 160 }
+    ]
+  };
+  const telemetry = Array.from({ length: 6 }, (_, frame) => ({
+    ...state(frame, frame < 3 ? 100 + frame : 160),
+    collision: { blockedDirectionBits: frame >= 2 ? 2 : 0 },
+    extendedVariables: { 27: frame < 3 ? 3 : 2 }
+  }));
+
+  it('requires ROM-bound ARM RAM for extended variables and validates state windows', () => {
+    expect(validatePlan(withStateChecks)).toBe(withStateChecks);
+    const health = withStateChecks.stateChecks[1];
+    for (const invalid of [
+      { eventVariables: undefined },
+      { eventVariables: { ...withStateChecks.eventVariables, address: 0x04000000 } },
+      { eventVariables: { ...withStateChecks.eventVariables, address: 0x0203fffc } },
+      { eventVariables: { ...withStateChecks.eventVariables, address: 0x02001001 } },
+      { eventVariables: { ...withStateChecks.eventVariables, romSha256: 'bad' } },
+      { stateChecks: [{ ...health, index: 64 }] },
+      { stateChecks: [{ ...health, fromFrame: 5 }] },
+      { stateChecks: [{ ...health, source: 'unknown' }] }
+    ]) {
+      expect(() => validatePlan({ ...withStateChecks, ...invalid })).toThrow();
+    }
+  });
+
+  it('checks the collision bit, accepts a single HP loss and checks the absolute return position', () => {
+    const audit = auditTrace(withStateChecks, telemetry, []);
+    expect(audit.coverage.collision).toBe('configured');
+    expect(audit.stateChecks.map(({ status }) => status)).toEqual(['passed', 'passed', 'passed']);
+    const doubleDamage = telemetry.map((frame, index) => index === 4 ? { ...frame, extendedVariables: { 27: 1 } } : frame);
+    const first = auditTrace(withStateChecks, doubleDamage, []);
+    expect(confirmFindings(first, first, true)).toContainEqual({
+      code: 'state:health-loss', frame: 4, kind: 'violation', status: 'confirmed-invariant'
+    });
+    expect(confirmFindings(first, audit, false)).toContainEqual({
+      code: 'state:health-loss', frame: 4, kind: 'violation', status: 'suspected'
+    });
+  });
+
+  it('keeps missing read-only state inconclusive instead of reporting damage or success', () => {
+    const frames = telemetry.map((frame, index) => index === 4 ? { ...frame, extendedVariables: undefined } : frame);
+    expect(auditTrace(withStateChecks, frames, []).stateChecks[1].status).toBe('inconclusive');
+  });
+});
+
+it('confirms an unexpected room transition when the plan requires staying in the scene', () => {
+  const scenario = { ...plan, stayInScope: true };
+  expect(() => validatePlan({ ...scenario, stayInScope: 'yes' })).toThrow(/invalid-plan/);
+  const moved = auditTrace(scenario, [state(0), { ...state(1), currentRoom: 2 }], [16]);
+  expect(confirmFindings(moved, moved, true)).toContainEqual({
+    code: 'scene-changed', frame: 1, kind: 'violation', status: 'confirmed-invariant'
+  });
+  const missing = auditTrace(scenario, [state(0), null], [16]);
+  expect(missing.findings).toEqual([{ code: 'telemetry-unavailable', frame: 1, kind: 'suspected' }]);
+  expect(auditTrace(plan, [state(0), { ...state(1), currentRoom: 2 }], [16]).findings[0].kind).toBe('suspected');
+});

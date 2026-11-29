@@ -1,16 +1,19 @@
-import { spawnSync } from 'node:child_process';
-import { constants } from 'node:fs';
-import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { plannedFrameCount, validatePlan } from './lib/gameplay-exploration.mjs';
+import { armEventVariablesOffset } from './lib/arm-event-layout.mjs';
+import { createPenedosDamagePlans } from './lib/penedos-damage-plans.mjs';
 
 const sceneName = 'penedos_vento';
 const tileSize = 8;
 const explorer = fileURLToPath(new URL('./explore-gameplay.mjs', import.meta.url));
 const hold = (strategy, frames) => ({ strategy, frames });
 
-export function createPenedosPlans(contract) {
+export function createPenedosPlans(contract, eventVariables) {
   const dispatch = contract.runtime_dispatch;
   const currentRoom = dispatch?.initial_room;
   const platformer = contract.platformer_project;
@@ -81,8 +84,35 @@ export function createPenedosPlans(contract) {
       ...common,
       sequence: [hold('right_a', 12), hold('left', 16), hold('idle', 86)],
       movementChecks: [takeoff(0, 12), moveRight(0, 12, 6), moveLeft(12, 28, -6), land(114)]
-    })
+    }),
+    ...createPenedosDamagePlans(common, platformer, room, eventVariables)
   };
+}
+
+async function createEventVariablesProbe(rom, elf, templateDir) {
+  const devkitarm = process.env.DEVKITARM ?? join(process.env.DEVKITPRO ?? '/opt/devkitpro', 'devkitARM');
+  const tool = name => join(devkitarm, 'bin', 'arm-none-eabi-' + name);
+  const scratch = await mkdtemp(join(tmpdir(), 'gba-penedos-elf-'));
+  try {
+    const rawPath = join(scratch, 'linked.gba');
+    execFileSync(tool('objcopy'), ['-O', 'binary', elf, rawPath]);
+    const raw = await readFile(rawPath);
+    // gbafix fills the cartridge header. The entry branch and payload must match the ELF.
+    if (raw.length !== rom.length || !raw.subarray(0, 4).equals(rom.subarray(0, 4))
+      || !raw.subarray(0xc0).equals(rom.subarray(0xc0))) throw Error('O ELF não corresponde à ROM de Penedos.');
+    const symbols = execFileSync(tool('nm'), ['-S', '-C', elf], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+    const matches = [...symbols.matchAll(/^([\da-f]+) ([\da-f]+) [bBdD] .*::platformer_event_state$/gm)];
+    const offset = armEventVariablesOffset(scratch, devkitarm, resolve(templateDir, '../../include'));
+    if (matches.length !== 1 || offset + 64 * 4 > parseInt(matches[0][2], 16)) {
+      throw Error('Layout ARM do estado de eventos de Penedos indisponível.');
+    }
+    return {
+      address: parseInt(matches[0][1], 16) + offset,
+      romSha256: createHash('sha256').update(rom).digest('hex')
+    };
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
 }
 
 async function main() {
@@ -94,16 +124,20 @@ async function main() {
   const exportDir = resolve(exportArg);
   const output = resolve(outputArg);
   const contract = JSON.parse(await readFile(join(exportDir, 'export_project.json'), 'utf8'));
-  const plans = createPenedosPlans(contract);
   const target = contract.build?.target;
   if (typeof target !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(target)) throw new Error('Alvo da ROM inválido.');
   const romFile = target + '.gba';
   const builtRom = join(exportDir, 'build', romFile);
   const romInfo = await stat(builtRom);
   if (!romInfo.isFile() || romInfo.size > 32 * 1024 * 1024) throw new Error('Arquivo de ROM inválido.');
+  if (typeof contract.template_dir !== 'string') throw Error('Diretório do Engine Pack de Penedos ausente no contrato.');
+  const romBytes = await readFile(builtRom);
+  const elf = join(exportDir, 'build', target + '.elf');
+  const eventVariables = await createEventVariablesProbe(romBytes, elf, contract.template_dir);
+  const plans = createPenedosPlans(contract, eventVariables);
   await mkdir(output, { mode: 0o700 });
   const rom = join(output, romFile);
-  await copyFile(builtRom, rom, constants.COPYFILE_EXCL);
+  await writeFile(rom, romBytes, { flag: 'wx', mode: 0o600 });
 
   const cases = [];
   for (const [id, plan] of Object.entries(plans)) {
@@ -123,7 +157,7 @@ async function main() {
       status,
       plannedFrames: plannedFrameCount(plan),
       frames: result?.frames ?? null,
-      checks: result?.movementChecks ?? [],
+      checks: [...(result?.movementChecks ?? []), ...(result?.stateChecks ?? [])],
       findings: result?.findings ?? [],
       reason: result?.code ?? (child.error?.code || (result ? null : 'explorer-no-result')),
       report: result?.ok ? join(id, 'report.json') : null,
