@@ -3976,6 +3976,9 @@ function verticeCampaignEvents() {
     ]),
     campaignEvent("event-guardian-enter", "guardiao_ao_entrar", "guardiao_rele", []),
     campaignEvent("event-guardian-win", "guardiao_vitoria", "guardiao_rele", [
+      "if_variable var_relay_cleared 0",
+      "add_item currency_gold 40",
+      "condition_end",
       setProgress("routeFlags.relayCleared"),
       saveProgress(),
       "advance_campaign"

@@ -165540,9 +165540,24 @@
       "name": "guardiao_vitoria",
       "roomName": "guardiao_rele",
       "category": "Cena",
-      "detail": "Autoria: guardiao_vitoria. Sequência editável com 3 passos. Os eventos chamados permanecem acessíveis na timeline. Vínculos: rooms.15 (onVictory).",
+      "detail": "Autoria: guardiao_vitoria. Sequência editável com 6 passos. Os eventos chamados permanecem acessíveis na timeline. Vínculos: rooms.15 (onVictory).",
       "command": "noop",
       "steps": [
+        {
+          "id": "event-guardian-win-check-reward",
+          "command": "if_variable var_relay_cleared 0",
+          "isEnabled": true
+        },
+        {
+          "id": "event-guardian-win-credit-gold",
+          "command": "add_item currency_gold 40",
+          "isEnabled": true
+        },
+        {
+          "id": "event-guardian-win-close-reward",
+          "command": "condition_end",
+          "isEnabled": true
+        },
         {
           "id": "event-guardian-win-step-1",
           "command": "set_variable var_relay_cleared 1",

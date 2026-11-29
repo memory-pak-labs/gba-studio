@@ -328,7 +328,7 @@ Sequência nativa: 0 quadros.
 | Evento | Passos |
 | --- | --- |
 | guardiao_ao_entrar | 1 |
-| guardiao_vitoria | 3 |
+| guardiao_vitoria | 6 |
 | guardiao_derrota | 1 |
 
 | Entidade | Pré-fabricado | Eventos ligados |

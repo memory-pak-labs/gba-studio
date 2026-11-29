@@ -629,7 +629,16 @@ describe("campanha canônica O Último Farol", () => {
     runtime = run(runtime, "usina_encontrar_guardia");
     runtime = run(runtime, "conselho_confirmar_alianca");
     runtime = run(runtime, "tempestade_alcancar_rele");
+    const beforeRelayReward = runtime;
+    const initialGold = runtime.inventory.currency_gold ?? 0;
+    const reward = buildEngineExportProjectContract(project).battle_rpg_project.encounters
+      .find(encounter => encounter.name === "guardiao_rele").rewards.gold;
     runtime = run(runtime, "guardiao_vitoria");
+    expect(runtime.inventory.currency_gold).toBe(initialGold + reward);
+    expect(runtime.saveSlots[0].inventory.currency_gold).toBe(initialGold + reward);
+    const repeatedVictory = run({ ...beforeRelayReward, inventory: runtime.inventory, variables: runtime.variables },
+      "guardiao_vitoria");
+    expect(repeatedVictory.inventory.currency_gold).toBe(initialGold + reward);
     runtime = run(runtime, "arena_vencer_rival");
     runtime = run(runtime, "race_enter_topdown");
     expect(runtime.currentRoom?.name).toBe("circuito_final");
