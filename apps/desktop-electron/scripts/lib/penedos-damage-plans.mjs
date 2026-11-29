@@ -7,6 +7,16 @@ const exact = (id, source, fromFrame, toFrame, value) => ({
   id, source, fromFrame, toFrame, sample: 'all', min: value, max: value
 });
 
+export function penedosBeaconRoute() {
+  // Reach the beacon on its higher ledge, activate it with A and clear its dialogue with B.
+  return {
+    approach: [
+      hold('right_a', 12), hold('right', 2), hold('right_a', 16), hold('right_r', 26), hold('idle', 100)
+    ],
+    activate: [hold('a', 8), hold('idle', 90), hold('b', 6), hold('idle', 18), hold('b', 6), hold('idle', 18)]
+  };
+}
+
 export function createPenedosDamagePlans(common, platformer, room, eventVariables) {
   const script = name => platformer.scripts?.find(item => item.name === name)?.script;
   const fallScript = script('penedos_teste_queda');
@@ -44,14 +54,10 @@ export function createPenedosDamagePlans(common, platformer, room, eventVariable
   const unactivatedFall = [...bridgeApproach, ...drop];
   const unactivatedEnd = plannedFrameCount({ sequence: unactivatedFall });
 
-  // Reach the beacon on its higher ledge, activate it with A and clear its dialogue with B.
-  const beaconApproach = [
-    hold('right_a', 12), hold('right', 2), hold('right_a', 16), hold('right_r', 26), hold('idle', 100)
-  ];
-  const beforeBeacon = plannedFrameCount({ sequence: beaconApproach });
-  const activate = [hold('a', 8), hold('idle', 90), hold('b', 6), hold('idle', 18), hold('b', 6), hold('idle', 18)];
+  const { approach, activate } = penedosBeaconRoute();
+  const beforeBeacon = plannedFrameCount({ sequence: approach });
   const activatedAt = beforeBeacon + activate[0].frames;
-  const backToBridge = [...beaconApproach, ...activate, hold('left', 34), hold('idle', 30)];
+  const backToBridge = [...approach, ...activate, hold('left', 34), hold('idle', 30)];
   const beforeDamage = plannedFrameCount({ sequence: backToBridge });
   const activatedFall = [...backToBridge, ...drop];
   const activatedEnd = plannedFrameCount({ sequence: activatedFall });

@@ -6,16 +6,17 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { plannedFrameCount, validatePlan } from './lib/gameplay-exploration.mjs';
-import { armEventVariablesOffset } from './lib/arm-event-layout.mjs';
+import { armEventVariablesOffset, armPlatformerMotionLayout } from './lib/arm-event-layout.mjs';
 import { createPenedosDamagePlans } from './lib/penedos-damage-plans.mjs';
 import { createPenedosCombatPlans } from './lib/penedos-combat-plans.mjs';
+import { createPenedosFullRoute } from './lib/penedos-full-route.mjs';
 
 const sceneName = 'penedos_vento';
 const tileSize = 8;
 const explorer = fileURLToPath(new URL('./explore-gameplay.mjs', import.meta.url));
 const hold = (strategy, frames) => ({ strategy, frames });
 
-export function createPenedosPlans(contract, eventVariables) {
+export function createPenedosPlans(contract, eventVariables, platformerMotion) {
   const dispatch = contract.runtime_dispatch;
   const currentRoom = dispatch?.initial_room;
   const platformer = contract.platformer_project;
@@ -88,7 +89,8 @@ export function createPenedosPlans(contract, eventVariables) {
       movementChecks: [takeoff(0, 12), moveRight(0, 12, 6), moveLeft(12, 28, -6), land(114)]
     }),
     ...createPenedosDamagePlans(common, platformer, room, eventVariables),
-    ...createPenedosCombatPlans(common, platformer, room, eventVariables)
+    ...createPenedosCombatPlans(common, platformer, room, eventVariables),
+    'entry-to-warehouse': createPenedosFullRoute(common, contract, eventVariables, platformerMotion)
   };
 }
 
@@ -105,13 +107,19 @@ async function createEventVariablesProbe(rom, elf, templateDir) {
       || !raw.subarray(0xc0).equals(rom.subarray(0xc0))) throw Error('O ELF não corresponde à ROM de Penedos.');
     const symbols = execFileSync(tool('nm'), ['-S', '-C', elf], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
     const matches = [...symbols.matchAll(/^([\da-f]+) ([\da-f]+) [bBdD] .*::platformer_event_state$/gm)];
-    const offset = armEventVariablesOffset(scratch, devkitarm, resolve(templateDir, '../../include'));
+    const include = resolve(templateDir, '../../include');
+    const offset = armEventVariablesOffset(scratch, devkitarm, include);
     if (matches.length !== 1 || offset + 64 * 4 > parseInt(matches[0][2], 16)) {
       throw Error('Layout ARM do estado de eventos de Penedos indisponível.');
     }
+    const layout = armPlatformerMotionLayout(scratch, devkitarm, include);
+    const players = [...symbols.matchAll(/^([\da-f]+) ([\da-f]+) [bBdD] .*::player$/gm)]
+      .filter(([, , size]) => parseInt(size, 16) === layout.size);
+    if (players.length !== 1) throw Error('Layout ARM do jogador de Penedos indisponível.');
+    const player = parseInt(players[0][1], 16);
     return {
-      address: parseInt(matches[0][1], 16) + offset,
-      romSha256: createHash('sha256').update(rom).digest('hex')
+      eventVariables: { address: parseInt(matches[0][1], 16) + offset, romSha256: createHash('sha256').update(rom).digest('hex') },
+      platformerMotion: { onLadder: player + layout.onLadder, gliding: player + layout.gliding }
     };
   } finally {
     await rm(scratch, { recursive: true, force: true });
@@ -143,8 +151,8 @@ async function main() {
   if (typeof contract.template_dir !== 'string') throw Error('Diretório do Engine Pack de Penedos ausente no contrato.');
   const romBytes = await readFile(builtRom);
   const elf = join(exportDir, 'build', target + '.elf');
-  const eventVariables = await createEventVariablesProbe(romBytes, elf, contract.template_dir);
-  const plans = selectPenedosCases(createPenedosPlans(contract, eventVariables), values.case);
+  const { eventVariables, platformerMotion } = await createEventVariablesProbe(romBytes, elf, contract.template_dir);
+  const plans = selectPenedosCases(createPenedosPlans(contract, eventVariables, platformerMotion), values.case);
   await mkdir(output, { mode: 0o700 });
   const rom = join(output, romFile);
   await writeFile(rom, romBytes, { flag: 'wx', mode: 0o600 });

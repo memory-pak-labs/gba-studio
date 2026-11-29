@@ -20,12 +20,18 @@ const platformer = {
   ]
 };
 const eventVariables = { address: 0x02001000, romSha256: 'a'.repeat(64) };
-const contract = { runtime_dispatch: dispatch, platformer_project: platformer };
+const motion = { onLadder: 0x0300101a, gliding: 0x03001035 };
+const contract = {
+  runtime_dispatch: dispatch,
+  platformer_project: platformer,
+  point_click_project: { scenes: [{ name: 'another_scene' }, { name: 'armazem_das_mares' }] },
+  world_map_project: { nodes: [{ name: 'armazem', required_variable: 6, required_value: 1 }] }
+};
 
 describe('Penedos movement pilot', () => {
   it('uses the room index and dimensions of the actual export', () => {
-    const plans = Object.values(createPenedosPlans(contract, eventVariables));
-    expect(plans).toHaveLength(17);
+    const plans = Object.values(createPenedosPlans(contract, eventVariables, motion));
+    expect(plans).toHaveLength(18);
     for (const plan of plans) {
       expect(plan.scope).toEqual({ currentRoom: 1, runtimeKind: 1 });
       expect(plan.bounds).toMatchObject({ maxX: 959, minY: 0, maxY: 319 });
@@ -33,7 +39,7 @@ describe('Penedos movement pilot', () => {
   });
 
   it('uses the exported event slots for damage and independent spawn and checkpoint positions', () => {
-    const plans = createPenedosPlans(contract, eventVariables);
+    const plans = createPenedosPlans(contract, eventVariables, motion);
     const initial = plans['fall-before-checkpoint'];
     const activated = plans['damage-return-to-checkpoint'];
     expect(initial.stateChecks).toContainEqual(expect.objectContaining({ id: 'return-x', min: 56, max: 56 }));
@@ -46,7 +52,7 @@ describe('Penedos movement pilot', () => {
   });
 
   it('checks that an attack rewards once and dash preserves both enemy and player', () => {
-    const plans = createPenedosPlans(contract, eventVariables);
+    const plans = createPenedosPlans(contract, eventVariables, motion);
     const attack = plans['attack-crab'];
     const contact = plans['enemy-contact'];
     const dash = plans['dash-through-enemy'];
@@ -62,12 +68,26 @@ describe('Penedos movement pilot', () => {
   });
 
   it('selects one case for a fast rerun and rejects an unknown name', () => {
-    const plans = createPenedosPlans(contract, eventVariables);
+    const plans = createPenedosPlans(contract, eventVariables, motion);
     expect(selectPenedosCases(plans, 'dash-through-enemy')).toEqual({
       'dash-through-enemy': plans['dash-through-enemy']
     });
     expect(selectPenedosCases(plans)).toBe(plans);
     expect(() => selectPenedosCases(plans, 'toString')).toThrow(/Cenário/);
+  });
+
+  it('requires the named warehouse and its unlock variable after the climbing and gliding checks', () => {
+    const plan = createPenedosPlans(contract, eventVariables, motion)['entry-to-warehouse'];
+    expect(plan.destination).toMatchObject({
+      currentRoom: 1, runtimeKind: 5, objective: { variable: 6, equals: 1 }
+    });
+    expect(plan.eventVariables.platformerMotion).toEqual(motion);
+    expect(plan.stateChecks).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'down-uses-ladder', source: 'onLadder' }),
+      expect.objectContaining({ id: 'up-uses-ladder', source: 'onLadder' }),
+      expect.objectContaining({ id: 'east-gap-glide', source: 'gliding' })
+    ]));
+    expect(Math.max(...plan.stateChecks.map(check => check.toFrame))).toBe(plan.destination.afterFrame);
   });
 
   it('rejects a campaign boot, a mismatched room or an incompatible jump button', () => {

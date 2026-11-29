@@ -3,21 +3,38 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-// The ROM's EventState can evolve independently of an old playtest. Compile
-// offsetof for ARM; the resulting object is metadata, never loaded into the GBA.
+// Compute the ABI with the ARM compiler. The object is metadata and is never loaded into the GBA.
 const sourceInclude = fileURLToPath(new URL('../../../../packages/GBAStudioEngine/engine/include', import.meta.url));
 
-export function armEventVariablesOffset(temporaryRoot, devkitarm = process.env.DEVKITARM ?? '/opt/devkitpro/devkitARM', include = sourceInclude) {
+function armLayout(temporaryRoot, devkitarm, include, header, expressions) {
   const directory = fs.mkdtempSync(path.join(temporaryRoot, 'owned-oracle-'));
   try {
     const cpp = path.join(directory, 'offset.cpp'), object = path.join(directory, 'offset.o');
-    fs.writeFileSync(cpp, '#include <cstddef>\n#include "gbs/event.hpp"\nextern "C" { char oracle_variables[offsetof(gbs::EventState,variables)+1]; }');
-    execFileSync(path.join(devkitarm, 'bin/arm-none-eabi-g++'), ['-std=c++17', '-mcpu=arm7tdmi', '-mthumb', '-I', include, '-c', cpp, '-o', object]);
-    const symbols = execFileSync(path.join(devkitarm, 'bin/arm-none-eabi-nm'), ['-S', object], { encoding: 'utf8' });
-    const match = symbols.match(/^[\da-f]+ ([\da-f]+) B oracle_variables$/m);
-    if (!match) throw Error('ARM EventState layout is unavailable');
-    return parseInt(match[1], 16) - 1;
+    const declarations = Object.entries(expressions).map(([name, value]) => 'char oracle_' + name + '[(' + value + ')+1];');
+    fs.writeFileSync(cpp, '#include <cstddef>\n#include "gbs/' + header + '"\nextern "C" {' + declarations.join('\n') + '}');
+    execFileSync(path.join(devkitarm, 'bin', 'arm-none-eabi-g++'), ['-std=c++17', '-mcpu=arm7tdmi', '-mthumb', '-I', include, '-c', cpp, '-o', object]);
+    const symbols = execFileSync(path.join(devkitarm, 'bin', 'arm-none-eabi-nm'), ['-S', object], { encoding: 'utf8' });
+    const offsets = new Map([...symbols.matchAll(/^[\da-f]+ ([\da-f]+) B oracle_(\w+)$/gm)]
+      .map(([, size, name]) => [name, parseInt(size, 16) - 1]));
+    return Object.fromEntries(Object.keys(expressions).map(name => {
+      if (!offsets.has(name)) throw Error('ARM layout field is unavailable: ' + name);
+      return [name, offsets.get(name)];
+    }));
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
+}
+
+export function armEventVariablesOffset(temporaryRoot, devkitarm = process.env.DEVKITARM ?? '/opt/devkitpro/devkitARM', include = sourceInclude) {
+  return armLayout(temporaryRoot, devkitarm, include, 'event.hpp', {
+    variables: 'offsetof(gbs::EventState, variables)'
+  }).variables;
+}
+
+export function armPlatformerMotionLayout(temporaryRoot, devkitarm, include) {
+  return armLayout(temporaryRoot, devkitarm, include, 'platformer.hpp', {
+    size: 'sizeof(gbs::PlatformerActor)',
+    onLadder: 'offsetof(gbs::PlatformerActor, on_ladder)',
+    gliding: 'offsetof(gbs::PlatformerActor, gliding)'
+  });
 }

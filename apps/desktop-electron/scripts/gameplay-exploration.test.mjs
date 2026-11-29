@@ -175,3 +175,84 @@ it('confirms an unexpected room transition when the plan requires staying in the
   expect(missing.findings).toEqual([{ code: 'telemetry-unavailable', frame: 1, kind: 'suspected' }]);
   expect(auditTrace(plan, [state(0), { ...state(1), currentRoom: 2 }], [16]).findings[0].kind).toBe('suspected');
 });
+
+describe('complete routes with an expected destination', () => {
+  const route = {
+    ...sequencePlan, movementChecks: undefined,
+    destination: { runtimeKind: 5, currentRoom: 2, afterFrame: 3, objective: { variable: 0, equals: 1 } }
+  };
+  const arrive = (frame, room = 2, objective = 1) =>
+    ({ ...state(frame, 120), runtimeKind: 5, currentRoom: room, variables: [objective] });
+
+  it('allows longer authored sequences while preserving the total frame budget', () => {
+    expect(validatePlan({ ...route, sequence: Array.from({ length: 40 }, () => ({ strategy: 'idle', frames: 10 })) })).toBeTruthy();
+    expect(() => validatePlan({ ...route, sequence: Array.from({ length: 21 }, () => ({ strategy: 'idle', frames: 120 })) })).toThrow(/invalid-plan/);
+    for (const patch of [
+      { stayInScope: true },
+      { destination: { ...route.destination, currentRoom: -1 } },
+      { destination: { ...route.destination, afterFrame: 6 } },
+      { destination: { ...route.destination, objective: { variable: 27, equals: 1 } } }
+    ]) expect(() => validatePlan({ ...route, ...patch })).toThrow();
+  });
+
+  it('captures arrival without applying origin bounds or leaving the destination active', async () => {
+    let frame = 0, keys = 0;
+    const adapter = {
+      snapshot: () => frame,
+      restore: initial => { frame = initial; },
+      read() {
+        if (frame === 3) return { ...state(0), runtimeKind: -1, currentRoom: -1 };
+        return frame === 4 ? arrive(frame) : state(frame);
+      },
+      keys: mask => { keys = mask; },
+      step: () => { frame++; }
+    };
+    const result = await runExploration(route, adapter);
+    expect(result.inputs).toHaveLength(4);
+    expect(result.reproduced).toBe(true);
+    expect(result.stateChecks[0]).toMatchObject({
+      id: 'destination', status: 'passed', frame: 4,
+      observed: { runtimeKind: 5, currentRoom: 2, objectiveValue: 1 }
+    });
+    expect(result.findings).toEqual([]);
+    expect(result.coverage.objective).toBe('configured');
+    expect(result.objectiveReached).toBe(true);
+    expect(keys).toBe(0);
+  });
+
+  it('distinguishes a blocked, early, wrong or unrewarded exit from missing telemetry', () => {
+    const origin = [state(0), state(1), state(2), state(3)];
+    for (const [trace, reason] of [
+      [[...origin, state(4), state(5)], 'not-reached'],
+      [[state(0), arrive(1)], 'too-early'],
+      [[...origin, arrive(4, 3)], 'wrong-scene'],
+      [[...origin, arrive(4, 2, 0)], 'objective-mismatch']
+    ]) {
+      const audit = auditTrace(route, trace, []);
+      expect(audit.stateChecks[0]).toMatchObject({ status: 'failed', reason });
+      expect(confirmFindings(audit, audit, true)[0].status).toBe('confirmed-invariant');
+    }
+    expect(auditTrace(route, [...origin, null], []).stateChecks[0].status).toBe('inconclusive');
+    expect(auditTrace(route, [...origin, arrive(4, 2, undefined), null], []).stateChecks[0].status).toBe('inconclusive');
+  });
+});
+
+it('checks ladder and glide signals only with a ROM-bound platformer layout', () => {
+  const motion = {
+    ...sequencePlan, movementChecks: undefined,
+    eventVariables: { address: 0x02001000, romSha256: 'b'.repeat(64), platformerMotion: { onLadder: 0x0300101a, gliding: 0x03001035 } },
+    stateChecks: [
+      { id: 'ladder', source: 'onLadder', fromFrame: 0, toFrame: 2, sample: 'any', min: 1, max: 1 },
+      { id: 'glide', source: 'gliding', fromFrame: 2, toFrame: 5, sample: 'any', min: 1, max: 1 }
+    ]
+  };
+  expect(validatePlan(motion)).toBe(motion);
+  expect(() => validatePlan({ ...motion, eventVariables: undefined })).toThrow();
+  expect(() => validatePlan({
+    ...motion, eventVariables: { ...motion.eventVariables, platformerMotion: { onLadder: 1, gliding: 2 } }
+  })).toThrow();
+  const trace = Array.from({ length: 6 }, (_, i) => ({
+    ...state(i), platformerMotion: { onLadder: Number(i === 1), gliding: Number(i === 4) }
+  }));
+  expect(auditTrace(motion, trace, []).stateChecks.map(check => check.status)).toEqual(['passed', 'passed']);
+});

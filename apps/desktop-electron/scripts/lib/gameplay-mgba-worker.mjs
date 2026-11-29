@@ -25,16 +25,19 @@ try {
   const ptr=core._malloc(rom.length);
   try{core.HEAPU8.set(rom,ptr);if(core._gba_load_rom(ptr,rom.length)!==1)throw Error('rom-load');}finally{core._free(ptr);}
   function saveState(){const size=core._gba_state_size(),p=core._malloc(size);try{if(core._gba_save_state(p,size)!==1)throw Error('snapshot');return Buffer.from(core.HEAPU8.slice(p,p+size));}finally{core._free(p);}}
+  const motion = plan.eventVariables?.platformerMotion;
   function readState() {
     const telemetry = readRuntimeTelemetry(core);
-    if (!telemetry || !extendedIndexes.length
+    if (!telemetry || (!extendedIndexes.length && !motion)
       || telemetry.runtimeKind !== plan.scope.runtimeKind || telemetry.currentRoom !== plan.scope.currentRoom) return telemetry;
     const extendedVariables = Object.fromEntries(extendedIndexes.map(index => {
       const address = plan.eventVariables.address + index * 4;
       const value = core._gba_audio_register(address) | core._gba_audio_register(address + 2) << 16;
       return [index, value];
     }));
-    return { ...telemetry, extendedVariables };
+    const readByte = address => (core._gba_audio_register(address & ~1) >> ((address & 1) * 8)) & 255;
+    const platformerMotion = motion && { onLadder: readByte(motion.onLadder), gliding: readByte(motion.gliding) };
+    return { ...telemetry, ...(extendedIndexes.length && { extendedVariables }), ...(motion && { platformerMotion }) };
   }
   const adapter={
     snapshot:()=>({state:saveState(),savedata:Buffer.from(copyModuleSavedata(core))}),
@@ -87,6 +90,6 @@ try {
   parentPort.postMessage({ok:true,reproduced:result.reproduced,frames:result.inputs.length,findings:result.findings,movementChecks:result.movementChecks,stateChecks:result.stateChecks,apiCalls:report.apiCalls});
 }catch(error){
   // Do not persist provider errors or arbitrary exception text that may carry credentials.
-  const allowed=['initial-scope-mismatch','invalid-plan','invalid-bounds','invalid-objective','invalid-movement-checks','invalid-state-checks','invalid-event-variables','event-variable-rom-identity','invalid-collision-mask','core-init','rom-load','snapshot','restore-state','restore-save','replay-identity','replay-inputs','replay-initial-hash'];
+  const allowed=['initial-scope-mismatch','invalid-plan','invalid-bounds','invalid-objective','invalid-movement-checks','invalid-state-checks','invalid-destination','invalid-event-variables','event-variable-rom-identity','invalid-collision-mask','core-init','rom-load','snapshot','restore-state','restore-save','replay-identity','replay-inputs','replay-initial-hash'];
   parentPort.postMessage({ok:false,code:allowed.includes(error?.message)?error.message:'runner-exception',status:'inconclusive'});
 }finally{core?._gba_destroy();}

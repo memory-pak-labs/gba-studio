@@ -3,6 +3,8 @@ export const STRATEGIES = Object.freeze({ idle: 0, right: 16, left: 32, up: 64, 
 const integer = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max;
 const MAX_STEPS = 20;
 const MAX_FRAMES_PER_STEP = 120;
+const MAX_SEQUENCE_STEPS = 96;
+const MAX_SEQUENCE_FRAMES = MAX_STEPS * MAX_FRAMES_PER_STEP;
 const isStrategy = strategy => typeof strategy === 'string' && Object.hasOwn(STRATEGIES, strategy);
 
 const TELEMETRY_VARIABLE_COUNT = 16;
@@ -11,10 +13,24 @@ const stateReaders = {
   x: state => state.player?.x,
   y: state => state.player?.y,
   blockedDirections: state => state.collision?.blockedDirectionBits,
+  onLadder: state => state.platformerMotion?.onLadder,
+  gliding: state => state.platformerMotion?.gliding,
   variable: (state, { index }) => index < TELEMETRY_VARIABLE_COUNT
     ? state.variables?.[index]
     : state.extendedVariables?.[index]
 };
+
+const scopeIsKnown = scope => integer(scope?.currentRoom, 0, 65535) && integer(scope?.runtimeKind, 0, 255);
+const matchesScope = (scope, state) => state?.currentRoom === scope.currentRoom && state?.runtimeKind === scope.runtimeKind;
+const sameScope = (plan, state) => matchesScope(plan.scope, state);
+
+function validObjective(goal) {
+  return integer(goal?.variable, 0, TELEMETRY_VARIABLE_COUNT - 1) && Number.isSafeInteger(goal?.equals);
+}
+
+function waitingForDestination(plan, state, frame) {
+  return plan.destination && frame >= plan.destination.afterFrame && !scopeIsKnown(state);
+}
 
 function validCheckWindow(check, frameCount) {
   return check && typeof check.id === 'string' && /^[a-z][a-z0-9-]{0,47}$/.test(check.id)
@@ -35,12 +51,17 @@ function validChecks(checks, acceptsCheck) {
     && checks.every(acceptsCheck) && new Set(checks.map(check => check.id)).size === checks.length;
 }
 
+function validRamRead(address, bytes) {
+  return integer(address, 0x02000000, 0x02040000 - bytes) || integer(address, 0x03000000, 0x03008000 - bytes);
+}
+
 function validEventVariables(probe) {
   const address = probe?.address;
-  const bytes = EVENT_VARIABLE_COUNT * 4;
+  const motion = probe?.platformerMotion;
   return typeof probe?.romSha256 === 'string' && /^[a-f0-9]{64}$/.test(probe.romSha256)
-    && address % 4 === 0
-    && (integer(address, 0x02000000, 0x02040000 - bytes) || integer(address, 0x03000000, 0x03008000 - bytes));
+    && address % 4 === 0 && validRamRead(address, EVENT_VARIABLE_COUNT * 4)
+    && (motion === undefined || (validRamRead(motion?.onLadder, 1) && validRamRead(motion?.gliding, 1)
+      && motion.onLadder !== motion.gliding));
 }
 
 export function plannedFrameCount(plan) {
@@ -53,10 +74,11 @@ export function validatePlan(plan) {
   if (!plan || plan.schema !== 1 || typeof plan.scene !== 'string' || !plan.scene.trim() || plan.scene.length > 128
     || !integer(plan.bootFrames, 0, 600)
     || (plan.stayInScope !== undefined && typeof plan.stayInScope !== 'boolean')
-    || !integer(plan.scope?.currentRoom, 0, 65535) || !integer(plan.scope?.runtimeKind, 0, 255)) throw new Error('invalid-plan');
+    || !scopeIsKnown(plan.scope)) throw new Error('invalid-plan');
   if (plan.sequence !== undefined) {
-    if (!Array.isArray(plan.sequence) || !integer(plan.sequence.length, 1, MAX_STEPS)
+    if (!Array.isArray(plan.sequence) || !integer(plan.sequence.length, 1, MAX_SEQUENCE_STEPS)
       || plan.sequence.some(step => !step || !isStrategy(step.strategy) || !integer(step.frames, 1, MAX_FRAMES_PER_STEP))
+      || plannedFrameCount(plan) > MAX_SEQUENCE_FRAMES
       || ['steps', 'framesPerStep', 'strategies'].some(field => Object.hasOwn(plan, field))) throw new Error('invalid-plan');
   } else if (!integer(plan.steps, 1, MAX_STEPS) || !integer(plan.framesPerStep, 1, MAX_FRAMES_PER_STEP)
     || !Array.isArray(plan.strategies) || !integer(plan.strategies.length, 1, 9)
@@ -64,6 +86,9 @@ export function validatePlan(plan) {
     || new Set(plan.strategies).size !== plan.strategies.length) throw new Error('invalid-plan');
 
   const frameCount = plannedFrameCount(plan);
+  if (plan.destination !== undefined && (plan.stayInScope || !scopeIsKnown(plan.destination)
+    || matchesScope(plan.scope, plan.destination) || !integer(plan.destination.afterFrame, 0, frameCount - 1)
+    || !validObjective(plan.destination.objective))) throw new Error('invalid-destination');
   if (plan.movementChecks !== undefined && !validChecks(plan.movementChecks, check =>
     validCheckWindow(check, frameCount) && ['x', 'y'].includes(check.axis) && validRange(check.minDelta, check.maxDelta)
   )) throw new Error('invalid-movement-checks');
@@ -73,14 +98,15 @@ export function validatePlan(plan) {
   if (plan.stateChecks !== undefined && !validChecks(plan.stateChecks, check =>
     validCheckWindow(check, frameCount) && typeof check.source === 'string' && Object.hasOwn(stateReaders, check.source)
     && (check.source !== 'variable' || integer(check.index, 0, variableCount - 1))
+    && (!['onLadder', 'gliding'].includes(check.source) || plan.eventVariables?.platformerMotion)
+    && (!plan.destination || check.id !== 'destination')
     && validRange(check.min, check.max)
   )) throw new Error('invalid-state-checks');
   if (plan.bounds && (!['minX','maxX','minY','maxY'].every(k => Number.isFinite(plan.bounds[k])) || plan.bounds.minX > plan.bounds.maxX || plan.bounds.minY > plan.bounds.maxY)) throw new Error('invalid-bounds');
-  if (plan.objective && (!integer(plan.objective.variable, 0, 15) || !Number.isSafeInteger(plan.objective.equals))) throw new Error('invalid-objective');
+  if (plan.objective && !validObjective(plan.objective)) throw new Error('invalid-objective');
   if (plan.forbiddenCollisionFlags !== undefined && !integer(plan.forbiddenCollisionFlags, 1, 0xffffffff)) throw new Error('invalid-collision-mask');
   return plan;
 }
-const sameScope = (p, s) => s?.currentRoom === p.scope.currentRoom && s?.runtimeKind === p.scope.runtimeKind;
 function auditCheck(plan, trace, check, read, min, max, relative) {
   const { id, fromFrame, toFrame, sample } = check;
   const window = trace.slice(fromFrame, toFrame + 1);
@@ -103,6 +129,25 @@ function auditCheck(plan, trace, check, read, min, max, relative) {
   return { id, status: 'failed', frame: firstOutside < 0 ? toFrame : fromFrame + firstOutside + 1, observed };
 }
 
+function auditDestination(plan, trace) {
+  const id = 'destination';
+  const frame = trace.length - 1;
+  const last = trace[frame];
+  const { destination } = plan;
+  if (!scopeIsKnown(last)) return { id, status: 'inconclusive' };
+  const objectiveValue = last.variables?.[destination.objective.variable];
+  const observed = { runtimeKind: last.runtimeKind, currentRoom: last.currentRoom, objectiveValue };
+  let reason;
+  if (sameScope(plan, last)) {
+    if (frame < plannedFrameCount(plan)) return { id, status: 'inconclusive', observed };
+    reason = 'not-reached';
+  } else if (!matchesScope(destination, last)) reason = 'wrong-scene';
+  else if (frame < destination.afterFrame) reason = 'too-early';
+  else if (!Number.isFinite(objectiveValue)) return { id, status: 'inconclusive', observed };
+  else if (objectiveValue !== destination.objective.equals) reason = 'objective-mismatch';
+  return reason ? { id, status: 'failed', frame, reason, observed } : { id, status: 'passed', frame, observed };
+}
+
 export function auditTrace(plan, trace, inputs) {
   const findings = [];
   const add = (code, frame, kind) => { if (!findings.some(f => f.code === code)) findings.push({code,frame,kind}); };
@@ -111,9 +156,10 @@ export function auditTrace(plan, trace, inputs) {
   const stagnationFrames = plan.framesPerStep ?? 60;
   for (let i = 0; i < trace.length; i++) {
     const s = trace[i], before = trace[i-1];
+    if (waitingForDestination(plan, s, i)) continue;
     if (!s || !Number.isFinite(s.frame) || !Number.isFinite(s.player?.x) || !Number.isFinite(s.player?.y)) { add('telemetry-unavailable',i,'suspected'); continue; }
     if (!sameScope(plan, s)) {
-      add('scene-changed', i, plan.stayInScope ? 'violation' : 'suspected');
+      if (!plan.destination) add('scene-changed', i, plan.stayInScope ? 'violation' : 'suspected');
       continue;
     }
     if (plan.bounds && (s.player.x < plan.bounds.minX || s.player.x > plan.bounds.maxX || s.player.y < plan.bounds.minY || s.player.y > plan.bounds.maxY)) add('player-bounds',i,'violation');
@@ -137,12 +183,17 @@ export function auditTrace(plan, trace, inputs) {
     bounds: plan.bounds ? 'configured' : 'not-configured',
     collision: plan.forbiddenCollisionFlags !== undefined || plan.stateChecks?.some(check => check.source === 'blockedDirections')
       ? 'configured' : 'not-configured',
-    objective: plan.objective ? 'configured' : 'not-configured'
+    objective: plan.objective || plan.destination ? 'configured' : 'not-configured'
   };
   const movement = plan.movementChecks?.map(check =>
     auditCheck(plan, trace, check, stateReaders[check.axis], check.minDelta, check.maxDelta, true));
-  const state = plan.stateChecks?.map(check =>
+  const state = (plan.stateChecks ?? []).map(check =>
     auditCheck(plan, trace, check, stateReaders[check.source], check.min, check.max, false));
+  if (plan.destination) {
+    const arrival = auditDestination(plan, trace);
+    state.push(arrival);
+    if (!plan.objective && arrival.status !== 'inconclusive') objectiveReached = arrival.status === 'passed';
+  }
   for (const [category, checks] of [['movement', movement], ['state', state]]) {
     for (const check of checks ?? []) {
       if (check.status === 'failed') add(category + ':' + check.id, check.frame, 'violation');
@@ -150,7 +201,7 @@ export function auditTrace(plan, trace, inputs) {
   }
   return {
     findings, objectiveReached, coverage,
-    ...(movement && { movementChecks: movement }), ...(state && { stateChecks: state })
+    ...(movement && { movementChecks: movement }), ...(state.length > 0 && { stateChecks: state })
   };
 }
 export function confirmFindings(first, repeated, identical) {
@@ -167,6 +218,7 @@ export async function runExploration(plan, adapter, provider) {
   validatePlan(plan);
   const initial = adapter.snapshot(), trace = [adapter.read()], inputs = [], decisions = [];
   let executionError = null;
+  const canContinue = () => sameScope(plan, trace.at(-1)) || waitingForDestination(plan, trace.at(-1), inputs.length);
   if (!sameScope(plan, trace[0])) throw new Error('initial-scope-mismatch');
   try {
     const schedule = plan.sequence ?? Array.from({ length: plan.steps }, (_, step) => ({
@@ -174,7 +226,7 @@ export async function runExploration(plan, adapter, provider) {
       frames: plan.framesPerStep
     }));
     for (const [step, { strategy: local, frames }] of schedule.entries()) {
-      if (!sameScope(plan, trace.at(-1))) break;
+      if (!canContinue()) break;
       const decision = provider && !plan.sequence
         ? await provider.choose({ latest: trace.at(-1), previous: trace[Math.max(0, trace.length - 1 - frames)], step }, plan.strategies, local)
         : { strategy: local, source: 'local' };
@@ -186,7 +238,7 @@ export async function runExploration(plan, adapter, provider) {
         adapter.keys(mask);
         adapter.step();
         trace.push(adapter.read());
-        if (!sameScope(plan, trace.at(-1))) break;
+        if (!canContinue()) break;
       }
     }
   } catch { executionError = 'emulator-exception'; }

@@ -933,6 +933,18 @@ o dano volta a valer. Outro caso verifica que B não dispara o impulso e que
 o segundo L durante a recarga não reinicia o dash. O mGBA executa as entradas
 do controle e as verificações leem a telemetria ou a RAM localmente.
 
+O caso `entry-to-warehouse` percorre a fase inteira a partir da entrada.
+Ativa o farol, desce e sobe a escada, atravessa os vãos com R e verifica
+a chegada ao Armazém das Marés com o módulo de aderência. As verificações
+leem os estados de escalada e planagem na RAM e conferem os deslocamentos.
+A troca de runtime pode ter quadros sem telemetria de cena. O caso aguarda
+a sala de destino dentro do orçamento e registra falha se a rota completa
+terminar ainda em Penedos, se chegar à sala errada ou sem o módulo.
+
+```sh
+npm run playtest:penedos -- /caminho/penedos-export /caminho/penedos-travessia --case entry-to-warehouse
+```
+
 Use um diretório novo de saída. Ele recebe uma cópia da ROM e o
 `summary.json`, que indica os resultados e caminhos de cada caso.
 Os replays registram o estado inicial, SRAM isolada, entradas por frame
