@@ -53,7 +53,10 @@ export function armDialogueLayout(temporaryRoot, devkitarm, include) {
   return armLayout(temporaryRoot, devkitarm, include, 'dialogue.hpp', {
     size: 'sizeof(gbs::DialogueState)',
     visible: 'offsetof(gbs::DialogueState, visible)',
-    key: 'offsetof(gbs::DialogueState, key)'
+    key: 'offsetof(gbs::DialogueState, key)',
+    pageComplete: 'offsetof(gbs::DialogueState, page_complete)',
+    choiceCount: 'offsetof(gbs::DialogueState, choice_count)',
+    selectedChoice: 'offsetof(gbs::DialogueState, selected_choice)'
   });
 }
 

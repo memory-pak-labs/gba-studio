@@ -1083,6 +1083,32 @@ Use `--compact` também nos pilotos do Armazém, Observatório e Mercado para
 reutilizar a ROM exportada e reduzir os relatórios. Preserve a ROM indicada
 no resumo para poder repetir os replays.
 
+### Piloto de jogabilidade no Conselho Guardia
+
+Use a chegada `cell-to-council` do piloto da Usina com o contrato e o ELF da
+mesma exportação. Os casos restauram essa chegada e compartilham a ROM
+indicada no resumo da Usina.
+
+```sh
+npm run playtest:council -- /caminho/export-campanha /caminho/qa-usina /caminho/qa-conselho
+```
+
+O piloto verifica a fala inicial de Nara, a abertura e a navegação das duas
+opções, o cancelamento e a confirmação. Os casos cobrem proteger a costa,
+explorar novas rotas e reabrir a seleção após cancelar. Cada pacto concede
+sua recompensa uma única vez, registra a aliança e entra na primeira onda
+da Tempestade. Manter A pressionado para avançar a fala deixa a decisão
+pendente até uma nova confirmação.
+
+Use `--case ID` para repetir apenas um caminho. O `summary.json` informa
+a ROM e os replays compactos. A chegada à Tempestade fica em `arrival/`
+no diretório de cada caso aprovado.
+
+```sh
+node scripts/explore-gameplay.mjs --rom /caminho/rom-do-relatorio.gba \
+  --replay /caminho/qa-conselho/cancel-and-reselect --out /caminho/replay-conselho --compact
+```
+
 ### Contratos, restauração e regressões de ROM
 
 `eventExecutionContract.ts` centraliza a interpretação inicial, duração de espera

@@ -16,12 +16,15 @@ const stateReaders = {
   blockedDirections: state => state.collision?.blockedDirectionBits,
   onLadder: state => state.platformerMotion?.onLadder,
   gliding: state => state.platformerMotion?.gliding,
-  dialogueVisible: state => (state.pointClick ?? state.isometric ?? state.dungeon)?.dialogueVisible,
-  dialogueKey: state => (state.pointClick ?? state.isometric ?? state.dungeon)?.dialogueKey,
+  dialogueVisible: state => (state.pointClick ?? state.isometric ?? state.dungeon ?? state.visualNovel)?.dialogueVisible,
+  dialogueKey: state => (state.pointClick ?? state.isometric ?? state.dungeon ?? state.visualNovel)?.dialogueKey,
   isometricHeight: state => state.isometric?.height,
   isometricActorX: state => state.isometric?.actorX,
   isometricActorY: state => state.isometric?.actorY,
-  inventory: (state, { index }) => (state.pointClick ?? state.dungeon)?.inventory?.[index],
+  inventory: (state, { index }) => (state.pointClick ?? state.dungeon ?? state.visualNovel)?.inventory?.[index],
+  dialoguePageComplete: state => state.visualNovel?.pageComplete,
+  choiceCount: state => state.visualNovel?.choiceCount,
+  selectedChoice: state => state.visualNovel?.selectedChoice,
   firstActorVisible: state => typeof state.firstActor?.visible === 'boolean' ? Number(state.firstActor.visible) : undefined,
   enemyHp: state => state.collision?.currentFlags,
   playerHp: state => state.collision?.currentSlope,
@@ -68,9 +71,11 @@ function validRamRead(address, bytes) {
 const validWord = address => address % 4 === 0 && validRamRead(address, 4);
 const dialogueProbe = plan => plan.scope.runtimeKind === 5 ? plan.eventVariables?.pointClick
   : plan.scope.runtimeKind === 2 ? plan.eventVariables?.isometric
-    : plan.scope.runtimeKind === 6 ? plan.eventVariables?.dungeon?.dialogues?.[0] : undefined;
+    : plan.scope.runtimeKind === 6 ? plan.eventVariables?.dungeon?.dialogues?.[0]
+      : plan.scope.runtimeKind === 9 ? plan.eventVariables?.visualNovel : undefined;
 const inventoryProbe = plan => plan.scope.runtimeKind === 5 ? plan.eventVariables?.pointClick
-  : plan.scope.runtimeKind === 6 ? plan.eventVariables?.dungeon : undefined;
+  : plan.scope.runtimeKind === 6 ? plan.eventVariables?.dungeon
+    : plan.scope.runtimeKind === 9 ? plan.eventVariables?.visualNovel : undefined;
 
 function validEventVariables(probe) {
   const address = probe?.address;
@@ -78,6 +83,7 @@ function validEventVariables(probe) {
   const pointClick = probe?.pointClick;
   const iso = probe?.isometric;
   const dungeon = probe?.dungeon;
+  const novel = probe?.visualNovel;
   return typeof probe?.romSha256 === 'string' && /^[a-f0-9]{64}$/.test(probe.romSha256)
     && address % 4 === 0 && validRamRead(address, EVENT_VARIABLE_COUNT * 4)
     && (motion === undefined || (validRamRead(motion?.onLadder, 1) && validRamRead(motion?.gliding, 1)
@@ -90,7 +96,10 @@ function validEventVariables(probe) {
       && validWord(iso.dialogueKey) && validRamRead(iso.dialogueVisible, 1)))
     && (dungeon === undefined || (dungeon?.inventory % 4 === 0 && validRamRead(dungeon.inventory, INVENTORY_ITEM_COUNT * 4)
       && Array.isArray(dungeon.dialogues) && integer(dungeon.dialogues.length, 1, 3)
-      && dungeon.dialogues.every(dialogue => validWord(dialogue?.dialogueKey) && validRamRead(dialogue.dialogueVisible, 1))));
+      && dungeon.dialogues.every(dialogue => validWord(dialogue?.dialogueKey) && validRamRead(dialogue.dialogueVisible, 1))))
+    && (novel === undefined || (novel?.inventory % 4 === 0 && validRamRead(novel.inventory, INVENTORY_ITEM_COUNT * 4)
+      && validWord(novel.dialogueKey) && validRamRead(novel.dialogueVisible, 1) && validRamRead(novel.pageComplete, 1)
+      && validWord(novel.choiceCount) && validWord(novel.selectedChoice)));
 }
 
 export function plannedFrameCount(plan) {
@@ -132,6 +141,9 @@ export function validatePlan(plan) {
     && (!['isometricHeight', 'isometricActorX', 'isometricActorY'].includes(check.source)
       || (plan.scope.runtimeKind === 2 && plan.eventVariables?.isometric))
     && (check.source !== 'inventory' || (inventoryProbe(plan) && integer(check.index, 0, INVENTORY_ITEM_COUNT - 1)))
+    && (check.relative === undefined || (check.source === 'inventory' && typeof check.relative === 'boolean'))
+    && (!['dialoguePageComplete', 'choiceCount', 'selectedChoice'].includes(check.source)
+      || (plan.scope.runtimeKind === 9 && plan.eventVariables?.visualNovel))
     && (!['enemyHp', 'playerHp'].includes(check.source) || plan.scope.runtimeKind === 6)
     && (!plan.destination || check.id !== 'destination')
     && (check.source === 'dialogueKey'
@@ -231,7 +243,7 @@ export function auditTrace(plan, trace, inputs) {
   const movement = plan.movementChecks?.map(check =>
     auditCheck(plan, trace, check, stateReaders[check.axis], check.minDelta, check.maxDelta, true));
   const state = (plan.stateChecks ?? []).map(check =>
-    auditCheck(plan, trace, check, stateReaders[check.source], check.min, check.max, false));
+    auditCheck(plan, trace, check, stateReaders[check.source], check.min, check.max, check.relative === true));
   if (plan.destination) {
     const arrival = auditDestination(plan, trace);
     state.push(arrival);

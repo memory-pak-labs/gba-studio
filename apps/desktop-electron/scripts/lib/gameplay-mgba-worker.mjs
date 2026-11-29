@@ -26,7 +26,8 @@ try {
   const pointClick = plan.eventVariables?.pointClick;
   const iso = plan.eventVariables?.isometric;
   const dungeon = plan.eventVariables?.dungeon;
-  const dialogueProbe = plan.scope.runtimeKind === 2 ? iso : pointClick;
+  const novel = plan.eventVariables?.visualNovel;
+  const dialogueProbe = plan.scope.runtimeKind === 2 ? iso : plan.scope.runtimeKind === 9 ? novel : pointClick;
   const inventoryIndexes = [...new Set((plan.stateChecks ?? [])
     .filter(check => check.source === 'inventory').map(check => check.index))];
   const readByte = address => (core._gba_audio_register(address & ~1) >> ((address & 1) * 8)) & 255;
@@ -43,7 +44,7 @@ try {
   }
   function readState() {
     const telemetry = readRuntimeTelemetry(core);
-    if (!telemetry || (!extendedIndexes.length && !motion && !pointClick && !iso && !dungeon)
+    if (!telemetry || (!extendedIndexes.length && !motion && !pointClick && !iso && !dungeon && !novel)
       || telemetry.runtimeKind !== plan.scope.runtimeKind || telemetry.currentRoom !== plan.scope.currentRoom) return telemetry;
     const extendedVariables = Object.fromEntries(extendedIndexes.map(index =>
       [index, readWord(plan.eventVariables.address + index * 4)]));
@@ -55,13 +56,17 @@ try {
       ...(checksDialogueKey && { dialogueKey: dialogueVisible === 1
         ? readDialogueKey((activeDialogue ?? dialogueProbe).dialogueKey) : '' })
     };
-    const inventory = (pointClick || dungeon) && Object.fromEntries(inventoryIndexes.map(index =>
-      [index, readWord((pointClick ?? dungeon).inventory + index * 4)]));
+    const inventoryProbe = pointClick ?? dungeon ?? novel;
+    const inventory = inventoryProbe && Object.fromEntries(inventoryIndexes.map(index =>
+      [index, readWord(inventoryProbe.inventory + index * 4)]));
     return { ...telemetry, ...(extendedIndexes.length && { extendedVariables }),
       ...(motion && { platformerMotion }), ...(pointClick && { pointClick: { ...dialogue, inventory } }),
       ...(iso && { isometric: { ...dialogue, height: readWord(iso.height),
         actorX: readWord(iso.actorX), actorY: readWord(iso.actorY) } }),
-      ...(dungeon && { dungeon: { ...dialogue, inventory } }) };
+      ...(dungeon && { dungeon: { ...dialogue, inventory } }),
+      ...(novel && { visualNovel: { ...dialogue, inventory,
+        pageComplete: readByte(novel.pageComplete), choiceCount: readWord(novel.choiceCount),
+        selectedChoice: readWord(novel.selectedChoice) } }) };
   }
   const adapter={
     snapshot:()=>snapshotMGBA(core),
