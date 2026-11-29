@@ -93,3 +93,28 @@ export function armLutaLayout(temporaryRoot, devkitarm, include) {
     hitstun: 'offsetof(gbs::LutaRuntimeState, p1_hitstun)'
   });
 }
+
+export function armRacingLayout(temporaryRoot, devkitarm, include) {
+  return armLayout(temporaryRoot, devkitarm, include, 'racing.hpp', {
+    size: 'sizeof(gbs::RacingRuntimeState)',
+    x: 'offsetof(gbs::RacingRuntimeState, position_x256)',
+    y: 'offsetof(gbs::RacingRuntimeState, position_y256)',
+    speed: 'offsetof(gbs::RacingRuntimeState, speed_x256)',
+    heading: 'offsetof(gbs::RacingRuntimeState, heading)',
+    laps: 'offsetof(gbs::RacingRuntimeState, lap_count)',
+    checkpoints: 'offsetof(gbs::RacingRuntimeState, checkpoint_count)',
+    lastCheckpoint: 'offsetof(gbs::RacingRuntimeState, last_checkpoint)',
+    boostCharges: 'offsetof(gbs::RacingRuntimeState, boost_charges)',
+    boostFrames: 'offsetof(gbs::RacingRuntimeState, boost_frames)',
+    result: 'offsetof(gbs::RacingRuntimeState, race_result)'
+  });
+}
+
+export function armRaceResultLayout(temporaryRoot, devkitarm, include) {
+  return armLayout(temporaryRoot, devkitarm, include, 'event.hpp', {
+    result: 'offsetof(gbs::EventState, racing_result)',
+    text: 'offsetof(gbs::EventState, text_variables)',
+    stride: 'sizeof(((gbs::EventState*)nullptr)->text_variables[0])',
+    slots: 'gbs::text_variable_count'
+  });
+}

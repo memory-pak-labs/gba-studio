@@ -1182,6 +1182,29 @@ node scripts/explore-gameplay.mjs --rom /caminho/rom-do-relatorio.gba \
   --replay /caminho/qa-arena/comeback-to-preparation --out /caminho/replay-arena --compact
 ```
 
+### Piloto de jogabilidade na Corrida Final
+
+Use a chegada `two-rounds-to-preparation` da Arena com o contrato, o ELF e
+a ROM da mesma exportação.
+
+```sh
+npm run playtest:race -- /caminho/export-campanha /caminho/qa-arena /caminho/qa-corrida
+```
+
+O piloto seleciona Farol na preparação e completa as três voltas com e
+sem propulsor. Verifica a sequência dos quatro checkpoints em cada volta,
+o gasto de uma carga por ativação com L, a recarga até três, a tentativa
+sem carga, a velocidade e o placar de chegada.
+
+Use `--case race-with-boost` ou `--case race-without-boost` para executar
+um percurso com a largada como pré-requisito. A direção acompanha o
+traçado exportado e os replays gravam as entradas exatas em modo compacto.
+
+```sh
+node scripts/explore-gameplay.mjs --rom /caminho/rom-do-relatorio.gba \
+  --replay /caminho/qa-corrida/race-with-boost --out /caminho/replay-corrida --compact
+```
+
 ### Contratos, restauração e regressões de ROM
 
 `eventExecutionContract.ts` centraliza a interpretação inicial, duração de espera

@@ -16,9 +16,10 @@ async function boundedFile(file,max){const s=await stat(file);if(!s.isFile()||s.
 const romPath=resolve(options.rom);await boundedFile(romPath,32*1024*1024);
 let plan;const replayDirectory=options.replay?resolve(options.replay):undefined;
 if(options.plan){await boundedFile(options.plan,16384);plan=validatePlan(JSON.parse(await readFile(options.plan,'utf8')));}
-if (plan?.sequence && options.useJev) throw Error('Sequências de quadros usam entradas prescritas, sem Jev.');
+const localPlan = plan?.sequence || plan?.raceDrive;
+if (localPlan && options.useJev) throw Error('Planos locais usam entradas de controle sem Jev.');
 const initialDirectory=options.initial?resolve(options.initial):undefined;
-if(initialDirectory&&!plan.sequence)throw Error('Estado inicial externo requer uma sequência local.');
+if(initialDirectory&&!localPlan)throw Error('Estado inicial externo requer um plano local.');
 const snapshotDirectory=replayDirectory??initialDirectory;
 if(snapshotDirectory){
   await boundedFile(join(snapshotDirectory,replayDirectory?'replay.json':'initial.json'),65536);

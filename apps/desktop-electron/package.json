@@ -53,6 +53,7 @@
     "playtest:storm": "node scripts/explore-storm.mjs",
     "playtest:relay": "node scripts/explore-relay.mjs",
     "playtest:arena": "node scripts/explore-arena.mjs",
+    "playtest:race": "node scripts/explore-race.mjs",
     "smoke:play-window": "node scripts/smoke-play-window.mjs",
     "smoke:author-stress-rom": "node scripts/smoke-author-stress-rom.mjs",
     "smoke:events-runtime-export": "node scripts/smoke-events-runtime-export.mjs",

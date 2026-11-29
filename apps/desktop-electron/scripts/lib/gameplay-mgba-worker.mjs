@@ -30,6 +30,7 @@ try {
   const shmup = plan.eventVariables?.shmup;
   const battle = plan.eventVariables?.battleRpg;
   const luta = plan.eventVariables?.luta;
+  const racing = plan.eventVariables?.racing;
   const dialogueProbe = plan.scope.runtimeKind === 2 ? iso : plan.scope.runtimeKind === 9 ? novel
     : plan.scope.runtimeKind === 4 ? shmup : plan.scope.runtimeKind === 11 ? battle
       : plan.scope.runtimeKind === 12 ? luta : pointClick;
@@ -49,7 +50,16 @@ try {
   }
   function readState() {
     const telemetry = readRuntimeTelemetry(core);
-    if (!telemetry || (!extendedIndexes.length && !motion && !pointClick && !iso && !dungeon && !novel && !shmup && !battle && !luta)
+    if (racing && telemetry?.runtimeKind === 3 && telemetry.currentRoom === plan.destination?.currentRoom) {
+      const readText = address => {
+        const bytes = Uint8Array.from({ length: 9 }, (_, index) => readByte(address + index));
+        return Buffer.from(bytes).toString('ascii').split('\0')[0];
+      };
+      return { ...telemetry, racingResults: { result: readByte(racing.board.result),
+        time: readText(racing.board.time), best: readText(racing.board.best),
+        place: readText(racing.board.place), medal: readText(racing.board.medal) } };
+    }
+    if (!telemetry || (!extendedIndexes.length && !motion && !pointClick && !iso && !dungeon && !novel && !shmup && !battle && !luta && !racing)
       || telemetry.runtimeKind !== plan.scope.runtimeKind || telemetry.currentRoom !== plan.scope.currentRoom) return telemetry;
     const extendedVariables = Object.fromEntries(extendedIndexes.map(index =>
       [index, readWord(plan.eventVariables.address + index * 4)]));
@@ -72,6 +82,12 @@ try {
         partyHp: Array.from({ length: 4 }, (_, index) => readWord(battle.partyHp + 4 * index)),
         defending: Array.from({ length: 4 }, (_, index) => readByte(battle.partyDefending + index)),
         selectedAlly: readWord(battle.selectedAlly), pending: readByte(battle.pending), outcome: readByte(battle.outcome) } }),
+      ...(racing && { racing: {
+        x: readWord(racing.x), y: readWord(racing.y), speed: readWord(racing.speed), heading: readByte(racing.heading),
+        laps: readWord(racing.laps), checkpoints: readWord(racing.checkpoints), result: readByte(racing.result),
+        lastCheckpoint: (readByte(racing.lastCheckpoint) << 24) >> 24,
+        boostCharges: readByte(racing.boostCharges), boostFrames: core._gba_audio_register(racing.boostFrames)
+      } }),
       ...(luta && { luta: { ...dialogue, guarding: readByte(luta.guarding),
         guardPower: core._gba_audio_register(luta.guardPower), hitstun: core._gba_audio_register(luta.hitstun) } }),
       ...(shmup && { shmup: { ...dialogue, score: core._gba_audio_register(shmup.score), lives: readByte(shmup.lives) } }),

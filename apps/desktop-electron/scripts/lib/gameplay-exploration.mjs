@@ -1,3 +1,5 @@
+import { auditRaceDrive, createRaceDriver, validRaceDrive } from './race-drive.mjs';
+
 // Local testing contract. No engine coordinates or collision semantics are inferred.
 export const STRATEGIES = Object.freeze({ idle: 0, right: 16, left: 32, up: 64, down: 128, a: 1, b: 2, right_a: 17, left_a: 33, down_a: 129, right_r: 272, r: 256, l: 512, right_l: 528, up_left: 96, up_right: 80, down_left: 160, down_right: 144 });
 const integer = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max;
@@ -111,6 +113,7 @@ function validEventVariables(probe) {
   const shmup = probe?.shmup;
   const battle = probe?.battleRpg;
   const luta = probe?.luta;
+  const racing = probe?.racing;
   return typeof probe?.romSha256 === 'string' && /^[a-f0-9]{64}$/.test(probe.romSha256)
     && address % 4 === 0 && validRamRead(address, EVENT_VARIABLE_COUNT * 4)
     && (motion === undefined || (validRamRead(motion?.onLadder, 1) && validRamRead(motion?.gliding, 1)
@@ -124,6 +127,11 @@ function validEventVariables(probe) {
     && (dungeon === undefined || (dungeon?.inventory % 4 === 0 && validRamRead(dungeon.inventory, INVENTORY_ITEM_COUNT * 4)
       && Array.isArray(dungeon.dialogues) && integer(dungeon.dialogues.length, 1, 3)
       && dungeon.dialogues.every(dialogue => validWord(dialogue?.dialogueKey) && validRamRead(dialogue.dialogueVisible, 1))))
+    && (racing === undefined || (['x', 'y', 'speed', 'laps', 'checkpoints'].every(key => validWord(racing?.[key]))
+      && ['heading', 'lastCheckpoint', 'boostCharges', 'result'].every(key => validRamRead(racing[key], 1))
+      && racing.boostFrames % 2 === 0 && validRamRead(racing.boostFrames, 2)
+      && validRamRead(racing.board?.result, 1)
+      && ['time', 'best', 'place', 'medal'].every(key => validRamRead(racing.board[key], 9))))
     && (luta === undefined || (validWord(luta?.dialogueKey) && validRamRead(luta.dialogueVisible, 1)
       && validRamRead(luta.guarding, 1) && luta.guardPower % 2 === 0 && validRamRead(luta.guardPower, 2)
       && luta.hitstun % 2 === 0 && validRamRead(luta.hitstun, 2)))
@@ -141,9 +149,9 @@ function validEventVariables(probe) {
 }
 
 export function plannedFrameCount(plan) {
-  return plan.sequence
+  return plan.raceDrive?.frames ?? (plan.sequence
     ? plan.sequence.reduce((total, step) => total + step.frames, 0)
-    : plan.steps * plan.framesPerStep;
+    : plan.steps * plan.framesPerStep);
 }
 
 export function validatePlan(plan) {
@@ -151,7 +159,11 @@ export function validatePlan(plan) {
     || !integer(plan.bootFrames, 0, 600)
     || (plan.stayInScope !== undefined && typeof plan.stayInScope !== 'boolean')
     || !scopeIsKnown(plan.scope)) throw new Error('invalid-plan');
-  if (plan.sequence !== undefined) {
+  if (plan.raceDrive !== undefined) {
+    if (plan.scope.runtimeKind !== 7 || !plan.eventVariables?.racing || plan.destination?.runtimeKind !== 3
+      || !validRaceDrive(plan.raceDrive, MAX_SEQUENCE_FRAMES)
+      || ['sequence', 'steps', 'framesPerStep', 'strategies'].some(field => Object.hasOwn(plan, field))) throw new Error('invalid-plan');
+  } else if (plan.sequence !== undefined) {
     if (!Array.isArray(plan.sequence) || !integer(plan.sequence.length, 1, MAX_SEQUENCE_STEPS)
       || plan.sequence.some(step => !step || !isStrategy(step.strategy) || !integer(step.frames, 1, MAX_FRAMES_PER_STEP))
       || plannedFrameCount(plan) > MAX_SEQUENCE_FRAMES
@@ -288,6 +300,7 @@ export function auditTrace(plan, trace, inputs) {
     auditCheck(plan, trace, check, stateReaders[check.axis], check.minDelta, check.maxDelta, true));
   const state = (plan.stateChecks ?? []).map(check =>
     auditCheck(plan, trace, check, stateReaders[check.source], check.min, check.max, check.relative === true));
+  if (plan.raceDrive) state.push(...auditRaceDrive(plan.raceDrive, trace, inputs));
   if (plan.destination) {
     const arrival = auditDestination(plan, trace);
     state.push(arrival);
@@ -319,25 +332,35 @@ export async function runExploration(plan, adapter, provider) {
   let executionError = null;
   const canContinue = () => sameScope(plan, trace.at(-1)) || waitingForDestination(plan, trace.at(-1), inputs.length);
   if (!sameScope(plan, trace[0])) throw new Error('initial-scope-mismatch');
-  try {
-    const schedule = plan.sequence ?? Array.from({ length: plan.steps }, (_, step) => ({
-      strategy: plan.strategies[step % plan.strategies.length],
-      frames: plan.framesPerStep
-    }));
-    for (const [step, { strategy: local, frames }] of schedule.entries()) {
+  function advance(mask, frames) {
+    for (let frame = 0; frame < frames; frame++) {
+      inputs.push(mask);
+      adapter.keys(mask);
+      adapter.step();
+      trace.push(adapter.read());
       if (!canContinue()) break;
-      const decision = provider && !plan.sequence
-        ? await provider.choose({ latest: trace.at(-1), previous: trace[Math.max(0, trace.length - 1 - frames)], step }, plan.strategies, local)
-        : { strategy: local, source: 'local' };
-      const strategy = plan.strategies?.includes(decision?.strategy) ? decision.strategy : local;
-      decisions.push({ ...decision, strategy, step });
-      const mask = STRATEGIES[strategy];
-      for (let frame = 0; frame < frames; frame++) {
-        inputs.push(mask);
-        adapter.keys(mask);
-        adapter.step();
-        trace.push(adapter.read());
+    }
+  }
+  try {
+    if (plan.raceDrive) {
+      const drive = createRaceDriver(plan.raceDrive);
+      while (inputs.length < plan.raceDrive.frames && canContinue()) {
+        const mask = drive(trace.at(-1), inputs.length);
+        advance(mask, Math.min(2, plan.raceDrive.frames - inputs.length));
+      }
+    } else {
+      const schedule = plan.sequence ?? Array.from({ length: plan.steps }, (_, step) => ({
+        strategy: plan.strategies[step % plan.strategies.length],
+        frames: plan.framesPerStep
+      }));
+      for (const [step, { strategy: local, frames }] of schedule.entries()) {
         if (!canContinue()) break;
+        const decision = provider && !plan.sequence
+          ? await provider.choose({ latest: trace.at(-1), previous: trace[Math.max(0, trace.length - 1 - frames)], step }, plan.strategies, local)
+          : { strategy: local, source: 'local' };
+        const strategy = plan.strategies?.includes(decision?.strategy) ? decision.strategy : local;
+        decisions.push({ ...decision, strategy, step });
+        advance(STRATEGIES[strategy], frames);
       }
     }
   } catch { executionError = 'emulator-exception'; }
