@@ -29,8 +29,10 @@ try {
   const novel = plan.eventVariables?.visualNovel;
   const shmup = plan.eventVariables?.shmup;
   const battle = plan.eventVariables?.battleRpg;
+  const luta = plan.eventVariables?.luta;
   const dialogueProbe = plan.scope.runtimeKind === 2 ? iso : plan.scope.runtimeKind === 9 ? novel
-    : plan.scope.runtimeKind === 4 ? shmup : plan.scope.runtimeKind === 11 ? battle : pointClick;
+    : plan.scope.runtimeKind === 4 ? shmup : plan.scope.runtimeKind === 11 ? battle
+      : plan.scope.runtimeKind === 12 ? luta : pointClick;
   const inventoryIndexes = [...new Set((plan.stateChecks ?? [])
     .filter(check => check.source === 'inventory').map(check => check.index))];
   const readByte = address => (core._gba_audio_register(address & ~1) >> ((address & 1) * 8)) & 255;
@@ -47,7 +49,7 @@ try {
   }
   function readState() {
     const telemetry = readRuntimeTelemetry(core);
-    if (!telemetry || (!extendedIndexes.length && !motion && !pointClick && !iso && !dungeon && !novel && !shmup && !battle)
+    if (!telemetry || (!extendedIndexes.length && !motion && !pointClick && !iso && !dungeon && !novel && !shmup && !battle && !luta)
       || telemetry.runtimeKind !== plan.scope.runtimeKind || telemetry.currentRoom !== plan.scope.currentRoom) return telemetry;
     const extendedVariables = Object.fromEntries(extendedIndexes.map(index =>
       [index, readWord(plan.eventVariables.address + index * 4)]));
@@ -70,6 +72,8 @@ try {
         partyHp: Array.from({ length: 4 }, (_, index) => readWord(battle.partyHp + 4 * index)),
         defending: Array.from({ length: 4 }, (_, index) => readByte(battle.partyDefending + index)),
         selectedAlly: readWord(battle.selectedAlly), pending: readByte(battle.pending), outcome: readByte(battle.outcome) } }),
+      ...(luta && { luta: { ...dialogue, guarding: readByte(luta.guarding),
+        guardPower: core._gba_audio_register(luta.guardPower), hitstun: core._gba_audio_register(luta.hitstun) } }),
       ...(shmup && { shmup: { ...dialogue, score: core._gba_audio_register(shmup.score), lives: readByte(shmup.lives) } }),
       ...(dungeon && { dungeon: { ...dialogue, inventory } }),
       ...(novel && { visualNovel: { ...dialogue, inventory,

@@ -1,5 +1,5 @@
 // Local testing contract. No engine coordinates or collision semantics are inferred.
-export const STRATEGIES = Object.freeze({ idle: 0, right: 16, left: 32, up: 64, down: 128, a: 1, b: 2, right_a: 17, left_a: 33, down_a: 129, right_r: 272, l: 512, right_l: 528, up_left: 96, up_right: 80, down_left: 160, down_right: 144 });
+export const STRATEGIES = Object.freeze({ idle: 0, right: 16, left: 32, up: 64, down: 128, a: 1, b: 2, right_a: 17, left_a: 33, down_a: 129, right_r: 272, r: 256, l: 512, right_l: 528, up_left: 96, up_right: 80, down_left: 160, down_right: 144 });
 const integer = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max;
 const MAX_STEPS = 20;
 const MAX_FRAMES_PER_STEP = 120;
@@ -16,8 +16,8 @@ const stateReaders = {
   blockedDirections: state => state.collision?.blockedDirectionBits,
   onLadder: state => state.platformerMotion?.onLadder,
   gliding: state => state.platformerMotion?.gliding,
-  dialogueVisible: state => (state.pointClick ?? state.isometric ?? state.dungeon ?? state.visualNovel ?? state.shmup ?? state.battleRpg)?.dialogueVisible,
-  dialogueKey: state => (state.pointClick ?? state.isometric ?? state.dungeon ?? state.visualNovel ?? state.shmup ?? state.battleRpg)?.dialogueKey,
+  dialogueVisible: state => (state.pointClick ?? state.isometric ?? state.dungeon ?? state.visualNovel ?? state.shmup ?? state.battleRpg ?? state.luta)?.dialogueVisible,
+  dialogueKey: state => (state.pointClick ?? state.isometric ?? state.dungeon ?? state.visualNovel ?? state.shmup ?? state.battleRpg ?? state.luta)?.dialogueKey,
   isometricHeight: state => state.isometric?.height,
   isometricActorX: state => state.isometric?.actorX,
   isometricActorY: state => state.isometric?.actorY,
@@ -37,6 +37,16 @@ const stateReaders = {
   battleEnemyHp: state => state.firstActor?.x,
   battleGold: state => state.collision?.currentFlags,
   battleExperience: state => state.collision?.currentSlope,
+  lutaPlayerHp: state => state.firstActor?.x,
+  lutaRivalHp: state => state.firstActor?.y,
+  lutaSuper: state => state.player?.x,
+  lutaRound: state => state.actorCount,
+  lutaWins: state => state.collision?.currentFlags,
+  lutaLosses: state => state.collision?.currentSlope,
+  lutaOutcome: state => state.flagBits === undefined ? undefined : state.flagBits >>> 28,
+  lutaGuarding: state => state.luta?.guarding,
+  lutaGuardPower: state => state.luta?.guardPower,
+  lutaHitstun: state => state.luta?.hitstun,
   enemyHp: state => state.collision?.currentFlags,
   playerHp: state => state.collision?.currentSlope,
   variable: (state, { index }) => index < TELEMETRY_VARIABLE_COUNT
@@ -84,7 +94,8 @@ const dialogueProbe = plan => plan.scope.runtimeKind === 5 ? plan.eventVariables
   : plan.scope.runtimeKind === 2 ? plan.eventVariables?.isometric
     : plan.scope.runtimeKind === 6 ? plan.eventVariables?.dungeon?.dialogues?.[0]
       : plan.scope.runtimeKind === 9 ? plan.eventVariables?.visualNovel : plan.scope.runtimeKind === 4 ? plan.eventVariables?.shmup
-        : plan.scope.runtimeKind === 11 ? plan.eventVariables?.battleRpg : undefined;
+        : plan.scope.runtimeKind === 11 ? plan.eventVariables?.battleRpg
+          : plan.scope.runtimeKind === 12 ? plan.eventVariables?.luta : undefined;
 const inventoryProbe = plan => plan.scope.runtimeKind === 5 ? plan.eventVariables?.pointClick
   : plan.scope.runtimeKind === 6 ? plan.eventVariables?.dungeon
     : plan.scope.runtimeKind === 9 ? plan.eventVariables?.visualNovel
@@ -99,6 +110,7 @@ function validEventVariables(probe) {
   const novel = probe?.visualNovel;
   const shmup = probe?.shmup;
   const battle = probe?.battleRpg;
+  const luta = probe?.luta;
   return typeof probe?.romSha256 === 'string' && /^[a-f0-9]{64}$/.test(probe.romSha256)
     && address % 4 === 0 && validRamRead(address, EVENT_VARIABLE_COUNT * 4)
     && (motion === undefined || (validRamRead(motion?.onLadder, 1) && validRamRead(motion?.gliding, 1)
@@ -112,6 +124,9 @@ function validEventVariables(probe) {
     && (dungeon === undefined || (dungeon?.inventory % 4 === 0 && validRamRead(dungeon.inventory, INVENTORY_ITEM_COUNT * 4)
       && Array.isArray(dungeon.dialogues) && integer(dungeon.dialogues.length, 1, 3)
       && dungeon.dialogues.every(dialogue => validWord(dialogue?.dialogueKey) && validRamRead(dialogue.dialogueVisible, 1))))
+    && (luta === undefined || (validWord(luta?.dialogueKey) && validRamRead(luta.dialogueVisible, 1)
+      && validRamRead(luta.guarding, 1) && luta.guardPower % 2 === 0 && validRamRead(luta.guardPower, 2)
+      && luta.hitstun % 2 === 0 && validRamRead(luta.hitstun, 2)))
     && (battle === undefined || (validWord(battle?.dialogueKey) && validRamRead(battle.dialogueVisible, 1)
       && validWord(battle.selectedAlly) && validRamRead(battle.pending, 1)
       && validRamRead(battle.outcome, 1) && validRamRead(battle.page, 1)
@@ -168,6 +183,7 @@ export function validatePlan(plan) {
     && (!['dialoguePageComplete', 'choiceCount', 'selectedChoice'].includes(check.source)
       || (plan.scope.runtimeKind === 9 && plan.eventVariables?.visualNovel))
     && (!['shmupScore', 'shmupLives'].includes(check.source) || (plan.scope.runtimeKind === 4 && plan.eventVariables?.shmup))
+    && (!check.source.startsWith('luta') || (plan.scope.runtimeKind === 12 && plan.eventVariables?.luta))
     && (!check.source.startsWith('battle') || (plan.scope.runtimeKind === 11 && plan.eventVariables?.battleRpg))
     && (!['battlePartyHp', 'battleDefending'].includes(check.source) || integer(check.index, 0, 3))
     && (!['enemyHp', 'playerHp'].includes(check.source) || plan.scope.runtimeKind === 6)
@@ -254,7 +270,9 @@ export function auditTrace(plan, trace, inputs) {
     }
     if (before?.player && sameScope(plan,before)) {
       idleClock = s.frame === before.frame ? idleClock+1 : 0;
-      stagnant = (inputs[i-1] & 240) && s.player.x === before.player.x && s.player.y === before.player.y ? stagnant+1 : 0;
+      // The fighting runtime publishes super gauges in the player coordinates.
+      stagnant = plan.scope.runtimeKind !== 12 && (inputs[i-1] & 240)
+        && s.player.x === before.player.x && s.player.y === before.player.y ? stagnant+1 : 0;
       // Deliberate blocking at a wall/menu is not a confirmed bug.
       if (idleClock >= stagnationFrames) add('runtime-clock-stalled',i,'suspected');
       if (stagnant >= stagnationFrames) add('player-not-moving',i,'suspected');

@@ -84,3 +84,12 @@ export function armBattleRpgLayout(temporaryRoot, devkitarm, include) {
     outcome: 'offsetof(gbs::BattleRpgRuntimeState, outcome)'
   });
 }
+
+export function armLutaLayout(temporaryRoot, devkitarm, include) {
+  return armLayout(temporaryRoot, devkitarm, include, 'luta.hpp', {
+    size: 'sizeof(gbs::LutaRuntimeState)',
+    guarding: 'offsetof(gbs::LutaRuntimeState, p1_guarding)',
+    guardPower: 'offsetof(gbs::LutaRuntimeState, p1_guard_power)',
+    hitstun: 'offsetof(gbs::LutaRuntimeState, p1_hitstun)'
+  });
+}

@@ -1158,6 +1158,30 @@ node scripts/explore-gameplay.mjs --rom /caminho/rom-do-relatorio.gba \
   --replay /caminho/qa-rele/victory-to-arena --out /caminho/replay-rele --compact
 ```
 
+### Piloto de jogabilidade na Arena de Arrancada
+
+Use a chegada `victory-to-arena` do Guardião do Relé com o contrato, o ELF
+e a ROM da mesma exportação.
+
+```sh
+npm run playtest:arena -- /caminho/export-campanha /caminho/qa-rele /caminho/qa-arena
+```
+
+O piloto verifica soco, chute e especial de Nara, a redução de dano ao
+defender e o contra-ataque com R. O percurso principal vence duas rodadas.
+Uma variação perde a primeira rodada e vence as duas seguintes. Ambos
+confirmam que o propulsor só é concedido na vitória da luta e que a saída
+leva à preparação da Corrida Final com o módulo.
+
+Use `--case ID` para executar um único cenário. O `summary.json` aponta
+para a ROM compartilhada. Cada replay compacto guarda o estado inicial,
+a SRAM isolada e as entradas de controle.
+
+```sh
+node scripts/explore-gameplay.mjs --rom /caminho/rom-do-relatorio.gba \
+  --replay /caminho/qa-arena/comeback-to-preparation --out /caminho/replay-arena --compact
+```
+
 ### Contratos, restauração e regressões de ROM
 
 `eventExecutionContract.ts` centraliza a interpretação inicial, duração de espera
