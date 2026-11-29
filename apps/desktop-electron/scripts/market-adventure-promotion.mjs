@@ -8,10 +8,40 @@ export const MARKET_POINTS=manifest.layout.points;
 export function projectMarketCell(x,y,z=0){const g=MARKET_GRID;return[g.originX+(x-y)*g.tileWidth/2,g.originY+(x+y)*g.tileHeight/2-z*g.heightStep];}
 export function marketAdventureGeometry(){const l=manifest.layout;return structuredClone({width:l.width,height:l.height,collision:l.collision,levels:l.levels,ramps:l.ramps});}
 const upsert=(rows,items)=>{const ids=new Set(items.map(x=>x.id));return[...rows.filter(x=>!ids.has(x.id)),...structuredClone(items)];};
-/** Promote only the approved adventure presentation; keep campaign semantics and unrelated scenes. */
+const guardRegistered = 'mercado_guarda_carga_registrada';
+const guardRegisteredText = {
+ 'pt-BR':'A carga já foi registrada. Siga pelo deck superior até a usina. Para treinar, feche esta fala e pressione R. Na Arena, L volta ao Mercado.',
+ en:'The cargo is registered. Follow the upper deck to the plant. To train, close this dialogue and press R. In the Arena, L returns to the Market.',
+ es:'La carga ya está registrada. Sigue la plataforma superior hasta la planta. Para entrenar, cierra este diálogo y pulsa R. En la Arena, L vuelve al Mercado.'
+};
+function restoreMarketControls(project) {
+ for (const event of project.events) {
+  if (['mercado_ao_entrar','coast_restore_mercado_suspenso'].includes(event.name)
+    && !event.steps.some(step => step.command === 'remove_button b')) {
+   const step = { id:event.name+'-release-b', command:'remove_button b', isEnabled:true };
+   const releaseR = event.steps.findIndex(step => step.command === 'remove_button r');
+   event.steps.splice(releaseR >= 0 ? releaseR+1 : event.steps.length, 0, step);
+  }
+  if (!['mercado_falar_guarda','showcase_base_market_guard'].includes(event.name)
+    || event.steps.some(step => step.command === 'show_dialogue '+guardRegistered)) continue;
+  const where = event.steps.findIndex(step => step.command === 'show_dialogue mercado_guarda');
+  if (where < 0) continue;
+  const fallback = event.steps[where];
+  const step = (suffix,command) => ({ id:fallback.id+'-'+suffix, command, isEnabled:true });
+  event.steps.splice(where, 1, step('if-registered','if_variable var_market_shortcut 1'),
+   step('registered','show_dialogue '+guardRegistered), step('else','else'), fallback, step('end','condition_end'));
+ }
+ const guard = project.dialogues.find(line => line.key === 'mercado_guarda');
+ if (guard && !project.dialogues.some(line => line.key === guardRegistered)) {
+  project.dialogues.push({ ...guard, key:guardRegistered, text:guardRegisteredText.en, translations:guardRegisteredText });
+ }
+}
+
+/** Promote the approved adventure and keep its interaction controls consistent. */
 export function promoteMarketAdventure(project){
  if(!manifest.approval.approved||!manifest.approval.visual||!manifest.approval.palette)throw Error('Mercado requires explicit visual and palette approval.');
  const p=structuredClone(project),g=marketAdventureGeometry(),points=MARKET_POINTS,sheet=manifest.assets[2].name;
+ restoreMarketControls(p);
  const update=r=>{
   if(r.name!=='mercado_suspenso')return r;
   const {collisions:_legacy,...scene}=r;

@@ -294,7 +294,7 @@ describe("campanha canônica O Último Farol", () => {
     expect(commands(project, "mercado_ao_entrar")).toEqual([
       "if_variable porto_player_health 0", "set_variable porto_player_health 3", "condition_end",
       "play_music farol_falesias",
-      "set_camera_property pan_y 0", "remove_button l", "remove_button r",
+      "set_camera_property pan_y 0", "remove_button l", "remove_button r", "remove_button b",
       "if_variable var_market_shortcut 1", "set_actor_position market-guard-v1 23 3",
       "else", "set_actor_position market-guard-v1 24 3", "condition_end"
     ]);
@@ -320,6 +320,27 @@ describe("campanha canônica O Último Farol", () => {
       "show_dialogue mercado_saida_bloqueada",
       "condition_end"
     ]);
+  });
+
+  it("devolve B à seleção nativa do Mercado e muda a fala do guarda após o registro", () => {
+    const raw = JSON.parse(readFileSync(templateURL, "utf8"));
+    for (const project of [raw, campaignProject()]) {
+      const room = project.rooms.find(room => room.name === "mercado_suspenso");
+      const initial = bootPreviewRuntimeAtRoom(project, "mercado_suspenso", { skipBootEvents: true });
+      const withInheritedAttack = runPreviewRuntimeEvent(initial, "penedos_ao_entrar");
+      expect(withInheritedAttack.nativeEvents.buttons.b).toBeDefined();
+      for (const entry of [room.eventBindings.onInit, room.eventBindings.onRestore].filter(Boolean)) {
+        expect(commands(project, entry)).toContain("remove_button b");
+        const restored = runPreviewRuntimeEvent(withInheritedAttack, entry);
+        expect(restored.nativeEvents.buttons.b).toBeUndefined();
+      }
+      for (const [open, expected] of [[0, "mercado_guarda"], [1, "mercado_guarda_carga_registrada"]]) {
+        const prepared = { ...initial, variables: { ...initial.variables, var_market_shortcut: open } };
+        const guard = runPreviewRuntimeEvent(prepared, "mercado_falar_guarda");
+        expect(guard.activeDialogue?.key).toBe(expected);
+        expect(guard.nativeEvents.buttons.r).toBeDefined();
+      }
+    }
   });
 
   it("divide a Usina em exploração, combate e saída até a coleta da célula", () => {

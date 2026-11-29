@@ -160026,6 +160026,31 @@
       }
     },
     {
+      "key": "mercado_guarda_carga_registrada",
+      "character": "Guarda",
+      "text": "The cargo is registered. Follow the upper deck to the plant. To train, close this dialogue and press R. In the Arena, L returns to the Market.",
+      "portrait": "",
+      "emote": "",
+      "choices": [],
+      "choiceTranslations": {
+        "en": [],
+        "pt-BR": [],
+        "es": []
+      },
+      "textSound": "farol_sfx_texto",
+      "confirmSound": "farol_sfx_dialogo",
+      "translations": {
+        "pt-BR": "A carga já foi registrada. Siga pelo deck superior até a usina. Para treinar, feche esta fala e pressione R. Na Arena, L volta ao Mercado.",
+        "en": "The cargo is registered. Follow the upper deck to the plant. To train, close this dialogue and press R. In the Arena, L returns to the Market.",
+        "es": "La carga ya está registrada. Sigue la plataforma superior hasta la planta. Para entrenar, cierra este diálogo y pulsa R. En la Arena, L vuelve al Mercado."
+      },
+      "translationStatus": {
+        "pt-BR": "draft",
+        "en": "draft",
+        "es": "draft"
+      }
+    },
+    {
       "key": "arena_tatica_controles",
       "character": "",
       "text": "Team training: Nara attacks up close; SUPPORT reaches two tiles. Select an allied unit with A. Move, Attack or Wait; B goes back; Select ends the turn; L returns to the market.",
@@ -167179,6 +167204,11 @@
           "isEnabled": true
         },
         {
+          "id": "mercado_ao_entrar-release-b",
+          "command": "remove_button b",
+          "isEnabled": true
+        },
+        {
           "id": "iso-v4-mercado_ao_entrar-4",
           "command": "if_variable var_market_shortcut 1",
           "isEnabled": true
@@ -170495,8 +170525,28 @@
           "isEnabled": true
         },
         {
+          "id": "iso-v4-mercado_falar_guarda-1-if-registered",
+          "command": "if_variable var_market_shortcut 1",
+          "isEnabled": true
+        },
+        {
+          "id": "iso-v4-mercado_falar_guarda-1-registered",
+          "command": "show_dialogue mercado_guarda_carga_registrada",
+          "isEnabled": true
+        },
+        {
+          "id": "iso-v4-mercado_falar_guarda-1-else",
+          "command": "else",
+          "isEnabled": true
+        },
+        {
           "id": "iso-v4-mercado_falar_guarda-1",
           "command": "show_dialogue mercado_guarda",
+          "isEnabled": true
+        },
+        {
+          "id": "iso-v4-mercado_falar_guarda-1-end",
+          "command": "condition_end",
           "isEnabled": true
         }
       ],
@@ -173125,6 +173175,11 @@
         {
           "id": "coast_restore_mercado_suspenso-1",
           "command": "fade_audio_volume music 100 45 var_audio_music_volume var_audio_master_volume",
+          "isEnabled": true
+        },
+        {
+          "id": "coast_restore_mercado_suspenso-2",
+          "command": "remove_button b",
           "isEnabled": true
         }
       ]
