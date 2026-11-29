@@ -973,6 +973,36 @@ node scripts/explore-gameplay.mjs \
   --out /caminho/penedos-replay
 ```
 
+### Piloto de jogabilidade no Armazém das Marés
+
+A partir de `apps/desktop-electron`, gere a ROM do Exemplo GBA com início no
+título. A rota nativa ativa a missão com a mecânica, percorre Penedos e grava
+o estado do mGBA e a SRAM isolada na entrada do Armazém, com a mensagem do
+módulo ainda aberta. Conserve o ELF e o contrato da mesma exportação.
+
+```sh
+node scripts/build-showcase-playtest.mjs /caminho/export-campanha
+node scripts/playtest-exemplo-campaign-native.mjs /caminho/export-campanha/build/exemplo.gba /caminho/qa-campanha \
+  --contract=/caminho/export-campanha/export_project.json --warehouse-entry
+npm run playtest:warehouse -- /caminho/export-campanha /caminho/qa-campanha /caminho/qa-armazem
+```
+
+Cada caso restaura a mesma entrada. A rota completa fecha a mensagem de
+chegada, examina a carta, abre o baú, ouve o rádio e usa a porta do Observatório.
+O piloto verifica se o cursor fica parado durante o diálogo, as quantidades
+no inventário e a flag de conclusão na sala de destino. As outras rotas
+testam o baú antes da carta, a coleta única ao revisitar os objetos, a saída
+direta e os limites do cursor com um clique em área vazia.
+
+Use `--case entry-to-observatory` para repetir só a rota completa. O
+`summary.json` lista o resultado e o diretório de evidências de cada caso.
+Repita um replay com a ROM copiada e o mesmo core, em um diretório novo.
+
+```sh
+node scripts/explore-gameplay.mjs --rom /caminho/qa-armazem/exemplo.gba \
+  --replay /caminho/qa-armazem/entry-to-observatory --out /caminho/replay-armazem
+```
+
 ### Contratos, restauração e regressões de ROM
 
 `eventExecutionContract.ts` centraliza a interpretação inicial, duração de espera

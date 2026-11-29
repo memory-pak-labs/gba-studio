@@ -45,6 +45,7 @@
     "smoke:video-budget-states": "node scripts/smoke-video-budget-states.mjs",
     "verify:rom-regressions": "node scripts/verify-rom-regressions.mjs",
     "playtest:penedos": "node scripts/explore-penedos.mjs",
+    "playtest:warehouse": "node scripts/explore-warehouse.mjs",
     "smoke:play-window": "node scripts/smoke-play-window.mjs",
     "smoke:author-stress-rom": "node scripts/smoke-author-stress-rom.mjs",
     "smoke:events-runtime-export": "node scripts/smoke-events-runtime-export.mjs",

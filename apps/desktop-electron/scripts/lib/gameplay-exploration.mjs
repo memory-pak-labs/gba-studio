@@ -9,12 +9,15 @@ const isStrategy = strategy => typeof strategy === 'string' && Object.hasOwn(STR
 
 const TELEMETRY_VARIABLE_COUNT = 16;
 const EVENT_VARIABLE_COUNT = 64;
+const INVENTORY_ITEM_COUNT = 16;
 const stateReaders = {
   x: state => state.player?.x,
   y: state => state.player?.y,
   blockedDirections: state => state.collision?.blockedDirectionBits,
   onLadder: state => state.platformerMotion?.onLadder,
   gliding: state => state.platformerMotion?.gliding,
+  dialogueVisible: state => state.pointClick?.dialogueVisible,
+  inventory: (state, { index }) => state.pointClick?.inventory?.[index],
   variable: (state, { index }) => index < TELEMETRY_VARIABLE_COUNT
     ? state.variables?.[index]
     : state.extendedVariables?.[index]
@@ -58,10 +61,14 @@ function validRamRead(address, bytes) {
 function validEventVariables(probe) {
   const address = probe?.address;
   const motion = probe?.platformerMotion;
+  const pointClick = probe?.pointClick;
   return typeof probe?.romSha256 === 'string' && /^[a-f0-9]{64}$/.test(probe.romSha256)
     && address % 4 === 0 && validRamRead(address, EVENT_VARIABLE_COUNT * 4)
     && (motion === undefined || (validRamRead(motion?.onLadder, 1) && validRamRead(motion?.gliding, 1)
-      && motion.onLadder !== motion.gliding));
+      && motion.onLadder !== motion.gliding))
+    && (pointClick === undefined || (pointClick?.inventory % 4 === 0
+      && validRamRead(pointClick.inventory, INVENTORY_ITEM_COUNT * 4)
+      && validRamRead(pointClick.dialogueVisible, 1)));
 }
 
 export function plannedFrameCount(plan) {
@@ -99,6 +106,9 @@ export function validatePlan(plan) {
     validCheckWindow(check, frameCount) && typeof check.source === 'string' && Object.hasOwn(stateReaders, check.source)
     && (check.source !== 'variable' || integer(check.index, 0, variableCount - 1))
     && (!['onLadder', 'gliding'].includes(check.source) || plan.eventVariables?.platformerMotion)
+    && (!['dialogueVisible', 'inventory'].includes(check.source)
+      || (plan.scope.runtimeKind === 5 && plan.eventVariables?.pointClick))
+    && (check.source !== 'inventory' || integer(check.index, 0, INVENTORY_ITEM_COUNT - 1))
     && (!plan.destination || check.id !== 'destination')
     && validRange(check.min, check.max)
   )) throw new Error('invalid-state-checks');

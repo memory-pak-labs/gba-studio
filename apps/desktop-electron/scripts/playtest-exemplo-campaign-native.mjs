@@ -8,6 +8,7 @@ import createMGBA from "../static/WebPlayer/player/mgba-core.mjs";
 import {
   copyModuleSavedata, inspectSavedataBytes, readRuntimeTelemetry, restoreModuleSavedata
 } from "../static/WebPlayer/player/mgba-direct-player.mjs";
+import { gameplayIdentity, snapshotHashes, snapshotMGBA, writeGameplaySnapshot } from './lib/gameplay-mgba-snapshot.mjs';
 import { decodePngRgba, encodePngRgba } from "./lib/png-icons.mjs";
 import { decodeMGBAHardwareVideoState } from "./native-scene-framebuffer-contract.mjs";
 import { playCampaignEvolutions } from "./lib/campaign-evolutions-playthrough.mjs";
@@ -16,7 +17,7 @@ import { readNativeCoastState, readNativePlayerAnimation, readNativeSpriteAnimat
 
 // Both modes drive the controller. The scene audit uses menu shortcuts in its test ROM.
 const [romPath, output] = process.argv.slice(2);
-assert.ok(romPath && output, "usage: node scripts/playtest-exemplo-campaign-native.mjs ROM OUTPUT [--skip-prologue] [--female] [--chapter-two | --chapter-three | --finale | --player-scenes] --contract=EXPORT_JSON [--map=ROM_MAP]");
+assert.ok(romPath && output, "usage: node scripts/playtest-exemplo-campaign-native.mjs ROM OUTPUT [--skip-prologue] [--female] [--chapter-two | --chapter-three | --finale | --player-scenes] [--warehouse-entry] --contract=EXPORT_JSON [--map=ROM_MAP]");
 mkdirSync(output, { recursive: true });
 const rom = readFileSync(romPath);
 const wasm = readFileSync(new URL("../static/WebPlayer/player/mgba-core.wasm", import.meta.url));
@@ -33,7 +34,9 @@ const female = process.argv.includes("--female");
 const finale = process.argv.includes("--finale");
 const sceneAudit = process.argv.includes("--player-scenes");
 const chapterThree = finale || process.argv.includes("--chapter-three");
-const chapterTwo = chapterThree || process.argv.includes("--chapter-two");
+const warehouseEntry = process.argv.includes("--warehouse-entry");
+const chapterTwo = chapterThree || warehouseEntry || process.argv.includes("--chapter-two");
+assert.ok(!warehouseEntry || !sceneAudit, "--warehouse-entry uses campaign progression");
 const contractPath = process.argv.find((argument) => argument.startsWith("--contract="))?.slice("--contract=".length);
 assert.ok(contractPath, "campaign navigation requires the production export contract");
 const exported = contractPath ? JSON.parse(readFileSync(contractPath, "utf8")) : null;
@@ -823,6 +826,16 @@ try {
     finishPenedosFromCheckpoint(approvedRoute);
     const warehouse = expectRoom("warehouse-after-grip", 5, 0);
     assert.equal(warehouse.variables[4], 1, "native pickup awards the grip module");
+    if (warehouseEntry) {
+      assert.equal(nativeVariable(33), 1, "the mechanic activated the mission before the warehouse");
+      const initial = snapshotMGBA(core);
+      const directory = path.join(output, "warehouse-entry");
+      mkdirSync(directory, { mode: 0o700 });
+      await writeGameplaySnapshot(directory, initial);
+      writeFileSync(path.join(directory, "initial.json"), JSON.stringify({
+        schema: 1, identity: await gameplayIdentity(rom, wasm), ...snapshotHashes(initial), player: warehouse.player
+      }, null, 2), { flag: "wx", mode: 0o600 });
+    }
     closeNativeDialogue();
     expectMusic("music-before-warehouse-load");
     const warehouseSave = expectCheckpoint("warehouse-checkpoint", 5, 0);
