@@ -16,18 +16,27 @@ const stateReaders = {
   blockedDirections: state => state.collision?.blockedDirectionBits,
   onLadder: state => state.platformerMotion?.onLadder,
   gliding: state => state.platformerMotion?.gliding,
-  dialogueVisible: state => (state.pointClick ?? state.isometric ?? state.dungeon ?? state.visualNovel ?? state.shmup)?.dialogueVisible,
-  dialogueKey: state => (state.pointClick ?? state.isometric ?? state.dungeon ?? state.visualNovel ?? state.shmup)?.dialogueKey,
+  dialogueVisible: state => (state.pointClick ?? state.isometric ?? state.dungeon ?? state.visualNovel ?? state.shmup ?? state.battleRpg)?.dialogueVisible,
+  dialogueKey: state => (state.pointClick ?? state.isometric ?? state.dungeon ?? state.visualNovel ?? state.shmup ?? state.battleRpg)?.dialogueKey,
   isometricHeight: state => state.isometric?.height,
   isometricActorX: state => state.isometric?.actorX,
   isometricActorY: state => state.isometric?.actorY,
-  inventory: (state, { index }) => (state.pointClick ?? state.dungeon ?? state.visualNovel)?.inventory?.[index],
+  inventory: (state, { index }) => (state.pointClick ?? state.dungeon ?? state.visualNovel ?? state.battleRpg)?.inventory?.[index],
   dialoguePageComplete: state => state.visualNovel?.pageComplete,
   choiceCount: state => state.visualNovel?.choiceCount,
   selectedChoice: state => state.visualNovel?.selectedChoice,
   firstActorVisible: state => typeof state.firstActor?.visible === 'boolean' ? Number(state.firstActor.visible) : undefined,
   shmupScore: state => state.shmup?.score,
   shmupLives: state => state.shmup?.lives,
+  battlePage: state => state.battleRpg?.page,
+  battlePartyHp: (state, { index }) => state.battleRpg?.partyHp?.[index],
+  battleDefending: (state, { index }) => state.battleRpg?.defending?.[index],
+  battleAlly: state => state.battleRpg?.selectedAlly,
+  battlePending: state => state.battleRpg?.pending,
+  battleOutcome: state => state.battleRpg?.outcome,
+  battleEnemyHp: state => state.firstActor?.x,
+  battleGold: state => state.collision?.currentFlags,
+  battleExperience: state => state.collision?.currentSlope,
   enemyHp: state => state.collision?.currentFlags,
   playerHp: state => state.collision?.currentSlope,
   variable: (state, { index }) => index < TELEMETRY_VARIABLE_COUNT
@@ -74,10 +83,12 @@ const validWord = address => address % 4 === 0 && validRamRead(address, 4);
 const dialogueProbe = plan => plan.scope.runtimeKind === 5 ? plan.eventVariables?.pointClick
   : plan.scope.runtimeKind === 2 ? plan.eventVariables?.isometric
     : plan.scope.runtimeKind === 6 ? plan.eventVariables?.dungeon?.dialogues?.[0]
-      : plan.scope.runtimeKind === 9 ? plan.eventVariables?.visualNovel : plan.scope.runtimeKind === 4 ? plan.eventVariables?.shmup : undefined;
+      : plan.scope.runtimeKind === 9 ? plan.eventVariables?.visualNovel : plan.scope.runtimeKind === 4 ? plan.eventVariables?.shmup
+        : plan.scope.runtimeKind === 11 ? plan.eventVariables?.battleRpg : undefined;
 const inventoryProbe = plan => plan.scope.runtimeKind === 5 ? plan.eventVariables?.pointClick
   : plan.scope.runtimeKind === 6 ? plan.eventVariables?.dungeon
-    : plan.scope.runtimeKind === 9 ? plan.eventVariables?.visualNovel : undefined;
+    : plan.scope.runtimeKind === 9 ? plan.eventVariables?.visualNovel
+      : plan.scope.runtimeKind === 11 ? plan.eventVariables?.battleRpg : undefined;
 
 function validEventVariables(probe) {
   const address = probe?.address;
@@ -87,6 +98,7 @@ function validEventVariables(probe) {
   const dungeon = probe?.dungeon;
   const novel = probe?.visualNovel;
   const shmup = probe?.shmup;
+  const battle = probe?.battleRpg;
   return typeof probe?.romSha256 === 'string' && /^[a-f0-9]{64}$/.test(probe.romSha256)
     && address % 4 === 0 && validRamRead(address, EVENT_VARIABLE_COUNT * 4)
     && (motion === undefined || (validRamRead(motion?.onLadder, 1) && validRamRead(motion?.gliding, 1)
@@ -100,6 +112,12 @@ function validEventVariables(probe) {
     && (dungeon === undefined || (dungeon?.inventory % 4 === 0 && validRamRead(dungeon.inventory, INVENTORY_ITEM_COUNT * 4)
       && Array.isArray(dungeon.dialogues) && integer(dungeon.dialogues.length, 1, 3)
       && dungeon.dialogues.every(dialogue => validWord(dialogue?.dialogueKey) && validRamRead(dialogue.dialogueVisible, 1))))
+    && (battle === undefined || (validWord(battle?.dialogueKey) && validRamRead(battle.dialogueVisible, 1)
+      && validWord(battle.selectedAlly) && validRamRead(battle.pending, 1)
+      && validRamRead(battle.outcome, 1) && validRamRead(battle.page, 1)
+      && battle.partyHp % 4 === 0 && validRamRead(battle.partyHp, 16)
+      && validRamRead(battle.partyDefending, 4) && battle.inventory % 4 === 0
+      && validRamRead(battle.inventory, INVENTORY_ITEM_COUNT * 4)))
     && (shmup === undefined || (validWord(shmup?.dialogueKey) && validRamRead(shmup.dialogueVisible, 1)
       && shmup.score % 2 === 0 && validRamRead(shmup.score, 2) && validRamRead(shmup.lives, 1)))
     && (novel === undefined || (novel?.inventory % 4 === 0 && validRamRead(novel.inventory, INVENTORY_ITEM_COUNT * 4)
@@ -150,6 +168,8 @@ export function validatePlan(plan) {
     && (!['dialoguePageComplete', 'choiceCount', 'selectedChoice'].includes(check.source)
       || (plan.scope.runtimeKind === 9 && plan.eventVariables?.visualNovel))
     && (!['shmupScore', 'shmupLives'].includes(check.source) || (plan.scope.runtimeKind === 4 && plan.eventVariables?.shmup))
+    && (!check.source.startsWith('battle') || (plan.scope.runtimeKind === 11 && plan.eventVariables?.battleRpg))
+    && (!['battlePartyHp', 'battleDefending'].includes(check.source) || integer(check.index, 0, 3))
     && (!['enemyHp', 'playerHp'].includes(check.source) || plan.scope.runtimeKind === 6)
     && (!plan.destination || check.id !== 'destination')
     && (check.source === 'dialogueKey'

@@ -1134,6 +1134,30 @@ node scripts/explore-gameplay.mjs --rom /caminho/rom-do-relatorio.gba \
   --replay /caminho/qa-tempestade/boss-contact --out /caminho/replay-tempestade --compact
 ```
 
+### Piloto de jogabilidade no Guardião do Relé
+
+Use a chegada `boss-to-relay` da Tempestade com o contrato, o ELF e a ROM
+da mesma exportação.
+
+```sh
+npm run playtest:relay -- /caminho/export-campanha /caminho/qa-tempestade /caminho/qa-rele
+```
+
+O caso `cancel-and-full-health` verifica o retorno por B e uma tentativa
+de cura com HP cheio. O caso `victory-to-arena` confirma ataque, resposta
+do Guardião, troca de integrante, cura direcionada, defesa e técnica de
+Nara. Após a vitória, verifica a recompensa de combate, o crédito das
+moedas na carteira, a reativação do Relé e a chegada à Arena de Arrancada.
+
+Use `--case ID` para executar um só caso. O `summary.json` aponta para a
+ROM compartilhada. Cada replay compacto guarda o estado inicial, a SRAM
+isolada e as entradas de controle.
+
+```sh
+node scripts/explore-gameplay.mjs --rom /caminho/rom-do-relatorio.gba \
+  --replay /caminho/qa-rele/victory-to-arena --out /caminho/replay-rele --compact
+```
+
 ### Contratos, restauração e regressões de ROM
 
 `eventExecutionContract.ts` centraliza a interpretação inicial, duração de espera

@@ -28,8 +28,9 @@ try {
   const dungeon = plan.eventVariables?.dungeon;
   const novel = plan.eventVariables?.visualNovel;
   const shmup = plan.eventVariables?.shmup;
+  const battle = plan.eventVariables?.battleRpg;
   const dialogueProbe = plan.scope.runtimeKind === 2 ? iso : plan.scope.runtimeKind === 9 ? novel
-    : plan.scope.runtimeKind === 4 ? shmup : pointClick;
+    : plan.scope.runtimeKind === 4 ? shmup : plan.scope.runtimeKind === 11 ? battle : pointClick;
   const inventoryIndexes = [...new Set((plan.stateChecks ?? [])
     .filter(check => check.source === 'inventory').map(check => check.index))];
   const readByte = address => (core._gba_audio_register(address & ~1) >> ((address & 1) * 8)) & 255;
@@ -46,7 +47,7 @@ try {
   }
   function readState() {
     const telemetry = readRuntimeTelemetry(core);
-    if (!telemetry || (!extendedIndexes.length && !motion && !pointClick && !iso && !dungeon && !novel && !shmup)
+    if (!telemetry || (!extendedIndexes.length && !motion && !pointClick && !iso && !dungeon && !novel && !shmup && !battle)
       || telemetry.runtimeKind !== plan.scope.runtimeKind || telemetry.currentRoom !== plan.scope.currentRoom) return telemetry;
     const extendedVariables = Object.fromEntries(extendedIndexes.map(index =>
       [index, readWord(plan.eventVariables.address + index * 4)]));
@@ -58,13 +59,17 @@ try {
       ...(checksDialogueKey && { dialogueKey: dialogueVisible === 1
         ? readDialogueKey((activeDialogue ?? dialogueProbe).dialogueKey) : '' })
     };
-    const inventoryProbe = pointClick ?? dungeon ?? novel;
+    const inventoryProbe = pointClick ?? dungeon ?? novel ?? battle;
     const inventory = inventoryProbe && Object.fromEntries(inventoryIndexes.map(index =>
       [index, readWord(inventoryProbe.inventory + index * 4)]));
     return { ...telemetry, ...(extendedIndexes.length && { extendedVariables }),
       ...(motion && { platformerMotion }), ...(pointClick && { pointClick: { ...dialogue, inventory } }),
       ...(iso && { isometric: { ...dialogue, height: readWord(iso.height),
         actorX: readWord(iso.actorX), actorY: readWord(iso.actorY) } }),
+      ...(battle && { battleRpg: { ...dialogue, inventory, page: readByte(battle.page),
+        partyHp: Array.from({ length: 4 }, (_, index) => readWord(battle.partyHp + 4 * index)),
+        defending: Array.from({ length: 4 }, (_, index) => readByte(battle.partyDefending + index)),
+        selectedAlly: readWord(battle.selectedAlly), pending: readByte(battle.pending), outcome: readByte(battle.outcome) } }),
       ...(shmup && { shmup: { ...dialogue, score: core._gba_audio_register(shmup.score), lives: readByte(shmup.lives) } }),
       ...(dungeon && { dungeon: { ...dialogue, inventory } }),
       ...(novel && { visualNovel: { ...dialogue, inventory,

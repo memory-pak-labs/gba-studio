@@ -51,6 +51,7 @@
     "playtest:usina": "node scripts/explore-usina.mjs",
     "playtest:council": "node scripts/explore-council.mjs",
     "playtest:storm": "node scripts/explore-storm.mjs",
+    "playtest:relay": "node scripts/explore-relay.mjs",
     "smoke:play-window": "node scripts/smoke-play-window.mjs",
     "smoke:author-stress-rom": "node scripts/smoke-author-stress-rom.mjs",
     "smoke:events-runtime-export": "node scripts/smoke-events-runtime-export.mjs",

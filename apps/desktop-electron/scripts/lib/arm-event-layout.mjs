@@ -73,3 +73,14 @@ export function armShmupLayout(temporaryRoot, devkitarm, include) {
     lives: 'offsetof(gbs::ShmupRuntimeState, lives)'
   });
 }
+
+export function armBattleRpgLayout(temporaryRoot, devkitarm, include) {
+  return armLayout(temporaryRoot, devkitarm, include, 'battle_rpg.hpp', {
+    size: 'sizeof(gbs::BattleRpgRuntimeState)',
+    partyHp: 'offsetof(gbs::BattleRpgRuntimeState, party_hp)',
+    partyDefending: 'offsetof(gbs::BattleRpgRuntimeState, party_defending)',
+    selectedAlly: 'offsetof(gbs::BattleRpgRuntimeState, selected_ally)',
+    pending: 'offsetof(gbs::BattleRpgRuntimeState, enemy_turn_pending)',
+    outcome: 'offsetof(gbs::BattleRpgRuntimeState, outcome)'
+  });
+}
