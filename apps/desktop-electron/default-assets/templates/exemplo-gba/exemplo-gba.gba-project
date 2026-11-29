@@ -160456,14 +160456,39 @@
       "character": "Nara",
       "portrait": "",
       "emote": "",
-      "text": "EAST, CENTER, WEST: 3, 1, 4. The code is 314. Return through the door and speak to the keeper beside the lighthouse lens.",
+      "text": "EAST, CENTER, WEST: 3, 1, 4. The code is 314. Take the relay to the keeper by the lighthouse lens. The cartographer in Lumen Port can take you there.",
       "textSound": "farol_sfx_texto",
       "confirmSound": "farol_sfx_dialogo",
       "choices": [],
       "translations": {
-        "pt-BR": "LESTE, CENTRO, OESTE: 3, 1, 4. A combinação é 314. Volte pela porta e fale com o guardião junto à lente do farol.",
-        "es": "ESTE, CENTRO, OESTE: 3, 1, 4. La combinación es 314. Vuelve por la puerta y habla con el guardián junto a la lente del faro.",
-        "en": "EAST, CENTER, WEST: 3, 1, 4. The code is 314. Return through the door and speak to the keeper beside the lighthouse lens."
+        "pt-BR": "LESTE, CENTRO, OESTE: 3, 1, 4. A combinação é 314. Leve a peça ao guardião junto à lente do farol. O cartógrafo no Porto de Lúmen pode levar você até lá.",
+        "es": "ESTE, CENTRO, OESTE: 3, 1, 4. La combinación es 314. Lleva la pieza al guardián junto a la lente del faro. El cartógrafo del Puerto de Lumen puede llevarte allí.",
+        "en": "EAST, CENTER, WEST: 3, 1, 4. The code is 314. Take the relay to the keeper by the lighthouse lens. The cartographer in Lumen Port can take you there."
+      },
+      "choiceTranslations": {
+        "pt-BR": [],
+        "es": [],
+        "en": []
+      },
+      "translationStatus": {
+        "pt-BR": "draft-ai",
+        "es": "draft-ai",
+        "en": "draft-ai"
+      }
+    },
+    {
+      "key": "signal_need_chart",
+      "character": "Nara",
+      "portrait": "",
+      "emote": "",
+      "text": "The table needs the nautical chart to put the signals in order. The chart is in the Tidal Warehouse.",
+      "textSound": "farol_sfx_texto",
+      "confirmSound": "farol_sfx_dialogo",
+      "choices": [],
+      "translations": {
+        "pt-BR": "A mesa precisa da carta náutica para ordenar os sinais. A carta está no Armazém das Marés.",
+        "es": "La mesa necesita la carta náutica para ordenar las señales. La carta está en el Almacén de las Mareas.",
+        "en": "The table needs the nautical chart to put the signals in order. The chart is in the Tidal Warehouse."
       },
       "choiceTranslations": {
         "pt-BR": [],
@@ -166356,7 +166381,7 @@
         },
         {
           "id": "observatorio_do_farol_mapa-step-11",
-          "command": "show_dialogue signal_need_parts",
+          "command": "show_dialogue signal_need_chart",
           "isEnabled": true
         },
         {

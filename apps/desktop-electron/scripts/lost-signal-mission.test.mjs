@@ -68,6 +68,33 @@ describe('O sinal perdido — editable canonical mission', () => {
     expect(state.inventory.zz_signal_relay).toBe(1);
   });
 
+  it('names the missing chart at the tide table and gives travel guidance that works on both routes', () => {
+    const project = source();
+    for (const p of [project, promoteLostSignalMission(project)]) {
+      const state = boot(p, 'observatorio_do_farol');
+      const active = { ...state, variables: { ...state.variables, var_signal_stage: 1, var_signal_observation: 1 } };
+      const missingChart = runPreviewRuntimeEvent(active, 'observatorio_do_farol_mapa');
+      expect(missingChart.activeDialogue.key).toBe('signal_need_chart');
+      expect(missingChart.variables.var_signal_code).toBe(0);
+
+      for (const trip of [0, 1]) {
+        const withChart = { ...active, variables: { ...active.variables, var_signal_trip: trip }, inventory: { zz_signal_chart: 1 } };
+        const revealed = runPreviewRuntimeEvent(withChart, 'observatorio_do_farol_mapa');
+        expect(revealed.activeDialogue.key).toBe('signal_code');
+        expect(revealed.variables.var_signal_code).toBe(1);
+      }
+
+      const dialogue = p.dialogues.find(line => line.key === 'signal_code');
+      expect(dialogue.translations['pt-BR']).toMatch(/314.*cartógrafo no Porto de Lúmen/);
+      expect(dialogue.text).toMatch(/314.*cartographer in Lumen Port/);
+      expect(dialogue.translations.es).toMatch(/314.*cartógrafo del Puerto de Lumen/);
+      const hint = p.dialogues.find(line => line.key === 'signal_need_chart');
+      expect(hint.translations['pt-BR']).toMatch(/carta náutica.*Armazém das Marés/);
+      expect(hint.text).toMatch(/nautical chart.*Tidal Warehouse/);
+      expect(hint.translations.es).toMatch(/carta náutica.*Almacén de las Mareas/);
+    }
+  });
+
   it('cancels or rejects an incorrect code without consuming the relay', () => {
     const p = promoteLostSignalMission(source());
     for (const action of ['action', 'back']) {
