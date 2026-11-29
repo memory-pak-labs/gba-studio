@@ -923,8 +923,15 @@ piso sólido e sustentação pela ponte. Com Baixo + A na ponte, ele verifica a
 queda e a perda de um ponto de vida. Antes de ativar o farol, o dano leva
 à entrada. Depois da ativação, o personagem volta ao checkpoint e mantém
 a ficha e a ativação. Sair da cena durante uma rota de dano é uma falha.
-Todos os casos usam entradas do controle e leituras
-de telemetria ou RAM. A execução é local.
+
+Os cenários de combate verificam o ataque com B no caranguejo em terra e na
+mariposa durante o salto. Cada inimigo deve ceder uma ficha só uma vez, mesmo
+depois de outro ataque. A caminhada até o caranguejo testa dano por contato.
+O impulso com L atravessa a patrulha com a vida preservada, conforme a
+configuração da cena. Se o dash acabar com os colisores ainda sobrepostos,
+o dano volta a valer. Outro caso verifica que B não dispara o impulso e que
+o segundo L durante a recarga não reinicia o dash. O mGBA executa as entradas
+do controle e as verificações leem a telemetria ou a RAM localmente.
 
 Use um diretório novo de saída. Ele recebe uma cópia da ROM e o
 `summary.json`, que indica os resultados e caminhos de cada caso.
@@ -935,6 +942,15 @@ a ROM copiada e a pasta do caso. O código de saída é `0` quando os casos
 passam, `1` quando uma condição esperada falha e o replay confirma o
 resultado, ou `2` quando falta evidência para concluir. O relatório
 mantém suspeitas separadas das falhas reproduzíveis.
+
+Durante uma rodada de desenvolvimento, rode só o cenário afetado com
+`--case` e mantenha a saída anterior. Depois de corrigir a causa, gere uma
+nova ROM e execute o mesmo cenário em um novo diretório para comparar.
+Rode o conjunto completo após a correção.
+
+```sh
+npm run playtest:penedos -- /caminho/penedos-export /caminho/penedos-dash --case dash-through-enemy
+```
 
 O comando abaixo repete um caso do resumo com a mesma ROM e o mesmo core.
 

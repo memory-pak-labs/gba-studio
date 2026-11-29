@@ -4,9 +4,11 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
 import { plannedFrameCount, validatePlan } from './lib/gameplay-exploration.mjs';
 import { armEventVariablesOffset } from './lib/arm-event-layout.mjs';
 import { createPenedosDamagePlans } from './lib/penedos-damage-plans.mjs';
+import { createPenedosCombatPlans } from './lib/penedos-combat-plans.mjs';
 
 const sceneName = 'penedos_vento';
 const tileSize = 8;
@@ -85,7 +87,8 @@ export function createPenedosPlans(contract, eventVariables) {
       sequence: [hold('right_a', 12), hold('left', 16), hold('idle', 86)],
       movementChecks: [takeoff(0, 12), moveRight(0, 12, 6), moveLeft(12, 28, -6), land(114)]
     }),
-    ...createPenedosDamagePlans(common, platformer, room, eventVariables)
+    ...createPenedosDamagePlans(common, platformer, room, eventVariables),
+    ...createPenedosCombatPlans(common, platformer, room, eventVariables)
   };
 }
 
@@ -115,10 +118,17 @@ async function createEventVariablesProbe(rom, elf, templateDir) {
   }
 }
 
+export function selectPenedosCases(plans, caseId) {
+  if (caseId === undefined) return plans;
+  if (!Object.hasOwn(plans, caseId)) throw Error('Cenário de Penedos desconhecido. Opções: ' + Object.keys(plans).join(', '));
+  return { [caseId]: plans[caseId] };
+}
+
 async function main() {
-  const [exportArg, outputArg, ...extra] = process.argv.slice(2);
-  if (!exportArg || !outputArg || extra.length) {
-    throw new Error('Uso: npm run playtest:penedos -- DIRETORIO_EXPORTADO NOVO_DIRETORIO_DE_QA');
+  const { values, positionals } = parseArgs({ options: { case: { type: 'string' } }, allowPositionals: true });
+  const [exportArg, outputArg] = positionals;
+  if (positionals.length !== 2 || !exportArg || !outputArg) {
+    throw new Error('Uso: npm run playtest:penedos -- DIRETORIO_EXPORTADO NOVO_DIRETORIO_DE_QA [--case ID]');
   }
 
   const exportDir = resolve(exportArg);
@@ -134,7 +144,7 @@ async function main() {
   const romBytes = await readFile(builtRom);
   const elf = join(exportDir, 'build', target + '.elf');
   const eventVariables = await createEventVariablesProbe(romBytes, elf, contract.template_dir);
-  const plans = createPenedosPlans(contract, eventVariables);
+  const plans = selectPenedosCases(createPenedosPlans(contract, eventVariables), values.case);
   await mkdir(output, { mode: 0o700 });
   const rom = join(output, romFile);
   await writeFile(rom, romBytes, { flag: 'wx', mode: 0o600 });

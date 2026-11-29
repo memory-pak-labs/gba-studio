@@ -1,5 +1,5 @@
 // Local testing contract. No engine coordinates or collision semantics are inferred.
-export const STRATEGIES = Object.freeze({ idle: 0, right: 16, left: 32, up: 64, down: 128, a: 1, b: 2, right_a: 17, left_a: 33, down_a: 129, right_r: 272 });
+export const STRATEGIES = Object.freeze({ idle: 0, right: 16, left: 32, up: 64, down: 128, a: 1, b: 2, right_a: 17, left_a: 33, down_a: 129, right_r: 272, l: 512, right_l: 528 });
 const integer = (n, min, max) => Number.isSafeInteger(n) && n >= min && n <= max;
 const MAX_STEPS = 20;
 const MAX_FRAMES_PER_STEP = 120;

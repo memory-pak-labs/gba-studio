@@ -43,7 +43,14 @@ def main() -> None:
             "A que abre dialogo nao deve avancar a primeira pagina")
     require(source, "const gbs::InputState player_input = player_event_active && !dialogue.visible",
             "interagir com A nao deve disparar salto junto com o dialogo")
-    contact = source.index("update_platformer_npc_player_hit_scripts(*room_data, event_state, player.bounds_pixels);")
+    require(
+        source,
+        "const bool touching = !passes_through_actors && gbs::platformer_actor_intersects_npc(",
+        "o dash que atravessa atores precisa suprimir o contato e liberar o latch",
+    )
+    contact = source.index(
+        "update_platformer_npc_player_hit_scripts(*room_data, event_state, player.bounds_pixels, passes_through_actors);"
+    )
     rollback = source.index("player.bounds_pixels = player_bounds_before_update;", physics)
     assert physics < contact < rollback, "contato deve observar a posicao tentada antes do rollback"
     require(source, "player.collision_offset_pixels.x * 2 + player.bounds_pixels.width,",
