@@ -8,6 +8,8 @@ import json
 import os
 from pathlib import Path
 import struct
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -39,6 +41,26 @@ class DerivedCacheTests(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()):
             result=self.assetc.emit_pack_report({'assets':assets or self.assets},self.root,previous)
         self.assertTrue(result['ok'],result['errors']); return result
+
+    def test_export_timings_are_opt_in_and_keep_generated_files_identical(self):
+        engine = Path(self.assetc.__file__).resolve().parents[2]
+        project = json.loads((engine / "tests/fixtures/export_isometric_project_multiroom.json").read_text())
+        project["template_dir"] = str(engine / "templates/exported_isometric")
+        contract = self.root / "project.json"
+        contract.write_text(json.dumps(project), encoding="utf-8")
+        command = [sys.executable, self.assetc.__file__, "--export-project-json", str(contract), "-o"]
+        baseline, profiled = (self.root / name for name in ("baseline", "profiled"))
+        subprocess.run([*command, str(baseline)], check=True, capture_output=True)
+        timings = self.root / "timings.json"
+        tool = subprocess.run([*command, str(profiled), "--timings-json", str(timings)], capture_output=True, text=True)
+        self.assertEqual(tool.returncode, 0, tool.stderr)
+        report = json.loads(timings.read_text())
+        stages = {item["stage"]: item["ms"] for item in report["stages"]}
+        self.assertGreaterEqual(stages["export"], stages["scene_data.isometric"])
+        self.assertEqual(
+            {f.name: f.read_bytes() for f in baseline.iterdir() if f.is_file()},
+            {f.name: f.read_bytes() for f in profiled.iterdir() if f.is_file()},
+        )
 
     def lookup_report(self, **changes):
         header={'id':'hero','symbol':'hero','inputs':['sprite.png'],'assetc_args':['--sprite-width','16','--sprite-height','16','--destination-tile','8','--palette-bank','3']}

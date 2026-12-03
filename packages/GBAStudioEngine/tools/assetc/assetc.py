@@ -8,11 +8,13 @@ from functools import wraps
 import hashlib
 import json
 import math
+import os
 import unicodedata
 import re
 import shutil
 import struct
 import sys
+from time import perf_counter
 import wave
 import zlib
 from pathlib import Path
@@ -21719,7 +21721,22 @@ def compiled_scene_video_layouts(project_data, asset_report):
     return {"schema": 1, "plans": plans}
 
 
-def emit_export_project(project_data, base_dir, output_dir):
+@contextmanager
+def export_timing(timings, stage):
+    start = perf_counter() if timings is not None else None
+    try:
+        yield
+    finally:
+        if timings is not None:
+            timings.append({"stage": stage, "ms": round((perf_counter() - start) * 1000, 3)})
+
+
+def timed_export_step(timings, stage, run, *args, **kwargs):
+    with export_timing(timings, stage):
+        return run(*args, **kwargs)
+
+
+def emit_export_project(project_data, base_dir, output_dir, timings=None):
     if not isinstance(project_data, dict):
         raise SystemExit("export project json precisa ser objeto")
     backend = project_data.get("backend", "gbastudio_engine")
@@ -21743,7 +21760,7 @@ def emit_export_project(project_data, base_dir, output_dir):
         except (OSError, UnicodeDecodeError, json.JSONDecodeError):
             previous_asset_report = None
     output_dir.mkdir(parents=True, exist_ok=True)
-    copy_project_template_files(template_dir, output_dir)
+    timed_export_step(timings, "template", copy_project_template_files, template_dir, output_dir)
 
     entry = project_data.get("entry", "main.cpp")
     project_header = project_data.get("project_data", "gbastudio_project_data.hpp")
@@ -21754,8 +21771,8 @@ def emit_export_project(project_data, base_dir, output_dir):
     if not isinstance(build_config, dict):
         raise SystemExit("build precisa ser objeto quando informado")
 
-    dialogue_ui_box_skin, dialogue_ui_hud_skin, dialogue_ui_selector, dialogue_ui_font, dialogue_ui_config, dialogue_ui_hud_config, dialogue_ui_hud_presets, dialogue_ui_hud_scene_bindings, dialogue_ui_hud_layouts, dialogue_ui_active_hud_layout_id, dialogue_ui_scene_skins = shared_dialogue_ui_assets_from_project(
-        project_data,
+    dialogue_ui_box_skin, dialogue_ui_hud_skin, dialogue_ui_selector, dialogue_ui_font, dialogue_ui_config, dialogue_ui_hud_config, dialogue_ui_hud_presets, dialogue_ui_hud_scene_bindings, dialogue_ui_hud_layouts, dialogue_ui_active_hud_layout_id, dialogue_ui_scene_skins = timed_export_step(
+        timings, "dialogue_inputs", shared_dialogue_ui_assets_from_project, project_data,
         base_dir,
     )
     dialogue_ui_assets_header = "dialogue_ui_assets.hpp"
@@ -21773,8 +21790,8 @@ def emit_export_project(project_data, base_dir, output_dir):
     asset_pack = project_data.get("asset_pack")
     asset_report = None
     if asset_pack is not None:
-        asset_report = emit_pack_report(asset_pack, base_dir, previous_asset_report)
-        layouts = compiled_scene_video_layouts(project_data, asset_report) if asset_report["ok"] else None
+        asset_report = timed_export_step(timings, "asset_pack", emit_pack_report, asset_pack, base_dir, previous_asset_report)
+        layouts = timed_export_step(timings, "video_layouts", compiled_scene_video_layouts, project_data, asset_report) if asset_report["ok"] else None
         if layouts is not None:
             asset_report["scene_video_layouts"] = layouts
         write_text_if_changed(output_dir / "asset_pack_report.json",
@@ -21786,22 +21803,23 @@ def emit_export_project(project_data, base_dir, output_dir):
 
         assets = asset_pack.get("assets", [])
         allocations = asset_report.get("allocations", [])
-        for asset, header, allocation in zip(assets, asset_report["export_plan"]["headers"], allocations):
-            header_name = header["header"]
-            missing_generated_header = (
-                not allocation.get("omitted", False)
-                and (header.get("inputs") or asset.get("kind") == "palette")
-                and not (output_dir / header_name).exists()
-            )
-            if header.get("generate", True) or missing_generated_header:
-                generated_assets.append(header_name)
-                header_output = emit_asset_header_from_pack_entry(asset, base_dir, header["symbol"], allocation)
-                write_text_if_changed(output_dir / header_name,header_output, encoding="utf-8")
-            elif bool(header.get("inputs", [])):
-                generated_assets.append(header_name)
+        with export_timing(timings, "asset_headers"):
+            for asset, header, allocation in zip(assets, asset_report["export_plan"]["headers"], allocations):
+                header_name = header["header"]
+                missing_generated_header = (
+                    not allocation.get("omitted", False)
+                    and (header.get("inputs") or asset.get("kind") == "palette")
+                    and not (output_dir / header_name).exists()
+                )
+                if header.get("generate", True) or missing_generated_header:
+                    generated_assets.append(header_name)
+                    header_output = emit_asset_header_from_pack_entry(asset, base_dir, header["symbol"], allocation)
+                    write_text_if_changed(output_dir / header_name,header_output, encoding="utf-8")
+                elif bool(header.get("inputs", [])):
+                    generated_assets.append(header_name)
 
     write_text_if_changed(output_dir / dialogue_ui_assets_header,
-        emit_shared_dialogue_ui_assets_header(
+        timed_export_step(timings, "dialogue_header", emit_shared_dialogue_ui_assets_header,
             dialogue_ui_box_skin,
             dialogue_ui_hud_skin,
             dialogue_ui_selector,
@@ -21858,7 +21876,7 @@ def emit_export_project(project_data, base_dir, output_dir):
         topdown_project = project_with_mixed_save_config(topdown_project)
         topdown_header = "topdown_project_data.hpp" if is_mixed_runtime else project_header
         write_text_if_changed(output_dir / topdown_header,
-            emit_topdown_project_data_header(topdown_project, asset_report, base_dir),
+            timed_export_step(timings, "scene_data.topdown", emit_topdown_project_data_header, topdown_project, asset_report, base_dir),
             encoding="utf-8",
         )
 
@@ -21868,7 +21886,7 @@ def emit_export_project(project_data, base_dir, output_dir):
         platformer_project = project_with_mixed_save_config(platformer_project)
         platformer_header = "platformer_project_data.hpp" if is_mixed_runtime else project_header
         write_text_if_changed(output_dir / platformer_header,
-            emit_platformer_project_data_header(platformer_project, asset_report, base_dir),
+            timed_export_step(timings, "scene_data.platformer", emit_platformer_project_data_header, platformer_project, asset_report, base_dir),
             encoding="utf-8",
         )
 
@@ -21878,7 +21896,7 @@ def emit_export_project(project_data, base_dir, output_dir):
         isometric_project = project_with_mixed_save_config(isometric_project)
         isometric_header = "isometric_project_data.hpp" if is_mixed_runtime else project_header
         write_text_if_changed(output_dir / isometric_header,
-            emit_isometric_project_data_header(isometric_project, asset_report, base_dir, output_dir, project_data.get('asset_pack', {}).get('assets', [])),
+            timed_export_step(timings, "scene_data.isometric", emit_isometric_project_data_header, isometric_project, asset_report, base_dir, output_dir, project_data.get('asset_pack', {}).get('assets', [])),
             encoding="utf-8",
         )
 
@@ -21888,7 +21906,7 @@ def emit_export_project(project_data, base_dir, output_dir):
         dungeon_crawler_project = project_with_mixed_save_config(dungeon_crawler_project)
         dungeon_crawler_header = "dungeon_crawler_project_data.hpp" if is_mixed_runtime else project_header
         write_text_if_changed(output_dir / dungeon_crawler_header,
-            emit_dungeon_crawler_project_data_header(dungeon_crawler_project, asset_report, base_dir),
+            timed_export_step(timings, "scene_data.dungeon_crawler", emit_dungeon_crawler_project_data_header, dungeon_crawler_project, asset_report, base_dir),
             encoding="utf-8",
         )
 
@@ -21898,7 +21916,7 @@ def emit_export_project(project_data, base_dir, output_dir):
         racing_project = project_with_mixed_save_config(racing_project)
         racing_header = "racing_project_data.hpp" if is_mixed_runtime else project_header
         write_text_if_changed(output_dir / racing_header,
-            emit_racing_project_data_header(racing_project, asset_report, base_dir),
+            timed_export_step(timings, "scene_data.racing", emit_racing_project_data_header, racing_project, asset_report, base_dir),
             encoding="utf-8",
         )
 
@@ -21908,7 +21926,7 @@ def emit_export_project(project_data, base_dir, output_dir):
         battle_rpg_project = project_with_mixed_save_config(battle_rpg_project)
         battle_rpg_header = "battle_rpg_project_data.hpp" if is_mixed_runtime else project_header
         write_text_if_changed(output_dir / battle_rpg_header,
-            emit_battle_rpg_project_data_header(battle_rpg_project, asset_report, base_dir),
+            timed_export_step(timings, "scene_data.battle_rpg", emit_battle_rpg_project_data_header, battle_rpg_project, asset_report, base_dir),
             encoding="utf-8",
         )
 
@@ -21918,13 +21936,13 @@ def emit_export_project(project_data, base_dir, output_dir):
         luta_project = project_with_mixed_save_config(luta_project)
         luta_header = "luta_project_data.hpp" if is_mixed_runtime else project_header
         write_text_if_changed(output_dir / luta_header,
-            emit_luta_project_data_header(luta_project, asset_report, base_dir),
+            timed_export_step(timings, "scene_data.luta", emit_luta_project_data_header, luta_project, asset_report, base_dir),
             encoding="utf-8",
         )
 
     if is_mixed_runtime:
         write_text_if_changed(output_dir / project_header,
-            emit_mixed_project_data_header(project_data),
+            timed_export_step(timings, "scene_data.mixed", emit_mixed_project_data_header, project_data),
             encoding="utf-8",
         )
 
@@ -21934,7 +21952,7 @@ def emit_export_project(project_data, base_dir, output_dir):
         visual_novel_project = project_with_mixed_save_config(visual_novel_project)
         visual_novel_header = "visual_novel_project_data.hpp" if is_mixed_runtime else project_header
         write_text_if_changed(output_dir / visual_novel_header,
-            emit_visual_novel_project_data_header(visual_novel_project, asset_report),
+            timed_export_step(timings, "scene_data.visual_novel", emit_visual_novel_project_data_header, visual_novel_project, asset_report),
             encoding="utf-8",
         )
 
@@ -21944,7 +21962,7 @@ def emit_export_project(project_data, base_dir, output_dir):
         point_click_project = project_with_mixed_save_config(point_click_project)
         point_click_header = "point_click_project_data.hpp" if is_mixed_runtime else project_header
         write_text_if_changed(output_dir / point_click_header,
-            emit_point_click_project_data_header(point_click_project, asset_report, base_dir),
+            timed_export_step(timings, "scene_data.point_click", emit_point_click_project_data_header, point_click_project, asset_report, base_dir),
             encoding="utf-8",
         )
 
@@ -21954,7 +21972,7 @@ def emit_export_project(project_data, base_dir, output_dir):
         shmup_project = project_with_mixed_save_config(shmup_project)
         shmup_header = "shmup_project_data.hpp" if is_mixed_runtime else project_header
         write_text_if_changed(output_dir / shmup_header,
-            emit_shmup_project_data_header(shmup_project, asset_report, base_dir),
+            timed_export_step(timings, "scene_data.shmup", emit_shmup_project_data_header, shmup_project, asset_report, base_dir),
             encoding="utf-8",
         )
 
@@ -21964,7 +21982,7 @@ def emit_export_project(project_data, base_dir, output_dir):
         menu_project = project_with_mixed_save_config(menu_project)
         menu_header = "menu_project_data.hpp" if is_mixed_runtime else project_header
         write_text_if_changed(output_dir / menu_header,
-            emit_menu_project_data_header(menu_project, asset_report),
+            timed_export_step(timings, "scene_data.menu", emit_menu_project_data_header, menu_project, asset_report),
             encoding="utf-8",
         )
 
@@ -21974,7 +21992,7 @@ def emit_export_project(project_data, base_dir, output_dir):
         cutscene_project = project_with_mixed_save_config(cutscene_project)
         cutscene_header = "cutscene_project_data.hpp" if is_mixed_runtime else project_header
         write_text_if_changed(output_dir / cutscene_header,
-            emit_cutscene_project_data_header(cutscene_project, asset_report),
+            timed_export_step(timings, "scene_data.cutscene", emit_cutscene_project_data_header, cutscene_project, asset_report),
             encoding="utf-8",
         )
 
@@ -21984,7 +22002,7 @@ def emit_export_project(project_data, base_dir, output_dir):
         world_map_project = project_with_mixed_save_config(world_map_project)
         world_map_header = "world_map_project_data.hpp" if is_mixed_runtime else project_header
         write_text_if_changed(output_dir / world_map_header,
-            emit_world_map_project_data_header(world_map_project, asset_report),
+            timed_export_step(timings, "scene_data.world_map", emit_world_map_project_data_header, world_map_project, asset_report),
             encoding="utf-8",
         )
 
@@ -22101,8 +22119,11 @@ def main():
     parser.add_argument("--pack-json", action="store_true")
     parser.add_argument("--export-project-json", action="store_true")
     parser.add_argument("--previous-pack-report")
+    parser.add_argument("--timings-json", help="Report execution times for --export-project-json")
     parser.add_argument("--version", action="store_true")
     args = parser.parse_args()
+    if args.timings_json and not args.export_project_json:
+        parser.error("--timings-json precisa de --export-project-json")
     if args.paged_tilemap:
         if args.indexed_tilemap:
             parser.error("--paged-tilemap e --indexed-tilemap sao consumidores distintos")
@@ -22189,7 +22210,13 @@ def main():
             output = emit_audio_header(args.name, input_data, input_path.parent)
             Path(args.output).write_text(output, encoding="utf-8")
         elif args.export_project_json:
-            _, ok = emit_export_project(input_data, input_path.parent, Path(args.output))
+            timing_path = args.timings_json or os.environ.get("GBA_STUDIO_ASSETC_TIMINGS_JSON")
+            timings = [] if timing_path else None
+            try:
+                _, ok = timed_export_step(timings, "export", emit_export_project, input_data, input_path.parent, Path(args.output), timings)
+            finally:
+                if timing_path:
+                    Path(timing_path).write_text(json.dumps({"schema": 1, "stages": timings}, indent=2) + "\n", encoding="utf-8")
             if not ok:
                 return 1
         else:
