@@ -1,14 +1,16 @@
-export const SCENE_TRANSITION_STYLES = ["cut", "fade", "fade-color", "wipe", "mosaic", "slide", "crossfade"] as const;
+export const SCENE_TRANSITION_STYLES = ["cut", "fade", "fade-color", "wipe", "mosaic", "slide", "crossfade", "animated-mask"] as const;
 
 export type SceneTransitionStyle = typeof SCENE_TRANSITION_STYLES[number];
 
-export type SceneTransitionVisualEffect = "color_fade" | "mask" | "mosaic" | "push";
+export type SceneTransitionVisualEffect = "color_fade" | "mask" | "mosaic" | "push" | "animated_mask";
 
 export interface SceneTransitionConfig {
   style: SceneTransitionStyle;
   durationFrames: number;
   fadeOut: boolean;
   fadeIn: boolean;
+  maskId?: string;
+  coverColor?: string;
 }
 
 export const DEFAULT_SCENE_TRANSITION_CONFIG: SceneTransitionConfig = {
@@ -71,9 +73,13 @@ export function normalizeSceneTransition(value: unknown): SceneTransitionConfig 
     : DEFAULT_SCENE_TRANSITION_CONFIG.style;
   return {
     style,
+    ...(style === "animated-mask" && typeof source.maskId === "string" && source.maskId.trim()
+      ? { maskId: source.maskId.trim() } : {}),
+    ...(style === "animated-mask" && typeof source.coverColor === "string" && /^#[0-9a-f]{6}$/i.test(source.coverColor)
+      ? { coverColor: source.coverColor.toLowerCase() } : {}),
     durationFrames: integerValue(source.durationFrames, DEFAULT_SCENE_TRANSITION_CONFIG.durationFrames),
-    fadeOut: typeof source.fadeOut === "boolean" ? source.fadeOut : DEFAULT_SCENE_TRANSITION_CONFIG.fadeOut,
-    fadeIn: typeof source.fadeIn === "boolean" ? source.fadeIn : DEFAULT_SCENE_TRANSITION_CONFIG.fadeIn
+    fadeOut: style === "animated-mask" || (typeof source.fadeOut === "boolean" ? source.fadeOut : DEFAULT_SCENE_TRANSITION_CONFIG.fadeOut),
+    fadeIn: style === "animated-mask" || (typeof source.fadeIn === "boolean" ? source.fadeIn : DEFAULT_SCENE_TRANSITION_CONFIG.fadeIn)
   };
 }
 
@@ -92,6 +98,8 @@ export function sceneTransitionVisualEffect(config: SceneTransitionConfig): Scen
       return "push";
     case "wipe":
       return "mask";
+    case "animated-mask":
+      return "animated_mask";
     case "cut":
     case "fade":
       return null;
@@ -104,6 +112,7 @@ export function sceneTransitionDisplayName(style: SceneTransitionStyle): string 
     case "fade": return "Fade preto";
     case "fade-color": return "Fade claro";
     case "wipe": return "Máscara lateral";
+    case "animated-mask": return "Máscara animada";
     case "mosaic": return "Mosaico";
     case "slide": return "Deslize lateral";
     case "crossfade": return "Crossfade de paleta";

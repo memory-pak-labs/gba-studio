@@ -45,6 +45,7 @@ class HardwareSourceContractTests(unittest.TestCase):
 #include <assert.h>
 enum { GBS_RASTER_BACKDROP = 2 };
 uint16_t shadow_backdrop_color, palette[1];
+uint16_t transition_backdrop_color(void){return 0;}
 #define MEM_PALETTE palette
 struct {uint8_t enabled;} scene_raster_tables[2];int scene_raster_active;
 void set_backdrop(uint16_t color)""" + function_body(self.source, "gbs_hw_set_backdrop") + """
@@ -94,14 +95,21 @@ int main(void){for(int previous=0;previous<2;++previous){REG_IME=previous;enable
         source = HARDWARE_SOURCE.read_text()
         start = function_body(source, "gbs_hw_start_hblank_window1")
         stop = function_body(source, "gbs_hw_disable_hblank_window1")
-        rearm = function_body(source, "rearm_active_window1_hblank")
+        rearm = function_body(source, "rearm_active_window1_hblank").replace("(volatile uint32_t*)0x04000040u", "&window_pair")
         commit = function_body(source, "commit_hblank_bg_scroll")
+        mask_start = source.index("enum { HBLANK_WINDOW_OFF")
+        declarations = source[mask_start:source.index("static volatile uint8_t hblank_dma_active_mask",mask_start)]
+        declarations = declarations.replace(' __attribute__((section(".ewram_bss"), aligned(4)))','')
+        stage = function_body(source, "stage_hblank_window_mode")
+        start_mask = function_body(source, "gbs_hw_start_hblank_mask")
         code = '''#include <stdint.h>
 #include <assert.h>
-uint16_t REG_WIN1H;
-static uint16_t window1_hblank_rows[2][161];
-static uint8_t window1_hblank_active_buffer,window1_hblank_active;
-static uint8_t pending_window1_hblank_enabled,pending_window1_hblank_dirty;
+uint16_t REG_WIN1H,REG_WIN0V,REG_WIN1V,REG_WININ,REG_WINOUT,REG_BLDCNT,REG_BLDY,REG_DISPCNT;
+uint16_t MEM_PALETTE[1],shadow_backdrop_color=0x3456;
+uint32_t window_pair;
+static uint8_t render_handoff_fallback_active;
+static uint16_t render_handoff_cover_rgb555;
+DECLARATIONS
 static uint8_t affine_hblank_enabled,affine_hblank_active_buffer,affine_hblank_frame_ready;
 static uint8_t pending_hblank_scroll_enabled,pending_hblank_scroll_dirty;
 static int pending_hblank_scroll_layer;
@@ -109,11 +117,15 @@ static const int16_t* pending_hblank_scroll_offsets;
 static int arms;static const uint16_t* armed_rows;
 void gbs_hw_hdma_stop(int channel){assert(channel==0);}
 void gbs_hw_hdma_start(int channel,const void* rows,volatile void* dest,uint32_t units,int words){
- assert(channel==0 && dest==&REG_WIN1H && units==1 && words==0);++arms;armed_rows=(const uint16_t*)rows;
+ assert(channel==0 && units==1);
+ assert(words ? dest==&window_pair : dest==&REG_WIN1H);
+ ++arms;armed_rows=(const uint16_t*)rows;
 }
 void rearm_active_affine_hblank(void){}
 void rearm_active_window1_hblank(void) REARM
+void stage_hblank_window_mode(uint8_t mode) STAGE
 void start(const uint16_t* bounds) START
+void start_mask(const uint32_t* rows, uint16_t cover_rgb555) MASK
 void stop(void) STOP
 void commit(void) COMMIT
 int main(void){
@@ -125,12 +137,60 @@ int main(void){
  rearm_active_window1_hblank();assert(REG_WIN1H==1000 && armed_rows[0]==1001);
  stop();commit();assert(!window1_hblank_active);int calls=arms;commit();assert(arms==calls);
  start(0);commit();assert(arms==calls);
+ uint32_t mask[161] = {0x80801840, 0x80901840};
+ start_mask(mask,0x021f);
+ commit();
+ assert(MEM_PALETTE[0]==0x021f && window_pair==mask[0] && REG_WINOUT==0 && REG_BLDY==0);
+ assert(REG_WIN0V==160 && REG_WIN1V==160 && (REG_DISPCNT&(3u<<13)));
+ start_mask(mask,0);
+ commit();
+ assert(MEM_PALETTE[0]==shadow_backdrop_color && REG_WINOUT==0x2020 && REG_BLDY==16);
+ stop();commit();
 }
-'''.replace('REARM',rearm).replace('START',start).replace('STOP',stop).replace('COMMIT',commit)
+'''.replace(') MASK', ') ' + start_mask).replace('DECLARATIONS', declarations).replace('REARM',rearm).replace('STAGE',stage).replace('START',start).replace('STOP',stop).replace('COMMIT',commit)
         with tempfile.TemporaryDirectory() as directory:
             file=Path(directory)/'window.c';file.write_text(code);binary=Path(directory)/'window'
             subprocess.run(['cc',str(file),'-o',str(binary)],check=True)
             subprocess.run([str(binary)],check=True)
+
+    def test_streamed_palette_dma_preserves_a_colored_cover(self):
+        dma = function_body(self.source, "gbs_hw_dma_copy")
+        dma = (dma.replace("volatile uint32_t* dma = (volatile uint32_t*)", "volatile uintptr_t* dma = (volatile uintptr_t*)")
+               .replace("(uint32_t)source", "(uintptr_t)source")
+               .replace("(uint32_t)destination", "(uintptr_t)destination"))
+        code = """#include <stdint.h>
+#include <assert.h>
+uint16_t MEM_PALETTE[16] = {0x021f};
+uint16_t shadow_backdrop_color, REG_IME;
+uint32_t frame_dma_bytes, frame_dma_transfers;
+uint8_t hblank_dma_active_mask;
+uintptr_t dma_regs[3];
+#define DMA_BASE dma_regs
+#define DMA_ENABLE 0x80000000u
+#define DMA_32BIT 0x04000000u
+static void gbs_hw_dma_wait(int channel) { assert(channel == 0); }
+static uint16_t transition_backdrop_color(void) { return 0x021f; }
+void upload(int channel, const void* source, volatile void* destination, uint32_t units, int word_sized) DMA
+int main(void) {
+    _Alignas(4) const uint16_t palette[] = {0x1234, 0x2345, 0x3456, 0x4567};
+    upload(0, palette, MEM_PALETTE, 4, 0);
+    assert(MEM_PALETTE[0] == 0x021f && shadow_backdrop_color == 0x1234);
+    assert(dma_regs[0] == (uintptr_t)(palette + 1) && dma_regs[1] == (uintptr_t)(MEM_PALETTE + 1));
+    assert(dma_regs[2] == (DMA_ENABLE | 3));
+    upload(0, palette, MEM_PALETTE, 2, 1);
+    assert(MEM_PALETTE[0] == 0x021f && MEM_PALETTE[1] == 0x2345);
+    assert(dma_regs[0] == (uintptr_t)(palette + 2) && dma_regs[1] == (uintptr_t)(MEM_PALETTE + 2));
+    assert(dma_regs[2] == (DMA_ENABLE | DMA_32BIT | 1));
+    upload(0, palette, MEM_PALETTE, 1, 0);
+    assert(frame_dma_transfers == 2 && frame_dma_bytes == 10);
+}
+""".replace(") DMA", ") " + dma)
+        with tempfile.TemporaryDirectory() as directory:
+            file = Path(directory) / "palette.c"
+            file.write_text(code)
+            binary = Path(directory) / "palette"
+            subprocess.run(["cc", str(file), "-o", str(binary)], check=True)
+            subprocess.run([str(binary)], check=True)
 
     def test_audio_profiler_measures_the_vblank_mixer_work(self):
         body = function_body(AUDIO_SOURCE.read_text(), "audio_vblank_update")
@@ -906,7 +966,11 @@ uint8_t scene_raster_phase;
 int scene_raster_active,hblank_dispatch_required;int keypad_irq_pending,arms;
 static int affine_hblank_enabled=1;
 static int affine_hblank_frame_ready=0, render_publication_blocked=0, affine_commits=0, audio_must_follow_commit=0;
-static int window1_hblank_active=0;
+enum { HBLANK_WINDOW_OFF, HBLANK_WINDOW_1, HBLANK_TRANSITION_MASK };
+static int window1_hblank_active=0,pending_window1_hblank_dirty=0,pending_window1_hblank_enabled=0;
+static uint8_t window1_hblank_active_buffer;
+static uint16_t window_mask_colors[2];
+static uint16_t active_mask_color(void)"""+function_body(self.source, "active_mask_color")+"""
 static int window_arms;
 static void capture_multiplayer_async(void){}
 static void rearm_active_window1_hblank(void){++window_arms;}
@@ -967,6 +1031,10 @@ int main(void){
  dispatch();assert(dma_flushes==3);
  render_publication_blocked=1;video_frame_ready=1;expected_dma_before_mix=4;
  dispatch();assert(!video_frame_ready && dma_flushes==4);
+ render_publication_blocked=0;render_handoff_fallback_active=1;
+ window1_hblank_active=HBLANK_TRANSITION_MASK;window_mask_colors[0]=0x03FF;
+ shadow_backdrop_color=0x7C00;video_frame_ready=1;expected_oam_before_mix=4;expected_dma_before_mix=5;
+ dispatch();assert(!render_handoff_fallback_active && palette[0]==0x03FF);
 }
 """
         with tempfile.TemporaryDirectory() as directory:

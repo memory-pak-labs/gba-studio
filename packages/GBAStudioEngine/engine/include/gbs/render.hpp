@@ -101,6 +101,8 @@ struct WindowConfig {
 // Shares DMA0 with affine and scrolling raster effects.
 bool set_hblank_window1(const uint16_t* bounds, size_t count);
 void disable_hblank_window1();
+// Low/high halfwords provide WIN0H/WIN1H. Hide all layers outside both spans.
+bool set_hblank_mask(const uint32_t* rows, size_t count, uint16_t cover_rgb555);
 
 struct Sprite {
     int x;

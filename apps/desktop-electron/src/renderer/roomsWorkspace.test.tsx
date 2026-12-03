@@ -4087,14 +4087,16 @@ describe("RoomsWorkspace React smoke", () => {
       }]
     };
     const onUpdateRoomConnection = vi.fn();
-
-    render(
+    const onImportTransitionMask = vi.fn(async () => undefined);
+    const editor = () => (
       <RoomsWorkspace
         presentation={deriveRoomsWorkspacePresentation(project)}
         projectData={project}
+        onImportTransitionMask={onImportTransitionMask}
         {...roomsWorkspaceHandlers({ onUpdateRoomConnection })}
       />
     );
+    const view = render(editor());
 
     await focusScene(user, sourceRoom.name);
     await user.click(screen.getByRole("tab", { name: "Conexões" }));
@@ -4107,6 +4109,31 @@ describe("RoomsWorkspace React smoke", () => {
     await user.selectOptions(transitionType, "fade");
 
     expect(onUpdateRoomConnection).toHaveBeenCalledWith(0, { transition: { style: "fade" } });
+    await user.selectOptions(transitionType, "animated-mask");
+    expect(onUpdateRoomConnection).toHaveBeenCalledWith(0, { transition: { style: "animated-mask" } });
+
+    const state = project.editorState as { scenaConnections: Record<string, unknown>[] };
+    state.scenaConnections[0]!.transition = { style: "animated-mask", maskId: "first", durationFrames: 24 };
+    project.assets = [{
+      id: "first", name: "primeira.gif", metadata: { transitionMaskRows: [] }
+    }, {
+      id: "second", name: "outra.gif", metadata: { transitionMaskRows: [] }
+    }, {
+      id: "logo", name: "logo.gif", metadata: { animationFormat: "gif" }
+    }];
+    view.rerender(editor());
+    const mask = await screen.findByRole("combobox", { name: "Máscara GIF" });
+    expect(mask).toHaveValue("first");
+    const coverColor = screen.getByLabelText("Cor da cobertura");
+    expect(coverColor).toHaveValue("#000000");
+    fireEvent.change(coverColor, { target: { value: "#da8028" } });
+    expect(onUpdateRoomConnection).toHaveBeenCalledWith(0, { transition: { coverColor: "#da8028" } });
+    expect(screen.queryByRole("option", { name: "logo.gif" })).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Aplicar fade ao sair" })).toBeDisabled();
+    await user.selectOptions(mask, "second");
+    expect(onUpdateRoomConnection).toHaveBeenCalledWith(0, { transition: { maskId: "second" } });
+    await user.click(screen.getByRole("button", { name: "Importar máscara GIF" }));
+    expect(onImportTransitionMask).toHaveBeenCalledWith(0);
   });
 
   it("exibe somente as conexoes da cena selecionada no mapa", () => {

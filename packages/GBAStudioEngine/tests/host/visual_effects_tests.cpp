@@ -20,6 +20,9 @@ int circular_window_calls = 0;
 int circular_window_disable_calls = 0;
 int window1_calls = 0;
 uint16_t circular_bounds[161] {};
+uint32_t mask_row = 0;
+uint16_t mask_color = 0;
+int mask_calls = 0;
 
 } // namespace
 
@@ -47,6 +50,13 @@ bool set_hblank_window1(const uint16_t* bounds, size_t count) {
     ++circular_window_calls;
     assert(count == 161);
     for (size_t i=0;i<count;++i) circular_bounds[i]=bounds[i];
+    return true;
+}
+bool set_hblank_mask(const uint32_t* rows, size_t count, uint16_t cover_rgb555) {
+    assert(count == 161);
+    mask_row = rows[80];
+    mask_color = cover_rgb555;
+    ++mask_calls;
     return true;
 }
 void disable_hblank_window1() { ++circular_window_disable_calls; }
@@ -347,6 +357,54 @@ void test_common_scene_transition_compositor_mirrors_phase_events() {
     gbs::reset_scene_transition_visual_effects();
 }
 
+void test_animated_mask_uses_both_windows_and_holds_black_until_reveal() {
+    uint32_t rows[3][161] {};
+    rows[0][80] = 240;
+    rows[1][80] = (159u << 24) | (183u << 16) | (51u << 8) | 138u;
+    const gbs::SceneTransitionMask mask {rows[0], 3, 0x021f};
+    gbs::set_scene_transition_masks(&mask, 1);
+
+    gbs::EventState state {};
+    gbs::init_event_state(state);
+    const auto send = [&](int phase) {
+        const gbs::EventCommand command {
+            gbs::EventOp::VisualEffect,
+            gbs::pack_visual_effect(gbs::VisualEffectKind::AnimatedMask, gbs::VisualEffectTarget::All),
+            2, 1, static_cast<int16_t>(phase)
+        };
+        gbs::run_event_script(state, &command, 1);
+        assert(gbs::consume_scene_transition_visual_effect_event(state));
+    };
+
+    send(1);
+    gbs::render_scene_transition_visual_effects();
+    assert(mask_row == 240u && mask_color == 0);
+    gbs::tick_scene_transition_visual_effects();
+    gbs::render_scene_transition_visual_effects();
+    assert(mask_row == rows[1][80] && mask_color == 0x021f);
+    for (int frame = 0; frame < 9; ++frame) {
+        gbs::tick_scene_transition_visual_effects();
+        gbs::render_scene_transition_visual_effects();
+        assert(mask_row == 0 && mask_color == 0x021f);
+    }
+
+    send(2);
+    gbs::render_scene_transition_visual_effects();
+    assert(mask_row == 0 && mask_color == 0x021f);
+    gbs::tick_scene_transition_visual_effects();
+    gbs::render_scene_transition_visual_effects();
+    assert(mask_row == rows[1][80] && mask_color == 0x021f);
+    const int stops = window1_disable_calls;
+    const int calls = mask_calls;
+    gbs::tick_scene_transition_visual_effects();
+    gbs::render_scene_transition_visual_effects();
+    assert(window1_disable_calls > stops);
+    assert(mask_calls == calls);
+
+    gbs::set_scene_transition_masks(nullptr, 0);
+    gbs::reset_scene_transition_visual_effects();
+}
+
 } // namespace
 
 int main() {
@@ -360,5 +418,6 @@ int main() {
     test_slide_reveal_returns_to_the_origin_and_covers_all_layers();
     test_scene_transition_cover_is_held_until_reveal();
     test_common_scene_transition_compositor_mirrors_phase_events();
+    test_animated_mask_uses_both_windows_and_holds_black_until_reveal();
     return 0;
 }

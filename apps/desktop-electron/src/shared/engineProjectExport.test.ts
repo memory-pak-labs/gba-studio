@@ -365,6 +365,67 @@ describe("Engine project export", () => {
     ]);
   });
 
+  it("exports an imported animated mask across a same-runtime portal", () => {
+    const frames = [[...Array(160).fill(240), 0], Array(161).fill(0)];
+    const data = exportableProject({
+      assets: [{
+        id: "brush", name: "brush.gif", kind: "Animation Source",
+        metadata: { sourceOnly: true, source: "Assets/animations/brush.gif", transitionMaskRows: frames }
+      }],
+      scenas: [{ name: "start", width: 30, height: 20 }, { name: "shop", width: 30, height: 20 }],
+      editorState: {
+        scenaConnections: [{ from: "start", to: "shop",
+          transition: { style: "animated-mask", maskId: "brush", durationFrames: 20 } }]
+      }
+    });
+    const contract = buildEngineExportProjectContract(data);
+    expect(contract.kind).toBe("mixed");
+    expect(contract.transition_masks).toEqual([frames]);
+    expect(contract.transition_mask_variants).toBeUndefined();
+    expect(contract.requires.features).not.toContain("animated_scene_transition_color");
+    expect(contract.copied_assets).toEqual([]);
+    expect(contract.requires.features).toContain("animated_scene_transition");
+    const script = contract.topdown_project?.rooms.find((room) => room.name === "start")?.portals?.[0]?.script;
+    expect(script?.map((cmd) => cmd.op)).toEqual(["visual_effect", "wait", "warp_runtime", "visual_effect"]);
+    expect(script?.[0]).toMatchObject({ effect: "animated_mask", intensity: 1, phase: "cover", frames: 20 });
+    expect(script?.[3]).toMatchObject({ effect: "animated_mask", intensity: 1, phase: "reveal", frames: 20 });
+
+    data.assets = [];
+    expect(() => buildEngineExportProjectContract(data)).toThrow(/máscara animada.*ausente/);
+  });
+
+  it("exports separate cover colors for a shared GIF without duplicating its frames", () => {
+    const frames = [[...Array(160).fill(240), 0], Array(161).fill(0)];
+    const contract = buildEngineExportProjectContract(exportableProject({
+      assets: [{
+        id: "brush", name: "brush.gif", kind: "Animation Source",
+        metadata: { sourceOnly: true, transitionMaskRows: frames }
+      }],
+      scenas: ["start", "cave", "bridge", "shop", "room"].map(name => ({ name, width: 30, height: 20 })),
+      editorState: {
+        scenaConnections: [
+          { from: "start", to: "cave", coverColor: "#ff8000" },
+          { from: "cave", to: "bridge", coverColor: "#2040ff" },
+          { from: "bridge", to: "shop" },
+          { from: "shop", to: "room", coverColor: "#ff8707" }
+        ].map(({ from, to, coverColor }) => ({
+          from, to,
+          transition: { style: "animated-mask", maskId: "brush", durationFrames: 20, coverColor }
+        }))
+      }
+    }));
+    expect(contract.transition_masks).toEqual([frames]);
+    expect(contract.transition_mask_variants).toEqual([
+      { mask_index: 0, cover_rgb555: 0x021f },
+      { mask_index: 0, cover_rgb555: 0x7d04 },
+      { mask_index: 0, cover_rgb555: 0 }
+    ]);
+    expect(contract.requires.features).toContain("animated_scene_transition_color");
+    expect(contract.topdown_project?.rooms.slice(0, 4).map(room =>
+      room.portals?.[0]?.script?.filter(command => command.op === "visual_effect").map(command => command.intensity)
+    )).toEqual([[1, 1], [2, 2], [3, 3], [1, 1]]);
+  });
+
   it("uses the project transition default for portals without a connection override", () => {
     const contract = buildEngineExportProjectContract(exportableProject({
       scenas: [

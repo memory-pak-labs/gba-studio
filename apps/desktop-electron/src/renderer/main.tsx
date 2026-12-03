@@ -1534,6 +1534,31 @@ function App(): React.ReactElement {
     notifySuccess(ui("{0} sprite{1} importado{2}.", { 0: importedAssets.length, 1: plural, 2: plural }));
   }
 
+  async function importTransitionMaskForConnection(connectionIndex: number): Promise<void> {
+    if (!session) return;
+    const saveResult = session.path ? { path: session.path } : await window.gbaStudio.saveProject({ project: session.project });
+    const destination = resolvePersistedProjectPathAfterSave(session.path, saveResult);
+    if (destination.canceled) return;
+    if (!destination.path) {
+      notifyError(destination.error ?? ui("Salve o projeto antes de importar a máscara."));
+      return;
+    }
+    const result = await window.gbaStudio.importAssets({ projectPath: destination.path, scope: "transition-mask" });
+    if (result.canceled) return;
+    const asset = result.assets?.[0];
+    if (result.error || !asset) {
+      notifyError(result.error ?? ui("Nenhuma máscara GIF importada."));
+      return;
+    }
+    const latest = dialogueSessionRef.current;
+    if (!latest || (latest !== session && latest.path !== destination.path)) return;
+    const next = updateRoomConnectionInProject(appendImportedAssetsToProject(latest.project.data, [asset]), connectionIndex, {
+      transition: { style: "animated-mask", maskId: asset.id }
+    });
+    commitProjectData(next, { path: destination.path });
+    notifySuccess(ui("Máscara GIF importada."));
+  }
+
   async function importTilesetForRoom(roomID: string): Promise<void> {
     if (!session) return;
 
@@ -3644,6 +3669,7 @@ function App(): React.ReactElement {
               onRunRoom={(roomID, roomName, start) => void playProject({ roomID, roomName, startX: start?.x, startY: start?.y, startDirection: start?.direction })}
               runRoomDisabled={playProjectDisabled}
               onImportTileset={importTilesetForRoom}
+              onImportTransitionMask={importTransitionMaskForConnection}
               onImportTiledMap={importTiledMapForRoom}
               onUpdateHudPreset={updateHudPreset}
               onCreateHudVariationForRoom={createHudVariationForRoom}

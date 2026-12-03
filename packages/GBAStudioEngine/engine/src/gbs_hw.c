@@ -108,6 +108,7 @@ static uint16_t shadow_bg_enabled_bits;
 static uint8_t shadow_bg_enabled_pending;
 static uint8_t render_publication_blocked;
 static uint8_t render_handoff_fallback_active;
+static uint16_t render_handoff_cover_rgb555;
 static uint16_t shadow_display_mode;
 static uint16_t shadow_backdrop_color;
 static GbsSceneRasterTable scene_raster_tables[2] __attribute__((section(".ewram_bss")));
@@ -165,11 +166,26 @@ static uint8_t affine_hblank_active_buffer;
 static uint8_t affine_hblank_enabled;
 static uint8_t affine_hblank_layer;
 static volatile uint8_t affine_hblank_frame_ready;
-static uint16_t window1_hblank_rows[2][161] __attribute__((section(".ewram_bss"), aligned(4)));
+enum { HBLANK_WINDOW_OFF, HBLANK_WINDOW_1, HBLANK_TRANSITION_MASK };
+typedef union {
+    uint16_t one[161];
+    uint32_t pair[161];
+} HBlankWindowTable;
+static HBlankWindowTable window1_hblank_rows[2] __attribute__((section(".ewram_bss"), aligned(4)));
 static uint8_t window1_hblank_active_buffer;
 static uint8_t window1_hblank_active;
 static uint8_t pending_window1_hblank_enabled;
 static uint8_t pending_window1_hblank_dirty;
+static uint16_t window_mask_colors[2];
+
+static inline uint16_t active_mask_color(void) {
+    return window1_hblank_active == HBLANK_TRANSITION_MASK
+        ? window_mask_colors[window1_hblank_active_buffer] : 0;
+}
+
+static inline uint16_t transition_backdrop_color(void) {
+    return render_handoff_fallback_active ? render_handoff_cover_rgb555 : active_mask_color();
+}
 
 static volatile uint8_t hblank_dma_active_mask;
 static volatile uint8_t keypad_irq_pending;
@@ -334,7 +350,11 @@ static __attribute__((noinline)) void gbs_hw_irq_dispatch_slow(uint16_t pending)
     if ((pending & 1u) != 0) {
         if (scene_raster_overrides) release_scene_raster_overrides();
         commit_paged_affine_frame();
-        if (affine_hblank_frame_ready && !render_publication_blocked && affine_hblank_enabled) {
+        const int pending_transition_mask = pending_window1_hblank_dirty &&
+            (window1_hblank_active == HBLANK_TRANSITION_MASK || pending_window1_hblank_enabled == HBLANK_TRANSITION_MASK);
+        if (pending_transition_mask) {
+            commit_hblank_bg_scroll();
+        } else if (affine_hblank_frame_ready && !render_publication_blocked && affine_hblank_enabled) {
             affine_hblank_frame_ready = 0;
             commit_hblank_bg_scroll();
         } else if (window1_hblank_active) rearm_active_window1_hblank();
@@ -572,8 +592,12 @@ static void commit_hblank_bg_scroll(void) {
     }
     gbs_hw_hdma_stop(0);
     if (pending_window1_hblank_dirty) {
+        const uint16_t previous_color = active_mask_color();
         window1_hblank_active = pending_window1_hblank_enabled;
         if (window1_hblank_active) window1_hblank_active_buffer ^= 1u;
+        if (previous_color && !active_mask_color() && !render_handoff_fallback_active) {
+            MEM_PALETTE[0] = shadow_backdrop_color;
+        }
         pending_window1_hblank_dirty = 0;
     }
     if (window1_hblank_active) {
@@ -589,10 +613,25 @@ static void commit_hblank_bg_scroll(void) {
 }
 
 static void rearm_active_window1_hblank(void) {
-    const uint16_t* rows = window1_hblank_rows[window1_hblank_active_buffer];
+    const HBlankWindowTable* table = &window1_hblank_rows[window1_hblank_active_buffer];
     gbs_hw_hdma_stop(0);
-    REG_WIN1H = rows[0];
-    gbs_hw_hdma_start(0, rows + 1, (volatile void*)&REG_WIN1H, 1, 0);
+    if (window1_hblank_active == HBLANK_TRANSITION_MASK) {
+        volatile uint32_t* const horizontal = (volatile uint32_t*)0x04000040u;
+        *horizontal = table->pair[0];
+        REG_WIN0V = 160;
+        REG_WIN1V = 160;
+        REG_WININ = 0x1F1F;
+        const uint16_t color = transition_backdrop_color();
+        if (color) MEM_PALETTE[0] = color;
+        REG_WINOUT = color ? 0 : 0x2020;
+        REG_BLDCNT = color ? 0 : 0x00E0; // Black uses brightness to preserve the backdrop inside.
+        REG_BLDY = color ? 0 : 16;
+        REG_DISPCNT = (uint16_t)(REG_DISPCNT | (3u << 13));
+        gbs_hw_hdma_start(0, table->pair + 1, horizontal, 1, 1);
+        return;
+    }
+    REG_WIN1H = table->one[0];
+    gbs_hw_hdma_start(0, table->one + 1, (volatile void*)&REG_WIN1H, 1, 0);
 }
 
 static void stage_room_tilemap8(int layer, const uint8_t* tiles, int width, int height, int camera_x, int camera_y) {
@@ -1181,7 +1220,9 @@ static inline void apply_scene_raster_line(const GbsSceneRasterTable* table, uns
         if (line >= table->top && line < table->bottom) offset = table->wave[(uint8_t)(table->line_phase[line] + scene_raster_phase)];
         REG16(0x04000010u + table->layer * 4u) = (uint16_t)(scene_raster_base_x + offset);
     }
-    if (table->enabled & GBS_RASTER_BACKDROP) MEM_PALETTE[0] = table->colors[line];
+    if ((table->enabled & GBS_RASTER_BACKDROP) && !transition_backdrop_color()) {
+        MEM_PALETTE[0] = table->colors[line];
+    }
     const uint8_t overrides = scene_raster_overrides;
     if (overrides & GBS_RASTER_PALETTE) MEM_PALETTE[table->palette_index] = table->palette[line];
     if (overrides & GBS_RASTER_ALPHA) REG_BLDALPHA = table->alpha[line];
@@ -1192,7 +1233,9 @@ static void commit_scene_raster_frame(void) {
         if (scene_raster_overrides) release_scene_raster_overrides();
         const GbsSceneRasterTable* previous = &scene_raster_tables[scene_raster_active];
         if (previous->enabled & GBS_RASTER_RIPPLE) REG16(0x04000010u + previous->layer * 4u) = shadow_bg_scroll_x[previous->layer];
-        if (previous->enabled & GBS_RASTER_BACKDROP) MEM_PALETTE[0] = shadow_backdrop_color;
+        if ((previous->enabled & GBS_RASTER_BACKDROP) && !transition_backdrop_color()) {
+            MEM_PALETTE[0] = shadow_backdrop_color;
+        }
         scene_raster_active = scene_raster_staging;
         scene_raster_ready = 0;
         scene_raster_phase = 0;
@@ -1338,7 +1381,11 @@ static size_t publish_video_frame(int vblank_irq_enabled) {
         commit_shadow_oam();
         commit_shadow_bg_tilemaps();
         commit_shadow_bg_scroll();
-        if (!vblank_irq_enabled || !affine_hblank_enabled) commit_hblank_bg_scroll();
+        if (!vblank_irq_enabled ||
+            (!affine_hblank_enabled && window1_hblank_active != HBLANK_TRANSITION_MASK &&
+             pending_window1_hblank_enabled != HBLANK_TRANSITION_MASK)) {
+            commit_hblank_bg_scroll();
+        }
         if (render_handoff_fallback_active) {
             REG_DISPCNT = (uint16_t)(
                 (REG_DISPCNT & ~(0x0F00u | 0x0007u))
@@ -1346,8 +1393,9 @@ static size_t publish_video_frame(int vblank_irq_enabled) {
                 | (shadow_bg_enabled_bits & 0x0F00u)
                 | (1u << 12)
             );
-            MEM_PALETTE[0] = shadow_backdrop_color;
             render_handoff_fallback_active = 0;
+            const uint16_t color = active_mask_color();
+            MEM_PALETTE[0] = color ? color : shadow_backdrop_color;
         }
     }
     // Transactions also drain VRAM writes while keeping staged OAM and BGs hidden.
@@ -1404,11 +1452,11 @@ void gbs_hw_set_render_handoff_fallback(void) {
     if (scene_raster_overrides) release_scene_raster_overrides();
     actor_wave_staged.count = actor_wave_active.count = 0;
     gbs_scene_raster_interrupt_state(scanline_effect_active());
-    /* Mode 0 with no BG/OBJ layers guarantees a deterministic black frame
-     * while the next runtime rebuilds VRAM, tilemaps and OAM. The display
-     * output is restored from the staged BG mask on a later VBlank. */
+    /* Hide BG/OBJ while the next runtime rebuilds VRAM, tilemaps and OAM.
+     * Keep the cover color even when the new runtime reinitializes video. */
+    if (!render_handoff_fallback_active) render_handoff_cover_rgb555 = active_mask_color();
     REG_DISPCNT = (1u << 6);
-    MEM_PALETTE[0] = 0;
+    MEM_PALETTE[0] = render_handoff_cover_rgb555;
     REG_BLDCNT = 0;
     REG_BLDALPHA = 0;
     REG_BLDY = 0;
@@ -1679,11 +1727,13 @@ void gbs_hw_chisflash_rumble_set(int enabled) {
 
 void gbs_hw_set_backdrop(uint16_t color) {
     shadow_backdrop_color = color;
-    if (!(scene_raster_tables[scene_raster_active].enabled & GBS_RASTER_BACKDROP)) MEM_PALETTE[0] = color;
+    if (!(scene_raster_tables[scene_raster_active].enabled & GBS_RASTER_BACKDROP) && !transition_backdrop_color()) {
+        MEM_PALETTE[0] = color;
+    }
 }
 
 uint16_t gbs_hw_get_backdrop(void) {
-    return MEM_PALETTE[0];
+    return transition_backdrop_color() ? shadow_backdrop_color : MEM_PALETTE[0];
 }
 
 void gbs_hw_audio_init(void) {
@@ -1948,7 +1998,7 @@ void gbs_hw_reset_oam_overflow_count(void) {
 }
 
 void gbs_hw_demo_tiles(void) {
-    MEM_PALETTE[0] = 0x0000;
+    if (!transition_backdrop_color()) MEM_PALETTE[0] = 0x0000;
     MEM_PALETTE[1] = 0x4210;
     MEM_PALETTE[2] = 0x03FF;
     MEM_PALETTE[3] = 0x021F;
@@ -1996,8 +2046,16 @@ void gbs_hw_load_bg_palette(const uint16_t* colors, uint32_t start_index, uint32
     if (colors == 0 || color_count == 0 || start_index + color_count > 256) {
         return;
     }
-    if (start_index == 0) shadow_backdrop_color = colors[0];
-    gbs_hw_enqueue_vblank_dma16(colors, MEM_PALETTE + start_index, color_count);
+    if (start_index == 0) {
+        shadow_backdrop_color = colors[0];
+        // Keep the new room's backdrop staged until the colored mask releases it.
+        if (transition_backdrop_color()) {
+            ++colors;
+            ++start_index;
+            --color_count;
+        }
+    }
+    if (color_count) gbs_hw_enqueue_vblank_dma16(colors, MEM_PALETTE + start_index, color_count);
 }
 
 void gbs_hw_load_obj_palette(const uint16_t* colors, uint32_t start_index, uint32_t color_count) {
@@ -3851,6 +3909,17 @@ void gbs_hw_dma_copy(int channel, const void* source, volatile void* destination
         return;
     }
 
+    // Streamed resource banks can upload palette zero directly, bypassing
+    // load_bg_palette. Publish the rest of the bank and retain the cover.
+    if (destination == MEM_PALETTE && transition_backdrop_color()) {
+        const uint16_t* colors = source;
+        shadow_backdrop_color = colors[0];
+        if (word_sized) MEM_PALETTE[1] = colors[1];
+        const unsigned first_unit = word_sized ? 2u : 1u;
+        source = colors + first_unit;
+        destination = MEM_PALETTE + first_unit;
+        if (--units == 0) return;
+    }
     volatile uint32_t* dma = (volatile uint32_t*)(DMA_BASE + channel * 12);
     gbs_hw_dma_wait(channel);
     dma[2] = 0;
@@ -3921,16 +3990,29 @@ void gbs_hw_disable_hblank_effects(void) {
     pending_hblank_scroll_dirty = 1;
 }
 
-void gbs_hw_start_hblank_window1(const uint16_t* bounds) {
-    if (bounds == 0) return;
-    uint16_t* pending = window1_hblank_rows[window1_hblank_active_buffer ^ 1u];
-    for (unsigned i = 0; i < 161; ++i) pending[i] = bounds[i];
-    pending_window1_hblank_enabled = 1;
+static void stage_hblank_window_mode(uint8_t mode) {
+    pending_window1_hblank_enabled = mode;
     pending_window1_hblank_dirty = 1;
     affine_hblank_frame_ready = 0;
     affine_hblank_enabled = 0;
     pending_hblank_scroll_enabled = 0;
     pending_hblank_scroll_dirty = 1;
+}
+
+void gbs_hw_start_hblank_window1(const uint16_t* bounds) {
+    if (bounds == 0) return;
+    uint16_t* pending = window1_hblank_rows[window1_hblank_active_buffer ^ 1u].one;
+    for (unsigned i = 0; i < 161; ++i) pending[i] = bounds[i];
+    stage_hblank_window_mode(HBLANK_WINDOW_1);
+}
+
+void gbs_hw_start_hblank_mask(const uint32_t* rows, uint16_t cover_rgb555) {
+    if (rows == 0) return;
+    const unsigned staging = window1_hblank_active_buffer ^ 1u;
+    uint32_t* pending = window1_hblank_rows[staging].pair;
+    for (unsigned i = 0; i < 161; ++i) pending[i] = rows[i];
+    window_mask_colors[staging] = cover_rgb555 & 0x7FFFu;
+    stage_hblank_window_mode(HBLANK_TRANSITION_MASK);
 }
 
 void gbs_hw_disable_hblank_window1(void) {

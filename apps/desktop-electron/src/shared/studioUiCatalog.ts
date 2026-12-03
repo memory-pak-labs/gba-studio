@@ -124,6 +124,7 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
   "Ondulação · linha final": ["Ondulação · linha final", "Ripple · end line", "Ondulación · línea final"],
   "Gradiente de fundo": ["Gradiente de fundo", "Backdrop gradient", "Degradado de fondo"],
   "Preenche a cor de fundo visível nas áreas transparentes. Preserva as cores opacas da arte e dos atores.": ["Preenche a cor de fundo visível nas áreas transparentes. Preserva as cores opacas da arte e dos atores.", "Fills the backdrop visible through transparent areas. Preserves opaque artwork and actor colors.", "Rellena el fondo visible en las áreas transparentes. Conserva los colores opacos del arte y de los actores."],
+  "Cor da cobertura": ["Cor da cobertura", "Cover color", "Color de cobertura"],
   "Cor inicial": ["Cor inicial", "Start color", "Color inicial"],
   "Cor inicial do gradiente": ["Cor inicial do gradiente", "Gradient start color", "Color inicial del degradado"],
   "Cor final": ["Cor final", "End color", "Color final"],
