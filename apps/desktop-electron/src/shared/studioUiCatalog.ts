@@ -1,5 +1,13 @@
 /** Application copy only. Tuple order: pt-BR, en-US, es-ES. Keep project data out of this catalog. */
 export const studioUiMessages: Record<string, readonly [string, string, string]> = {
+  "Salve o projeto antes de importar a máscara.": ["Salve o projeto antes de importar a máscara.", "Save the project before importing the mask.", "Guarda el proyecto antes de importar la máscara."],
+  "Nenhuma máscara GIF importada.": ["Nenhuma máscara GIF importada.", "No GIF mask imported.", "No se importó ninguna máscara GIF."],
+  "Máscara GIF importada.": ["Máscara GIF importada.", "GIF mask imported.", "Máscara GIF importada."],
+  "Máscara animada": ["Máscara animada", "Animated mask", "Máscara animada"],
+  "Máscara GIF": ["Máscara GIF", "GIF mask", "Máscara GIF"],
+  "Selecione uma máscara": ["Selecione uma máscara", "Select a mask", "Selecciona una máscara"],
+  "Importar máscara GIF": ["Importar máscara GIF", "Import GIF mask", "Importar máscara GIF"],
+  "GIF de 240 × 160 px, com até duas aberturas por linha. Comece transparente e termine em preto. Use Executar ROM para ver a máscara.": ["GIF de 240 × 160 px, com até duas aberturas por linha. Comece transparente e termine em preto. Use Executar ROM para ver a máscara.", "Use a 240 × 160 px GIF with up to two openings per scanline. Start transparent and end in black. Use Run ROM to see the mask.", "Usa un GIF de 240 × 160 px con hasta dos aberturas por línea. Empieza con transparencia y termina en negro. Usa Ejecutar ROM para ver la máscara."],
   "Importar prefab": ["Importar prefab", "Import prefab", "Importar prefab"],
   "Arquivo de prefab": ["Arquivo de prefab", "Prefab file", "Archivo de prefab"],
   "Baixar modelo de porta com chave": ["Baixar modelo de porta com chave", "Download locked door template", "Descargar modelo de puerta con llave"],

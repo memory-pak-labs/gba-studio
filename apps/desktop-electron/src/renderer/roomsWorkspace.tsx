@@ -3281,7 +3281,7 @@ function roomConnectionInspector(
                   onChange={(event) => onUpdateRoomConnection(connection.index, { transition: { coverColor: event.currentTarget.value } })}
                 />
               </label>
-              <p className="muted">{ui("GIF de 240 × 160 px, com até duas aberturas por linha. Comece transparente e termine em preto. Use Run ROM para ver a máscara.")}</p>
+              <p className="muted">{ui("GIF de 240 × 160 px, com até duas aberturas por linha. Comece transparente e termine em preto. Use Executar ROM para ver a máscara.")}</p>
             </>
           ) : null}
           <label>
