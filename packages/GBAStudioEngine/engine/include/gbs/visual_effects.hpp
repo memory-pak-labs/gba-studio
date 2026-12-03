@@ -8,6 +8,17 @@
 
 namespace gbs {
 
+// Each frame contains 160 pairs of packed horizontal window boundaries
+// followed by one HBlank sentinel. The frame sequence runs from open to covered.
+struct SceneTransitionMask {
+    const uint32_t* rows;
+    uint16_t frame_count;
+    uint16_t cover_rgb555 = 0;
+};
+
+// The effect command parameter is a 1-based index into this ROM-backed table.
+void set_scene_transition_masks(const SceneTransitionMask* masks, size_t count);
+
 enum class TransitionDirection : uint8_t {
     Left = 0,
     Right = 1

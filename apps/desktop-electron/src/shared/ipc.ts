@@ -161,7 +161,7 @@ export interface ValidateSettingsPathsResult {
 
 export interface ImportAssetsRequest {
   projectPath: string;
-  scope?: "animation" | "audio" | "all" | "sprite" | "tileset";
+  scope?: "animation" | "transition-mask" | "audio" | "all" | "sprite" | "tileset";
   replaceRelativePath?: string;
 }
 

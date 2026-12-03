@@ -6662,7 +6662,8 @@ function runTopdownPortalOverlap(state: PreviewRuntimeState): PreviewRuntimeStat
     });
     if ((crossesRuntime && !hasRuntimeWarp) || (!commands.length && visual)) commands = [...commands, warp];
     if (visual && !commands.some(command => ["fade_in", "fade_out", "visual_effect"].includes(commandTokens(command)[0]!))) {
-      const effect = transition.style === "fade" ? "fade" : sceneTransitionVisualEffect(transition) ?? "clear";
+      const effect = transition.style === "fade" || transition.style === "animated-mask"
+        ? "fade" : sceneTransitionVisualEffect(transition) ?? "clear";
       commands = [
         ...(transition.fadeOut ? [`visual_effect ${effect} all ${transition.durationFrames} 100 cover`, `wait ${transition.durationFrames}`] : []),
         ...commands,

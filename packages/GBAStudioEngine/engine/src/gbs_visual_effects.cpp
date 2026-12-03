@@ -5,6 +5,14 @@ namespace {
 int16_t hblank_scroll_offsets[160] {};
 gbs::VisualEffectsController scene_transition_effects {};
 bool scene_transition_effects_initialized = false;
+const gbs::SceneTransitionMask* scene_transition_masks = nullptr;
+size_t scene_transition_mask_count = 0;
+
+const gbs::SceneTransitionMask* scene_transition_mask(size_t slot) {
+    if (slot == 0 || slot > scene_transition_mask_count) return nullptr;
+    const auto& mask = scene_transition_masks[slot - 1];
+    return mask.rows != nullptr && mask.frame_count >= 2 ? &mask : nullptr;
+}
 gbs::VisibilityEffectController visibility_controller {};
 bool visibility_rendered = false;
 bool visibility_raster_rendered = false;
@@ -153,6 +161,11 @@ VisualEffectsController& scene_transition_controller() {
 
 } // namespace
 
+void set_scene_transition_masks(const SceneTransitionMask* masks, size_t count) {
+    scene_transition_masks = masks;
+    scene_transition_mask_count = masks ? count : 0;
+}
+
 const VisibilityEffectController& visibility_effect() { return visibility_controller; }
 
 void stop_visibility_effect() {
@@ -260,6 +273,7 @@ void reset_visual_effect_rendering() {
 }
 
 void stop_visual_effect(VisualEffectsController& controller) {
+    if (controller.kind == VisualEffectKind::AnimatedMask) disable_window1();
     reset_visual_effect_rendering();
     init_visual_effects(controller);
 }
@@ -296,9 +310,21 @@ void start_visual_transition(
     int intensity,
     TransitionDirection direction
 ) {
-    reset_visual_effect_rendering();
-    init_visual_effects(controller);
+    const bool replacing_mask = &controller == &scene_transition_effects &&
+        controller.active && controller.kind == VisualEffectKind::AnimatedMask;
+    const bool has_mask = kind == VisualEffectKind::AnimatedMask && frames > 0 &&
+        scene_transition_mask(intensity) != nullptr;
+    if (replacing_mask && has_mask) {
+        // Keep the previous window configuration until the reveal publishes
+        // its first raster frame at VBlank.
+        init_visual_effects(controller);
+    } else {
+        if (replacing_mask) disable_window1();
+        reset_visual_effect_rendering();
+        init_visual_effects(controller);
+    }
     if (kind == VisualEffectKind::Clear || frames <= 0) return;
+    if (kind == VisualEffectKind::AnimatedMask && (!has_mask || &controller != &scene_transition_effects)) return;
     controller.kind = kind;
     controller.target = target;
     controller.duration_frames = static_cast<uint16_t>(clamp_value(frames, 1, 3600));
@@ -445,6 +471,17 @@ void render_visual_effects(const VisualEffectsController& controller) {
         build_hblank_scroll_offsets(controller);
         set_hblank_bg_scroll(hblank_target_layer(controller.target), hblank_scroll_offsets, 160);
         break;
+    case VisualEffectKind::AnimatedMask: {
+        const auto* mask = scene_transition_mask(controller.intensity);
+        if (!mask) break;
+        const unsigned last = mask->frame_count - 1;
+        const unsigned elapsed = clamp_value(controller.elapsed_frames, 0, controller.duration_frames);
+        const unsigned progress = elapsed * last / controller.duration_frames;
+        const unsigned frame = controller.cover ? progress : last - progress;
+        // The first GIF frame is fully open. Keep the scene backdrop there.
+        set_hblank_mask(mask->rows + frame * 161u, 161, frame == 0 ? 0 : mask->cover_rgb555);
+        break;
+    }
     case VisualEffectKind::Push:
     case VisualEffectKind::Pull:
         build_transition_scroll_offsets(controller);

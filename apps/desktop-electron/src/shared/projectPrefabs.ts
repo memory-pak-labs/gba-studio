@@ -14,7 +14,7 @@ export interface ProjectPrefabPlacement {
   y: number;
 }
 
-const instanceFields = new Set(["id", "name", "roomID", "roomId", "roomName", "x", "y", "z", "prefabID", "prefabEventCopies", "prefabOverrides", "authoring"]);
+const instanceFields = new Set(["id", "name", "roomID", "roomId", "roomName", "x", "y", "z", "prefabID", "prefabEventCopies", "prefabOverrides", "authoring", "portableLockedDoor"]);
 
 function slug(value: string): string {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()

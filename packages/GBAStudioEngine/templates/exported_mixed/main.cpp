@@ -3,6 +3,7 @@
 #include "gbs/dma.hpp"
 #include "gbs/event.hpp"
 #include "gbs/runtime.hpp"
+#include "gbs/visual_effects.hpp"
 #include "mixed_project_data.hpp"
 
 #if GBS_MIXED_HAS_TOPDOWN
@@ -383,6 +384,11 @@ void mixed_runtime_on_transition() {
 } // namespace
 
 extern "C" int gbs_main() {
+#if defined(GBS_MIXED_HAS_ANIMATED_MASKS)
+    gbs::set_scene_transition_masks(gbastudio_mixed_project::transition_masks,
+        sizeof(gbastudio_mixed_project::transition_masks) / sizeof(gbastudio_mixed_project::transition_masks[0]));
+#endif
+
     if (!gbs::is_valid_runtime_scene_registry(gbastudio_mixed_project::runtime_registry) ||
         gbastudio_mixed_project::runtime_registry.scenes[gbastudio_mixed_project::runtime_registry.initial_scene].runtime != gbastudio_mixed_project::initial_runtime) {
         gbs::set_backdrop_color(gbs::rgb15(31, 0, 0));

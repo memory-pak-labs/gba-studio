@@ -41,3 +41,30 @@ O primeiro teste percorre projeto salvo → exportador → assetc → ROM. O seg
 compara os pixels em mGBA, testa câmera e ativação/desativação e combina os
 efeitos com 16 vozes PCM. Esses testes não substituem validação em um GBA
 físico. Remova apenas os diretórios temporários criados para a execução.
+
+## Máscara animada nas conexões
+
+Abra **Cenas**, selecione uma conexão e vá à aba **Transição**.
+Escolha **Máscara animada** e importe um GIF. Depois de importar,
+a mesma máscara fica disponível nas outras conexões do projeto.
+A duração em quadros vale para o fechamento e para a abertura.
+Em **Cor da cobertura**, escolha a cor de cada conexão. O padrão é preto.
+O motor executa a troca com a tela na cor escolhida e reproduz a sequência
+em ordem inversa para revelar a sala seguinte. O mesmo GIF pode ser usado
+com várias cores e seus quadros são compartilhados na ROM.
+
+O GIF deve ter 240 × 160 pixels e entre 2 e 60 quadros. O primeiro
+quadro precisa estar completamente transparente, e o último,
+completamente preto. Use somente preto opaco e transparência no
+restante da animação. As duas janelas de vídeo do GBA admitem até
+dois segmentos contínuos de transparência em cada linha de uma imagem.
+A importação informa o quadro e a linha quando esse limite é ultrapassado.
+
+A cobertura colorida usa a cor de fundo do hardware. Enquanto ela está ativa,
+a cor também aparece onde todas as camadas da cena são transparentes.
+O fundo e seu gradiente voltam ao terminar a abertura.
+
+Use **Run ROM** para ver o efeito na resolução real. O simulador de
+eventos usa um fade para representar a passagem. A exportação da
+máscara requer um Engine Pack com o recurso `animated_scene_transition`.
+A cor personalizada requer também `animated_scene_transition_color`.

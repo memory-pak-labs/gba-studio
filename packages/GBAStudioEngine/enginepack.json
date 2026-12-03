@@ -971,6 +971,8 @@
       "topdown_select_debug_overlay"
     ],
     "topdown_project_data": true,
+    "animated_scene_transition": true,
+    "animated_scene_transition_color": true,
     "topdown_runtime": [
       "advanced_tools_data",
       "camera_zones",

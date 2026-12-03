@@ -25,6 +25,7 @@ import { writeRomOccupancyArtifact } from "./romOccupancyArtifact.js";
 import { readProjectEnginePackPath } from "../shared/engineRomPipeline.js";
 import { inspectEnginePack, readEnginePackVersion, runSelectedEnginePackBuild, runSelectedEnginePackBuildDryRun, runSelectedEnginePackDoctor } from "./enginePack.js";
 import { copyFilesIntoProjectAssets, copyReferenceImageIntoProjectAssets, reimportFileIntoProjectAsset } from "./importAssets.js";
+import { importTransitionMask } from "./transitionMaskImport.js";
 import { importGifAnimationIntoProjectAssets } from "./gifAnimationImport.js";
 import { inspectAssetFile } from "./inspectAssetFile.js";
 import { readTrackerModuleForEditing } from "./trackerModuleImport.js";
@@ -608,10 +609,13 @@ ipcMain.handle(ipcChannels.importAssets, async (_event, request: ImportAssetsReq
     return { canceled: false, error: "Salve o projeto antes de importar assets." };
   }
 
+  const maskScope = request.scope === "transition-mask";
   const smokeAssetPaths = smokeImportAssetPaths();
   if (smokeAssetPaths.length > 0 && !request.replaceRelativePath) {
     try {
-      const assets = await copyFilesIntoProjectAssets(request.projectPath, smokeAssetPaths, randomUUID);
+      const assets = maskScope
+        ? [await importTransitionMask(request.projectPath, smokeAssetPaths[0]!, randomUUID())]
+        : await copyFilesIntoProjectAssets(request.projectPath, smokeAssetPaths, randomUUID);
       return { canceled: false, assets };
     } catch (error) {
       return {
@@ -626,9 +630,9 @@ ipcMain.handle(ipcChannels.importAssets, async (_event, request: ImportAssetsReq
   const tilesetScope = request.scope === "tileset";
   const spriteScope = request.scope === "sprite";
   const result = await showLocalizedOpenDialog({
-    title: request.replaceRelativePath ? "Substituir arquivo" : animationScope ? "Importar animação GIF" : audioScope ? "Importar áudio MOD/WAV/SF2" : tilesetScope ? "Importar tileset PNG" : spriteScope ? "Importar sprite PNG" : "Importar assets",
-    properties: request.replaceRelativePath ? ["openFile"] : ["openFile", "multiSelections"],
-    filters: animationScope
+    title: request.replaceRelativePath ? "Substituir arquivo" : maskScope ? "Importar máscara GIF" : animationScope ? "Importar animação GIF" : audioScope ? "Importar áudio MOD/WAV/SF2" : tilesetScope ? "Importar tileset PNG" : spriteScope ? "Importar sprite PNG" : "Importar assets",
+    properties: request.replaceRelativePath || maskScope ? ["openFile"] : ["openFile", "multiSelections"],
+    filters: animationScope || maskScope
       ? [
         { name: "Animação GIF", extensions: ["gif"] },
         { name: "Todos os arquivos", extensions: ["*"] }
@@ -657,6 +661,9 @@ ipcMain.handle(ipcChannels.importAssets, async (_event, request: ImportAssetsReq
   }
 
   try {
+    if (maskScope) {
+      return { canceled: false, assets: [await importTransitionMask(request.projectPath, result.filePaths[0]!, randomUUID())] };
+    }
     if (animationScope) {
       const imported = await importGifAnimationIntoProjectAssets(request.projectPath, result.filePaths[0]!, randomUUID);
       return { canceled: false, assets: imported.assets, animation: imported.sequence };

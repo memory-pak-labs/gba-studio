@@ -377,6 +377,18 @@ resultado e causa provável. O relatório usa uma lista explícita de campos e
 exclui caminhos, comandos e logs brutos. A causa provável depende da evidência
 disponível; versões não obtidas permanecem nulas.
 
+Para medir o `assetc`, passe `--timings-json <arquivo>` em uma exportação
+`--export-project-json`. Para medir pelo botão Play, inicie o editor com
+`GBA_STUDIO_ASSETC_TIMINGS_JSON` apontando para um arquivo de diagnóstico
+fora da pasta exportada. Cada execução do `assetc` grava os tempos das
+etapas e informa reaproveitamento por runtime. Cópias do projeto com a mesma
+ROM no cache de Play podem abrir sem executar o `assetc`.
+
+Em projetos mistos, cada runtime pode reaproveitar seu cabeçalho gerado
+quando os dados, as dependências e o conteúdo do próprio cabeçalho conferem.
+Alterações em um bloco regeneram os dados dele. A configuração de cache
+incremental também controla esse reaproveitamento.
+
 ## Margem estática de RAM
 
 O relatório pós-link `memory_report.json` usa o schema 2. Ele separa bytes
@@ -1284,6 +1296,23 @@ O painel de prefabs cria objetos interativos usando eventos existentes e mostra
 as instâncias afetadas. Edições de instância registram `prefabOverrides`, que
 prevalecem durante sincronização. Plataforma ativada move o ator por evento;
 transporte automático do jogador não é uma capacidade adicionada por esse preset.
+
+### Importar uma porta com chave entre projetos
+
+Em **Editor → Pré-fabricados → Importar prefab**, use **Baixar modelo de porta com
+chave** para obter um arquivo `.gba-prefab.json`. Você também pode exportar o
+modelo de uma porta importada pela biblioteca de pré-fabricados.
+
+Em um projeto com duas cenas de Aventura, selecione a cena de origem e o tile
+da porta. Abra o arquivo, escolha a cena de destino, o sprite local da porta
+e os tiles de chegada e coleta da chave. **Adicionar porta e chave** cria um
+ator com evento de interação e um gatilho de coleta única. Escolha um tile
+livre de chegada e use a arte do cenário para marcar o ponto de coleta.
+
+O arquivo guarda o nome da porta, o nome da chave e a fala exibida quando
+ela está trancada. Cada importação cria seu próprio item e variável de
+coleta. O jogador conserva a chave ao atravessar. O destino e o sprite
+pertencem ao projeto que recebe o prefab.
 
 Em Testes e diagnóstico, a gravação de entradas captura o estado completo do
 Player em uma fronteira de frame: CPU, RAM (incluindo variáveis, flags,
