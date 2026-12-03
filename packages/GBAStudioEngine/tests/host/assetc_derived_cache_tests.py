@@ -8,6 +8,8 @@ import json
 import os
 from pathlib import Path
 import struct
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -39,6 +41,89 @@ class DerivedCacheTests(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()):
             result=self.assetc.emit_pack_report({'assets':assets or self.assets},self.root,previous)
         self.assertTrue(result['ok'],result['errors']); return result
+
+    def test_export_timings_are_opt_in_and_keep_generated_files_identical(self):
+        engine = Path(self.assetc.__file__).resolve().parents[2]
+        project = json.loads((engine / "tests/fixtures/export_isometric_project_multiroom.json").read_text())
+        project["template_dir"] = str(engine / "templates/exported_isometric")
+        contract = self.root / "project.json"
+        contract.write_text(json.dumps(project), encoding="utf-8")
+        command = [sys.executable, self.assetc.__file__, "--export-project-json", str(contract), "-o"]
+        baseline, profiled = (self.root / name for name in ("baseline", "profiled"))
+        subprocess.run([*command, str(baseline)], check=True, capture_output=True)
+        timings = self.root / "timings.json"
+        tool = subprocess.run([*command, str(profiled), "--timings-json", str(timings)], capture_output=True, text=True)
+        self.assertEqual(tool.returncode, 0, tool.stderr)
+        report = json.loads(timings.read_text())
+        stages = {item["stage"]: item["ms"] for item in report["stages"]}
+        self.assertGreaterEqual(stages["export"], stages["scene_data.isometric"])
+        self.assertEqual(
+            {f.name: f.read_bytes() for f in baseline.iterdir() if f.is_file()},
+            {f.name: f.read_bytes() for f in profiled.iterdir() if f.is_file()},
+        )
+
+    def mixed_project(self):
+        engine = Path(self.assetc.__file__).resolve().parents[2]
+        project = {
+            "kind": "mixed",
+            "mixed_project": {},
+            "project_data": "mixed_project_data.hpp",
+            "template_dir": str(engine / "templates/exported_mixed"),
+            "runtime_dispatch": {"runtimes": ["platformer", "isometric"]},
+        }
+        for runtime in project["runtime_dispatch"]["runtimes"]:
+            fixture = engine / f"tests/fixtures/export_{runtime}_project_multiroom.json"
+            block = f"{runtime}_project"
+            project[block] = json.loads(fixture.read_text())[block]
+        return project
+
+    def export(self, project, directory):
+        report, ok = self.assetc.emit_export_project(project, self.root, directory)
+        self.assertTrue(ok, report)
+
+    def test_runtime_data_reuses_sibling_after_scene_edit_and_repairs_corrupt_output(self):
+        project = self.mixed_project()
+        project["asset_pack"] = {"assets": [*self.assets, {
+            "id": "room_palette", "name": "room_palette", "kind": "palette",
+            "palette_slot": "background", "palette_values": [0, 31],
+        }]}
+        output = self.root / "output"
+        self.export(project, output)
+        platformer = output / "platformer_project_data.hpp"
+        isometric = output / "isometric_project_data.hpp"
+        original = platformer.read_bytes()
+        project["platformer_project"]["rooms"][0]["visual_tiles"][0] = 1
+        with patch.object(self.assetc, "emit_isometric_project_data_header", side_effect=AssertionError("unchanged runtime regenerated")):
+            self.export(project, output)
+        self.assertNotEqual(platformer.read_bytes(), original)
+        manifest = json.loads((output / "gbastudio_project.json").read_text())
+        self.assertIn("room_palette.hpp", manifest["generated_assets"])
+
+        isometric.write_text("corrupt", encoding="utf-8")
+        self.export(project, output)
+        clean = self.root / "clean"
+        project["build"] = {"incremental_cache": False}
+        self.export(project, clean)
+        for header in (platformer, isometric):
+            self.assertEqual(header.read_bytes(), (clean / header.name).read_bytes())
+
+    def test_runtime_dependency_edits_invalidate_with_the_same_size_and_mtime(self):
+        project = self.mixed_project()
+        output = self.root / "output"
+
+        def read_source(*args):
+            return repr(self.assetc.read_png(self.image)[2])
+
+        with patch.object(self.assetc, "emit_isometric_project_data_header", side_effect=read_source) as emit:
+            self.export(project, output)
+            header = output / "isometric_project_data.hpp"
+            original = header.read_bytes()
+            self.export(project, output)
+            self.assertEqual(emit.call_count, 1)
+            self.replace_image()
+            self.export(project, output)
+            self.assertEqual(emit.call_count, 2)
+            self.assertNotEqual(header.read_bytes(), original)
 
     def lookup_report(self, **changes):
         header={'id':'hero','symbol':'hero','inputs':['sprite.png'],'assetc_args':['--sprite-width','16','--sprite-height','16','--destination-tile','8','--palette-bank','3']}
