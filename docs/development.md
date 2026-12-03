@@ -377,6 +377,18 @@ resultado e causa provável. O relatório usa uma lista explícita de campos e
 exclui caminhos, comandos e logs brutos. A causa provável depende da evidência
 disponível; versões não obtidas permanecem nulas.
 
+Para medir o `assetc`, passe `--timings-json <arquivo>` em uma exportação
+`--export-project-json`. Para medir pelo botão Play, inicie o editor com
+`GBA_STUDIO_ASSETC_TIMINGS_JSON` apontando para um arquivo de diagnóstico
+fora da pasta exportada. Cada execução do `assetc` grava os tempos das
+etapas e informa reaproveitamento por runtime. Cópias do projeto com a mesma
+ROM no cache de Play podem abrir sem executar o `assetc`.
+
+Em projetos mistos, cada runtime pode reaproveitar seu cabeçalho gerado
+quando os dados, as dependências e o conteúdo do próprio cabeçalho conferem.
+Alterações em um bloco regeneram os dados dele. A configuração de cache
+incremental também controla esse reaproveitamento.
+
 ## Margem estática de RAM
 
 O relatório pós-link `memory_report.json` usa o schema 2. Ele separa bytes

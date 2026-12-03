@@ -5,6 +5,8 @@ from collections import Counter, OrderedDict
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import wraps
+from importlib.metadata import PackageNotFoundError, version as package_version
+import io
 import hashlib
 import json
 import math
@@ -78,6 +80,7 @@ EXPORT_PROJECT_BLOCKS = {
 
 EMITTED_PALETTE_WARNINGS = set()
 PNG_READ_CACHE = {}
+RUNTIME_DATA_SOURCES = ContextVar("assetc_runtime_data_sources", default=None)
 BACKGROUND_CACHE_MAX_ENTRIES = 64
 BACKGROUND_CACHE_MAX_VALUES = 1048576
 BACKGROUND_4BPP_CACHE = ContextVar("assetc_background_4bpp_cache", default=None)
@@ -570,9 +573,21 @@ def rgba_rows_to_palette(path, rows, max_colors):
     return colors, indices
 
 
+def read_runtime_source(path, data=None):
+    path = Path(path)
+    data = path.read_bytes() if data is None else data
+    sources = RUNTIME_DATA_SOURCES.get()
+    if sources is not None:
+        location = Path(os.path.abspath(path))
+        signature = hashlib.sha256(data).hexdigest()
+        if sources.setdefault(location, signature) != signature:
+            sources[location] = None
+    return data
+
+
 def read_png(path, max_colors=16, include_transparency=False, _source_bytes=None):
     path = Path(path)
-    data = path.read_bytes() if _source_bytes is None else _source_bytes
+    data = read_runtime_source(path, _source_bytes)
     cache_key = (
         str(path.resolve()),
         hashlib.sha256(data).digest(),
@@ -18522,7 +18537,7 @@ def emit_dungeon_view_cache(output, source, base_dir):
         if not isinstance(value, str) or Path(value).is_absolute(): raise SystemExit("dungeon cache source must be relative")
         file = (root / value).resolve()
         if root not in file.parents: raise SystemExit("dungeon cache outside project")
-        raw = file.read_bytes()
+        raw = read_runtime_source(root / value, file.read_bytes())
         if not raw or len(raw) % (32 if key == "tiles" else 2): raise SystemExit("dungeon cache invalid binary length")
         if len(raw)>4*1024*1024: raise SystemExit("dungeon cache binary exceeds limit")
         buffers[key] = raw
@@ -18577,7 +18592,7 @@ def dungeon_recipe_materials(recipe, base_dir=None):
             except ValueError: raise SystemExit("dungeon material image escapes project")
             try:
                 from PIL import Image
-                with Image.open(source) as image:
+                with Image.open(io.BytesIO(read_runtime_source(root / name, source.read_bytes()))) as image:
                     if image.size != (64, 64): raise SystemExit("dungeon materials require 64x64 pixels")
                     pixels = list(image.convert("RGBA").getdata())
                     if any(c[3] != 255 for c in pixels): raise SystemExit("dungeon materials must be opaque")
@@ -20343,7 +20358,7 @@ def emit_paged_isometric_reference(output, prefix, room, output_dir, source_asse
         asset = next((asset for asset in (source_assets or []) if asset.get('name') == name), None)
         if asset is None or asset.get('kind') != 'paged_bg':
             raise SystemExit(f'{name}: isometric surface requires a paged_bg asset')
-        source = (output_dir / (name + '.hpp')).read_text(encoding='utf-8')
+        source = read_runtime_source(output_dir / (name + '.hpp')).decode('utf-8')
         def values(suffix):
             match = re.search(r'constexpr uint(?:8|16)_t ' + re.escape(name + suffix) + r'[^=]*=\s*\{(.*?)\};', source, re.S)
             if not match: raise SystemExit(f'{name}: missing paged data {suffix}')
@@ -20384,7 +20399,7 @@ def emit_baked_isometric_reference(output, prefix, room, asset_report, output_di
     if output_dir is None or not room.get('tileset_render_offset_y_pixels'):
         return 'nullptr'
     name = room['tileset']
-    source = (output_dir / (name + '.hpp')).read_text(encoding='utf-8')
+    source = read_runtime_source(output_dir / (name + '.hpp')).decode('utf-8')
     def values(suffix):
         match = re.search(r'constexpr uint(?:8|16)_t ' + re.escape(name + suffix) + r'[^=]*=\s*\{(.*?)\};', source, re.S)
         if not match:
@@ -21724,16 +21739,137 @@ def compiled_scene_video_layouts(project_data, asset_report):
 @contextmanager
 def export_timing(timings, stage):
     start = perf_counter() if timings is not None else None
+    sample = {"stage": stage}
     try:
-        yield
+        yield sample
     finally:
         if timings is not None:
-            timings.append({"stage": stage, "ms": round((perf_counter() - start) * 1000, 3)})
+            sample["ms"] = round((perf_counter() - start) * 1000, 3)
+            timings.append(sample)
 
 
 def timed_export_step(timings, stage, run, *args, **kwargs):
     with export_timing(timings, stage):
         return run(*args, **kwargs)
+
+
+def runtime_input_digest(value, *, sort_keys=False):
+    return hashlib.sha256(json.dumps(value, sort_keys=sort_keys, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def runtime_asset_inputs(report):
+    if report is None:
+        return None
+    # These are the inputs consumed by the data emitters. Rebuild decisions
+    # and cache flags change between a cold and warm export of the same assets.
+    headers = [
+        {key: value for key, value in header.items()
+         if key not in ("status", "change_reason", "generate", "derived_cache")}
+        for header in report["export_plan"]["headers"]
+    ]
+    return {
+        "headers": headers,
+        "symbols": asset_pack_symbol_map(report),
+        "assets": {name: (asset["allocations"], asset["resources"]) for name, asset in report["asset_reports"].items()},
+        "bank_plan": report["resource_bank_plan"],
+        "banks": report["resource_bank_groups"],
+    }
+
+
+class RuntimeDataCache:
+    """Reuse complete generated headers for unchanged runtime blocks in a mixed project."""
+
+    def __init__(self, base_dir, output_dir, report, enabled, timings):
+        self.roots = {"input": Path(os.path.abspath(base_dir)), "output": Path(os.path.abspath(output_dir))}
+        self.path = self.roots["output"] / "assetc_runtime_data_cache.json"
+        self.timings = timings
+        self.signature = None
+        self.prior = {}
+        self.entries = {}
+        if enabled:
+            try:
+                pillow = package_version("Pillow")
+            except PackageNotFoundError:
+                pillow = None
+            self.signature = runtime_input_digest([
+                palette_cache_tool_signature(), DIALOGUE_FONT_CONTRACT, pillow, runtime_asset_inputs(report),
+            ], sort_keys=True)
+            try:
+                manifest = json.loads(self.path.read_text(encoding="utf-8"))
+                if manifest.get("schema") == 1 and isinstance(manifest.get("headers"), dict):
+                    self.prior = manifest["headers"]
+            except (OSError, ValueError, AttributeError):
+                pass
+
+    def source_records(self, sources):
+        records = []
+        for path, digest in sources.items():
+            if digest is None:
+                return None
+            for role, root in self.roots.items():
+                if path.is_relative_to(root) and path.resolve().is_relative_to(root.resolve()):
+                    records.append([role, path.relative_to(root).as_posix(), digest])
+                    break
+            else:
+                # Untracked external paths cannot be read from a cache manifest.
+                return None
+        return records
+
+    def reuse(self, stage, destination, key):
+        entry = self.prior.get(stage)
+        if not isinstance(entry, dict):
+            return None
+        record = entry.get("record", {})
+        try:
+            if entry.get("digest") != runtime_input_digest(record, sort_keys=True):
+                return None
+            if record["key"] != key or record["header"] != destination.name:
+                return None
+            if record["sha256"] != hashlib.sha256(destination.read_bytes()).hexdigest():
+                return None
+            for role, name, digest in record["sources"]:
+                root = self.roots[role]
+                relative = Path(name)
+                path = root / relative
+                if relative.is_absolute() or ".." in relative.parts or not path.resolve().is_relative_to(root.resolve()):
+                    return None
+                if digest != hashlib.sha256(path.read_bytes()).hexdigest():
+                    return None
+            return entry
+        except (OSError, KeyError, TypeError, ValueError, RuntimeError):
+            return None
+
+    def emit(self, runtime, destination, project, emitter, *args, extra_inputs=None):
+        with export_timing(self.timings, f"scene_data.{runtime}") as sample:
+            self.write(runtime, destination, project, emitter, args, extra_inputs, sample)
+
+    def write(self, runtime, destination, project, emitter, args, extra_inputs, sample):
+        if self.signature is None:
+            write_text_if_changed(destination, emitter(project, *args))
+            return
+        key = runtime_input_digest([self.signature, runtime, project, extra_inputs])
+        entry = self.reuse(runtime, destination, key)
+        sample["cache"] = "hit" if entry is not None else "miss"
+        if entry is not None:
+            self.entries[runtime] = entry
+            return
+
+        sources = {}
+        token = RUNTIME_DATA_SOURCES.set(sources)
+        try:
+            text = emitter(project, *args)
+        finally:
+            RUNTIME_DATA_SOURCES.reset(token)
+        write_text_if_changed(destination, text)
+        records = self.source_records(sources)
+        if records is not None:
+            record = {"key": key, "header": destination.name, "sources": records,
+                      "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()}
+            self.entries[runtime] = {"record": record, "digest": runtime_input_digest(record, sort_keys=True)}
+
+    def save(self):
+        if self.signature is not None:
+            write_text_if_changed(self.path, json.dumps({"schema": 1, "headers": self.entries}, indent=2) + "\n")
 
 
 def emit_export_project(project_data, base_dir, output_dir, timings=None):
@@ -21815,7 +21951,7 @@ def emit_export_project(project_data, base_dir, output_dir, timings=None):
                     generated_assets.append(header_name)
                     header_output = emit_asset_header_from_pack_entry(asset, base_dir, header["symbol"], allocation)
                     write_text_if_changed(output_dir / header_name,header_output, encoding="utf-8")
-                elif bool(header.get("inputs", [])):
+                elif header.get("inputs") or (asset.get("kind") == "palette" and not allocation.get("omitted", False)):
                     generated_assets.append(header_name)
 
     write_text_if_changed(output_dir / dialogue_ui_assets_header,
@@ -21854,6 +21990,9 @@ def emit_export_project(project_data, base_dir, output_dir, timings=None):
         return merged
 
     is_mixed_runtime = contract["base_runtime"] == "mixed"
+    runtime_cache = RuntimeDataCache(base_dir, output_dir, asset_report,
+                                     is_mixed_runtime and build_config.get("incremental_cache") is not False,
+                                     timings)
     runtime_dispatch = project_data.get("runtime_dispatch") if is_mixed_runtime else None
     mixed_save_config = runtime_dispatch.get("save") if isinstance(runtime_dispatch, dict) else None
     runtime_capabilities = project_data.get("runtime_capabilities")
@@ -21875,70 +22014,58 @@ def emit_export_project(project_data, base_dir, output_dir, timings=None):
         topdown_project = project_with_generated_asset_includes(topdown_project)
         topdown_project = project_with_mixed_save_config(topdown_project)
         topdown_header = "topdown_project_data.hpp" if is_mixed_runtime else project_header
-        write_text_if_changed(output_dir / topdown_header,
-            timed_export_step(timings, "scene_data.topdown", emit_topdown_project_data_header, topdown_project, asset_report, base_dir),
-            encoding="utf-8",
-        )
+        runtime_cache.emit("topdown", output_dir / topdown_header, topdown_project,
+                           emit_topdown_project_data_header, asset_report, base_dir)
 
     platformer_project = contract["project"] if contract["base_runtime"] == "platformer" else project_data.get("platformer_project")
     if platformer_project is not None and (contract["base_runtime"] == "platformer" or is_mixed_runtime):
         platformer_project = project_with_generated_asset_includes(platformer_project)
         platformer_project = project_with_mixed_save_config(platformer_project)
         platformer_header = "platformer_project_data.hpp" if is_mixed_runtime else project_header
-        write_text_if_changed(output_dir / platformer_header,
-            timed_export_step(timings, "scene_data.platformer", emit_platformer_project_data_header, platformer_project, asset_report, base_dir),
-            encoding="utf-8",
-        )
+        runtime_cache.emit("platformer", output_dir / platformer_header, platformer_project,
+                           emit_platformer_project_data_header, asset_report, base_dir)
 
     isometric_project = contract["project"] if contract["base_runtime"] == "isometric" else project_data.get("isometric_project")
     if isometric_project is not None and (contract["base_runtime"] == "isometric" or is_mixed_runtime):
         isometric_project = project_with_generated_asset_includes(isometric_project)
         isometric_project = project_with_mixed_save_config(isometric_project)
         isometric_header = "isometric_project_data.hpp" if is_mixed_runtime else project_header
-        write_text_if_changed(output_dir / isometric_header,
-            timed_export_step(timings, "scene_data.isometric", emit_isometric_project_data_header, isometric_project, asset_report, base_dir, output_dir, project_data.get('asset_pack', {}).get('assets', [])),
-            encoding="utf-8",
-        )
+        source_assets = (asset_pack or {}).get("assets", [])
+        runtime_cache.emit("isometric", output_dir / isometric_header, isometric_project,
+                           emit_isometric_project_data_header, asset_report, base_dir, output_dir, source_assets,
+                           extra_inputs=source_assets)
 
     dungeon_crawler_project = contract["project"] if contract["base_runtime"] == "dungeon_crawler" else project_data.get("dungeon_crawler_project")
     if dungeon_crawler_project is not None and (contract["base_runtime"] == "dungeon_crawler" or is_mixed_runtime):
         dungeon_crawler_project = project_with_generated_asset_includes(dungeon_crawler_project)
         dungeon_crawler_project = project_with_mixed_save_config(dungeon_crawler_project)
         dungeon_crawler_header = "dungeon_crawler_project_data.hpp" if is_mixed_runtime else project_header
-        write_text_if_changed(output_dir / dungeon_crawler_header,
-            timed_export_step(timings, "scene_data.dungeon_crawler", emit_dungeon_crawler_project_data_header, dungeon_crawler_project, asset_report, base_dir),
-            encoding="utf-8",
-        )
+        runtime_cache.emit("dungeon_crawler", output_dir / dungeon_crawler_header, dungeon_crawler_project,
+                           emit_dungeon_crawler_project_data_header, asset_report, base_dir)
 
     racing_project = contract["project"] if contract["base_runtime"] == "racing" else project_data.get("racing_project")
     if racing_project is not None and (contract["base_runtime"] == "racing" or is_mixed_runtime):
         racing_project = project_with_generated_asset_includes(racing_project, include_all_pack_assets=False)
         racing_project = project_with_mixed_save_config(racing_project)
         racing_header = "racing_project_data.hpp" if is_mixed_runtime else project_header
-        write_text_if_changed(output_dir / racing_header,
-            timed_export_step(timings, "scene_data.racing", emit_racing_project_data_header, racing_project, asset_report, base_dir),
-            encoding="utf-8",
-        )
+        runtime_cache.emit("racing", output_dir / racing_header, racing_project,
+                           emit_racing_project_data_header, asset_report, base_dir)
 
     battle_rpg_project = contract["project"] if contract["base_runtime"] == "battle_rpg" else project_data.get("battle_rpg_project")
     if battle_rpg_project is not None and (contract["base_runtime"] == "battle_rpg" or is_mixed_runtime):
         battle_rpg_project = project_with_generated_asset_includes(battle_rpg_project)
         battle_rpg_project = project_with_mixed_save_config(battle_rpg_project)
         battle_rpg_header = "battle_rpg_project_data.hpp" if is_mixed_runtime else project_header
-        write_text_if_changed(output_dir / battle_rpg_header,
-            timed_export_step(timings, "scene_data.battle_rpg", emit_battle_rpg_project_data_header, battle_rpg_project, asset_report, base_dir),
-            encoding="utf-8",
-        )
+        runtime_cache.emit("battle_rpg", output_dir / battle_rpg_header, battle_rpg_project,
+                           emit_battle_rpg_project_data_header, asset_report, base_dir)
 
     luta_project = contract["project"] if contract["base_runtime"] == "luta" else project_data.get("luta_project")
     if luta_project is not None and (contract["base_runtime"] == "luta" or is_mixed_runtime):
         luta_project = project_with_generated_asset_includes(luta_project)
         luta_project = project_with_mixed_save_config(luta_project)
         luta_header = "luta_project_data.hpp" if is_mixed_runtime else project_header
-        write_text_if_changed(output_dir / luta_header,
-            timed_export_step(timings, "scene_data.luta", emit_luta_project_data_header, luta_project, asset_report, base_dir),
-            encoding="utf-8",
-        )
+        runtime_cache.emit("luta", output_dir / luta_header, luta_project,
+                           emit_luta_project_data_header, asset_report, base_dir)
 
     if is_mixed_runtime:
         write_text_if_changed(output_dir / project_header,
@@ -21951,60 +22078,48 @@ def emit_export_project(project_data, base_dir, output_dir, timings=None):
         visual_novel_project = project_with_generated_asset_includes(visual_novel_project)
         visual_novel_project = project_with_mixed_save_config(visual_novel_project)
         visual_novel_header = "visual_novel_project_data.hpp" if is_mixed_runtime else project_header
-        write_text_if_changed(output_dir / visual_novel_header,
-            timed_export_step(timings, "scene_data.visual_novel", emit_visual_novel_project_data_header, visual_novel_project, asset_report),
-            encoding="utf-8",
-        )
+        runtime_cache.emit("visual_novel", output_dir / visual_novel_header, visual_novel_project,
+                           emit_visual_novel_project_data_header, asset_report)
 
     point_click_project = contract["project"] if contract["base_runtime"] == "point_click" else project_data.get("point_click_project")
     if point_click_project is not None and (contract["base_runtime"] == "point_click" or is_mixed_runtime):
         point_click_project = project_with_generated_asset_includes(point_click_project)
         point_click_project = project_with_mixed_save_config(point_click_project)
         point_click_header = "point_click_project_data.hpp" if is_mixed_runtime else project_header
-        write_text_if_changed(output_dir / point_click_header,
-            timed_export_step(timings, "scene_data.point_click", emit_point_click_project_data_header, point_click_project, asset_report, base_dir),
-            encoding="utf-8",
-        )
+        runtime_cache.emit("point_click", output_dir / point_click_header, point_click_project,
+                           emit_point_click_project_data_header, asset_report, base_dir)
 
     shmup_project = contract["project"] if contract["base_runtime"] == "shmup" else project_data.get("shmup_project")
     if shmup_project is not None and (contract["base_runtime"] == "shmup" or is_mixed_runtime):
         shmup_project = project_with_generated_asset_includes(shmup_project)
         shmup_project = project_with_mixed_save_config(shmup_project)
         shmup_header = "shmup_project_data.hpp" if is_mixed_runtime else project_header
-        write_text_if_changed(output_dir / shmup_header,
-            timed_export_step(timings, "scene_data.shmup", emit_shmup_project_data_header, shmup_project, asset_report, base_dir),
-            encoding="utf-8",
-        )
+        runtime_cache.emit("shmup", output_dir / shmup_header, shmup_project,
+                           emit_shmup_project_data_header, asset_report, base_dir)
 
     menu_project = contract["project"] if contract["base_runtime"] == "menu" else project_data.get("menu_project")
     if menu_project is not None and (contract["base_runtime"] == "menu" or is_mixed_runtime):
         menu_project = project_with_generated_asset_includes(menu_project, include_all_pack_assets=False)
         menu_project = project_with_mixed_save_config(menu_project)
         menu_header = "menu_project_data.hpp" if is_mixed_runtime else project_header
-        write_text_if_changed(output_dir / menu_header,
-            timed_export_step(timings, "scene_data.menu", emit_menu_project_data_header, menu_project, asset_report),
-            encoding="utf-8",
-        )
+        runtime_cache.emit("menu", output_dir / menu_header, menu_project,
+                           emit_menu_project_data_header, asset_report)
 
     cutscene_project = contract["project"] if contract["base_runtime"] == "cutscene" else project_data.get("cutscene_project")
     if cutscene_project is not None and (contract["base_runtime"] == "cutscene" or is_mixed_runtime):
         cutscene_project = project_with_generated_asset_includes(cutscene_project)
         cutscene_project = project_with_mixed_save_config(cutscene_project)
         cutscene_header = "cutscene_project_data.hpp" if is_mixed_runtime else project_header
-        write_text_if_changed(output_dir / cutscene_header,
-            timed_export_step(timings, "scene_data.cutscene", emit_cutscene_project_data_header, cutscene_project, asset_report),
-            encoding="utf-8",
-        )
+        runtime_cache.emit("cutscene", output_dir / cutscene_header, cutscene_project,
+                           emit_cutscene_project_data_header, asset_report)
 
     world_map_project = contract["project"] if contract["base_runtime"] == "world_map" else project_data.get("world_map_project")
     if world_map_project is not None and (contract["base_runtime"] == "world_map" or is_mixed_runtime):
         world_map_project = project_with_generated_asset_includes(world_map_project, include_all_pack_assets=False)
         world_map_project = project_with_mixed_save_config(world_map_project)
         world_map_header = "world_map_project_data.hpp" if is_mixed_runtime else project_header
-        write_text_if_changed(output_dir / world_map_header,
-            timed_export_step(timings, "scene_data.world_map", emit_world_map_project_data_header, world_map_project, asset_report),
-            encoding="utf-8",
-        )
+        runtime_cache.emit("world_map", output_dir / world_map_header, world_map_project,
+                           emit_world_map_project_data_header, asset_report)
 
     if contract["project"] is None:
         raise SystemExit(f"{contract['block']} precisa ser informado para kind {contract['profile']}")
@@ -22078,6 +22193,7 @@ def emit_export_project(project_data, base_dir, output_dir, timings=None):
         json.dumps(manifest, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
+    runtime_cache.save()
     return asset_report, True
 
 
