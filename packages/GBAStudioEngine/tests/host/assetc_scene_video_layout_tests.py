@@ -186,7 +186,9 @@ class NativeSceneVideoLayoutTests(unittest.TestCase):
         self.assertIn("DIALOGUE_TILE_BLANK = 896", hw)
         self.assertIn("(1024u - DIALOGUE_TILE_BLANK) * 16u", hw)
         paged = (ROOT / "engine/include/gbs/paged_background.hpp").read_text()
-        self.assertIn("paged_background_slot_count = 31 * 21", paged)
+        self.assertIn("tiles[paged_background_slot_count * 64]", paged)
+        window = (ROOT / "engine/include/gbs/world_map_journey.hpp").read_text()
+        self.assertIn("paged_background_slot_count = 31 * 21", window)
 
     def test_aligned_bg_hud_text_does_not_reserve_obj_text(self):
         ui = {"hud_active_layout_id": "hud", "hud_layouts": [{"id": "hud", "mode": "advanced", "components": [
