@@ -6,17 +6,19 @@ export const marketCases = ['entry-to-plant', 'exit-before-cargo', 'guard-after-
 // Timings measured on native free movement from the Observatory checkpoint.
 // Diagonal D-pad chords move along a single axis of the collision grid.
 const toCargo = [
-  ['up_left', 27], ['up_right', 232], ['down_right', 182], ['up_right', 80],
-  ['down_right', 310], ['down_left', 17], ['down_right', 40], ['down_left', 58], ['idle', 8]
+  ['up_left', 8], ['down_left', 8], ['up_left', 16], ['up_right', 197],
+  ['down_right', 144], ['up_right', 64], ['down_right', 246], ['down_left', 16],
+  ['down_right', 32], ['down_left', 50], ['idle', 8]
 ];
 const cargoToPassage = [
-  ['up_left', 37], ['up_right', 17], ['up_left', 81], ['up_right', 39],
-  ['up_left', 164], ['up_right', 21], ['up_left', 103], ['up_right', 292],
-  ['down_right', 39], ['up_right', 61], ['idle', 8]
+  ['up_left', 31], ['up_right', 16], ['up_left', 64], ['up_right', 32],
+  ['up_left', 130], ['up_right', 16], ['up_left', 86], ['up_right', 228],
+  ['down_right', 32], ['up_right', 48], ['idle', 8]
 ];
 const toLockedExit = [
-  ['up_left', 27], ['up_right', 232], ['down_right', 140], ['up_right', 379],
-  ['down_right', 61], ['up_right', 59], ['idle', 8]
+  ['up_left', 8], ['down_left', 8], ['up_left', 16], ['up_right', 197],
+  ['down_right', 112], ['up_right', 294], ['down_right', 48], ['up_right', 50],
+  ['idle', 8]
 ];
 
 export function marketContract(contract) {
