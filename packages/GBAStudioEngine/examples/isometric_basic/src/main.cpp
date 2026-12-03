@@ -3205,10 +3205,6 @@ bool render_indexed_viewport(const gbs::IsometricRoomData& room, const gbs::IsoC
 }
 
 bool render_paged_isometric_viewport(const gbs::IsoBakedComposition& surface, int x, int y) {
-    // A fast follow-camera jump can queue more dirty tiles than one VBlank
-    // uploads. Those transfers still reference our mutable ring buffers: drain
-    // them before recycling slots, even after the first viewport was loaded.
-    while (gbs::dma_vblank_queue_count() != 0) gbs::wait_vblank();
     const bool initial_upload = !iso_paged_window.initialized;
     // The room-entry/load path resets this window. While its tile footprint
     // remains resident, pixel scrolling needs no dirty-slot scan or upload.
@@ -3219,7 +3215,11 @@ bool render_paged_isometric_viewport(const gbs::IsoBakedComposition& surface, in
         gbs::set_bg_scroll(gbs::BackgroundLayer::BG3, x & 255, y & 255);
         return true;
     }
-    bool dirty[gbs::iso_paged_background_slots] {};
+    // A fast follow-camera jump can queue more dirty tiles than one VBlank
+    // uploads. Those transfers still reference our mutable ring buffers: drain
+    // them before recycling slots, even after the first viewport was loaded.
+    while (gbs::dma_vblank_queue_count() != 0) gbs::wait_vblank();
+    gbs::PagedBackgroundDirtySlots dirty;
     int count = 0;
     // The indexed renderer is inactive here. Reuse its foreground scratch for
     // the final 51 slots instead of allocating another cache in mixed EWRAM.
@@ -3230,16 +3230,15 @@ bool render_paged_isometric_viewport(const gbs::IsoBakedComposition& surface, in
     if (!gbs::update_iso_paged_surface(surface, iso_paged_window, x, y, iso_surface_map, iso_foreground_map,
         [&](int slot, const uint8_t* pixels) {
             __builtin_memcpy(slot_pixels(slot), pixels, 64);
-            dirty[slot] = true;
+            dirty.mark(slot);
             ++count;
         })) return false;
     // Batch adjacent slots: enqueueing hundreds of single tiles would exhaust
     // the VBlank DMA queue during the first viewport upload.
-    for (int slot = 0; slot < gbs::iso_paged_background_slots;) {
-        if (!dirty[slot]) { ++slot; continue; }
-        const int first = slot;
+    for (int slot = dirty.next(0); slot < gbs::iso_paged_background_slots; slot = dirty.next(slot)) {
+        const int first = slot++;
         const int limit = first < 600 ? 600 : gbs::iso_paged_background_slots;
-        while (slot < limit && dirty[slot]) ++slot;
+        while (slot < limit && dirty.contains(slot)) ++slot;
         if (!gbs::load_bg_tiles_at_character_base({slot_pixels(first), static_cast<uint16_t>(slot - first),
             static_cast<uint16_t>(first), false, gbs::ColorDepth::Bpp8}, 0)) return false;
     }
@@ -3673,7 +3672,9 @@ void render_isometric_runtime(const gbs::RuntimeFrameContext& context) {
         }
         gbs::render_event_background_scale(event_state);
         gbs::render_visual_effects(visual_effects);
-        gbs::hide_all_sprites();
+        const bool has_authored_hud = gbastudio_dialogue_ui::has_hud_scene_binding(project.rooms[current_room].name);
+        if (has_authored_hud) gbs::hide_world_sprites();
+        else gbs::hide_all_sprites();
         size_t draw_count = gbs::build_iso_draw_list(
             actors,
             actor_count,
@@ -3820,8 +3821,7 @@ void render_isometric_runtime(const gbs::RuntimeFrameContext& context) {
         }
         // UI on BG0 must cover world sprites, including the lower dialogue box.
         // Equal OBJ/BG priorities put OBJ in front on GBA hardware.
-        if (dialogue.visible || tactical_presentation_active ||
-            gbastudio_dialogue_ui::has_hud_scene_binding(project.rooms[current_room].name)) {
+        if (dialogue.visible || tactical_presentation_active || has_authored_hud) {
             gbs::set_bg_priority(gbs::BackgroundLayer::BG0, 0);
             for (size_t index = 0; index < draw_count; ++index) {
                 if (tactical_presentation_active && tactical_presentation->compact_hud) draw_items[index].priority = 3;
@@ -3837,7 +3837,7 @@ void render_isometric_runtime(const gbs::RuntimeFrameContext& context) {
         );
         // A scene preset is drawn through the shared HUD renderer; the
         // tactical presentation retains its own layer when no preset exists.
-        if (gbastudio_dialogue_ui::has_hud_scene_binding(project.rooms[current_room].name)) {
+        if (has_authored_hud) {
             gbs::draw_hud(hud);
         }
         gbs::draw_dialogue(dialogue);

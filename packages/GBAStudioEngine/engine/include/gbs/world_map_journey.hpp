@@ -34,6 +34,28 @@ inline bool tick_world_map_journey(WorldMapJourney& journey) {
 
 // A regular BG keeps 31x21 visible tiles in VRAM. The atlas and its 16-bit
 // source indices remain in ROM; slots are reused only after leaving the view.
+constexpr int paged_background_slot_count = 31 * 21;
+
+struct PagedBackgroundDirtySlots {
+    void mark(int slot) { words[slot / 32] |= 1u << (slot % 32); }
+
+    bool contains(int slot) const { return (words[slot / 32] & (1u << (slot % 32))) != 0; }
+
+    int next(int first) const {
+        int word = first / 32;
+        uint32_t mask = ~0u << (first % 32);
+        for (; word < word_count; ++word, mask = ~0u) {
+            const uint32_t dirty = words[word] & mask;
+            if (dirty != 0) return word * 32 + __builtin_ctz(dirty);
+        }
+        return paged_background_slot_count;
+    }
+
+private:
+    static constexpr int word_count = (paged_background_slot_count + 31) / 32;
+    uint32_t words[word_count] {};
+};
+
 struct PagedBackgroundWindow {
     int tile_x = 0;
     int tile_y = 0;
@@ -45,11 +67,30 @@ void update_paged_background_window(PagedBackgroundWindow& window, int camera_x,
     const int left = camera_x / 8;
     const int top = camera_y / 8;
     if (window.initialized && left == window.tile_x && top == window.tile_y) return;
-    for (int y = top; y < top + 21; ++y) {
-        for (int x = left; x < left + 31; ++x) {
-            if (window.initialized && x >= window.tile_x && x < window.tile_x + 31 &&
-                y >= window.tile_y && y < window.tile_y + 21) continue;
-            upload(x, y, (y % 21) * 31 + x % 31);
+    constexpr int columns = 31;
+    constexpr int rows = 21;
+    const int right = left + columns;
+    const int overlap_left = left > window.tile_x ? left : window.tile_x;
+    const int old_right = window.tile_x + columns;
+    const int overlap_right = right < old_right ? right : old_right;
+    const bool horizontal_overlap = window.initialized && overlap_left < overlap_right;
+    // Skip the resident rectangle as a span. Only the newly exposed rows
+    // and columns need a callback, in the same row-major order as a refill.
+    for (int y = top; y < top + rows; ++y) {
+        const int row_slot = (y % rows) * columns;
+        auto upload_span = [&](int first, int last) {
+            if (first == last) return;
+            int column = first % columns;
+            for (int x = first; x < last; ++x) {
+                upload(x, y, row_slot + column);
+                if (++column == columns) column = 0;
+            }
+        };
+        if (horizontal_overlap && y >= window.tile_y && y < window.tile_y + rows) {
+            upload_span(left, overlap_left);
+            upload_span(overlap_right, right);
+        } else {
+            upload_span(left, right);
         }
     }
     window = {left, top, true};

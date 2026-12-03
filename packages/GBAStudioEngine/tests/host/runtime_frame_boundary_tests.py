@@ -354,7 +354,8 @@ enum {ButtonSelect};
 struct Menu {bool visible = false;};
 struct Dialogue {bool visible = true;};
 struct Hud {};
-void draw_debug_overlay(bool) {} void hide_all_sprites() {} void clear_event_text() {}
+void draw_debug_overlay(bool) {} void hide_all_sprites() {} void hide_world_sprites() {}
+void clear_event_text() {}
 void draw_hud(const Hud&) {paint(15, 6, 2, 2, 3);}
 void draw_dialogue(const Dialogue& d) {
     if (d.visible) {paint(1, 6, 9, 8, 1); paint(10, 11, 10, 3, 1); paint(1, 14, 28, 5, 1);}

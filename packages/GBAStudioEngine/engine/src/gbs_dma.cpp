@@ -251,8 +251,9 @@ size_t dma_flush_vblank_queue_budget(DmaChannel channel, size_t max_bytes) {
     size_t flushed = 0;
     size_t flushed_bytes = 0;
     size_t remaining_bytes = max_bytes;
-    while (vblank_queue_count > 0) {
-        DmaTransfer& pending = vblank_queue[0];
+    size_t completed = 0;
+    while (completed < vblank_queue_count) {
+        DmaTransfer& pending = vblank_queue[completed];
         const size_t unit_bytes = static_cast<size_t>(pending.width);
         const size_t flush_units = remaining_bytes / unit_bytes;
         if (flush_units == 0) {
@@ -279,12 +280,16 @@ size_t dma_flush_vblank_queue_budget(DmaChannel channel, size_t max_bytes) {
             pending.units -= units;
             continue;
         }
-        for (size_t index = 1; index < vblank_queue_count; ++index) {
-            vblank_queue[index - 1] = vblank_queue[index];
+        ++completed;
+    }
+    // A streamed column can enqueue one transfer per tile. Compact only
+    // once per VBlank, leaving any partially uploaded transfer at the front.
+    if (completed > 0) {
+        vblank_queue_count -= completed;
+        for (size_t index = 0; index < vblank_queue_count; ++index) {
+            vblank_queue[index] = vblank_queue[index + completed];
         }
-        --vblank_queue_count;
-        ++fence_completed;
-        vblank_queue[vblank_queue_count] = DmaTransfer {};
+        fence_completed += static_cast<uint32_t>(completed);
     }
     vblank_queue_flushed += static_cast<uint32_t>(flushed);
     vblank_queue_flushed_bytes += static_cast<uint32_t>(flushed_bytes);

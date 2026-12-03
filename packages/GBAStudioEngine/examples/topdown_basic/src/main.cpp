@@ -1085,13 +1085,13 @@ gbs::Vec2i update_paged_room_background(gbs::Vec2i camera_position) {
     if (changed > 128) {
         gbs::load_bg_tiles_at_character_base(gbs::TileAsset {paged_background.tiles,
             gbs::paged_background_slot_count, 0, false, gbs::ColorDepth::Bpp8}, 0);
-    } else {
+    } else if (changed > 0) {
         // Coalesce adjacent dirty slots; never exhaust the bounded DMA queue
         // with one transfer per tile on a diagonal step or camera jump.
-        for (int slot = 0; slot < gbs::paged_background_slot_count;) {
-            if (!paged_background.dirty[slot]) { ++slot; continue; }
-            const int first = slot;
-            while (slot < gbs::paged_background_slot_count && paged_background.dirty[slot]) ++slot;
+        for (int slot = paged_background.dirty.next(0); slot < gbs::paged_background_slot_count;
+             slot = paged_background.dirty.next(slot)) {
+            const int first = slot++;
+            while (slot < gbs::paged_background_slot_count && paged_background.dirty.contains(slot)) ++slot;
             gbs::load_bg_tiles_at_character_base(gbs::TileAsset {paged_background.tiles + first * 64,
                 static_cast<uint16_t>(slot - first), static_cast<uint16_t>(first), false, gbs::ColorDepth::Bpp8}, 0);
         }
@@ -3820,7 +3820,8 @@ void render_topdown_runtime(const gbs::RuntimeFrameContext& context) {
         if (!show_debug_overlay) {
             gbs::draw_debug_overlay(false);
         }
-        gbs::hide_all_sprites();
+        if (pause_menu.visible) gbs::hide_all_sprites();
+        else gbs::hide_world_sprites();
         gbs::clear_event_text();
         // Clear the closed menu before drawing the HUD and dialogue that may
         // occupy the same BG0 tiles. An open menu is drawn last, on top.
