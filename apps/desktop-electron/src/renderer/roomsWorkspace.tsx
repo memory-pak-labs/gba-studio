@@ -10,6 +10,7 @@ import {sceneInterfaceImage} from "../shared/sceneInterfaceImage";
 import type { MenuTextInputPart } from "../shared/menuTextInputLayout";
 import { MenuTextInputOverlay } from "./MenuTextInputOverlay";
 import { InteractiveObjectsInspector } from "./InteractiveObjectsInspector";
+import { LockedDoorPrefabExport, LockedDoorPrefabImporter } from "./LockedDoorPrefabImporter";
 import { PointClickTargetInspector } from "./PointClickTargetInspector";
 import { prefabUpdateImpact } from "../shared/projectPrefabs";
 import { MapStatesInspector } from "./MapStatesInspector";
@@ -473,7 +474,7 @@ interface RoomsWorkspaceProps {
   onCreatePrefabFromEntity?(kind: ProjectPrefabKind, entityID: string): void;
   onInstantiatePrefab?(kind: ProjectPrefabKind, prefabID: string, placement: ProjectPrefabPlacement): void;
   onResetPrefabOverrides?(kind: ProjectPrefabKind, entityID: string): void;
-  onApplyInteractiveObjects?(data: GBAProjectData): void;
+  onApplyPrefabProjectData?(data: GBAProjectData): void;
   onUpdatePrefab?(kind: ProjectPrefabKind, prefabID: string, fields: Record<string, unknown>): void;
 }
 
@@ -7366,7 +7367,7 @@ export function RoomsWorkspace({
   onCreatePrefabFromEntity,
   onInstantiatePrefab,
   onUpdatePrefab,
-  onApplyInteractiveObjects,
+  onApplyPrefabProjectData,
   onResetPrefabOverrides
 }: RoomsWorkspaceProps): React.ReactElement {
   const ui = useStudioUiText();
@@ -9811,7 +9812,11 @@ export function RoomsWorkspace({
           ) : null}
           {navigatorTab === "prefabs" ? (
           <section className="editor-rail-section prefabs-section" aria-label={ui("Pre-fabricados")}>
-            {projectData && onApplyInteractiveObjects ? <InteractiveObjectsInspector data={projectData} onApply={onApplyInteractiveObjects} /> : null}
+            {projectData && onApplyPrefabProjectData ? <>
+              <LockedDoorPrefabImporter data={projectData} placement={prefabPlacement}
+                rooms={presentation.rooms} sprites={presentation.options.actorSpriteSheets} onApply={onApplyPrefabProjectData} />
+              <InteractiveObjectsInspector data={projectData} onApply={onApplyPrefabProjectData} />
+            </> : null}
             <label className="editor-project-search-field">
               <Search aria-hidden="true" size={16} />
               <input type="search" aria-label={ui("Buscar")} placeholder={ui("Buscar")} value={prefabQuery} onChange={event => setPrefabQuery(event.currentTarget.value)} />
@@ -9866,6 +9871,7 @@ export function RoomsWorkspace({
                       </summary>
                       <div className="editor-prefab-fields">
                         <PrefabAuthoringNote prefab={prefab} />
+                        <LockedDoorPrefabExport recipe={prefab.portableLockedDoor} />
                         <PrefabInstanceImpact data={projectData!} kind="actor" prefab={prefab} onReset={onResetPrefabOverrides} />
                         <label>
                           <span>{ui("Nome")}</span>

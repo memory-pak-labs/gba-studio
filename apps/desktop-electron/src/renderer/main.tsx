@@ -3641,7 +3641,7 @@ function App(): React.ReactElement {
               onCreatePrefabFromEntity={createPrefabFromEntity}
               onInstantiatePrefab={instantiatePrefab}
               onUpdatePrefab={updatePrefab}
-              onApplyInteractiveObjects={data => updateProjectData(data)}
+              onApplyPrefabProjectData={data => updateProjectData(data)}
               onResetPrefabOverrides={(kind, entityID) => updateProjectData(clearProjectPrefabOverrides(session.project.data, kind, entityID))}
               onPlaceRoomEntity={placeRoomEntity}
               onCreateTrigger={createTrigger}
