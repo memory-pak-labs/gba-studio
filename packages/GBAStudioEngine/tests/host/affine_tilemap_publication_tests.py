@@ -13,16 +13,19 @@ commit_end=source.index('static void commit_shadow_bg_scroll(',commit_start)
 commit=source[commit_start:commit_end]
 mode_start=source.index('void gbs_hw_set_display_mode(')
 mode=source[mode_start:source.index('void gbs_hw_set_affine_bg_wrap(',mode_start)]
+mask_modes=source[source.index('enum { HBLANK_WINDOW_OFF'):source.index('typedef union {',source.index('enum { HBLANK_WINDOW_OFF'))]
+mask_colors=source[source.index('static uint16_t window_mask_colors[2];'):source.index('static volatile uint8_t hblank_dma_active_mask;')]
 fallback_start=source.index('void gbs_hw_set_render_handoff_fallback(')
 fallback=source[fallback_start:source.index('void gbs_hw_flush_vram_writes(',fallback_start)]
-wait_start=source.index('void gbs_hw_wait_vblank(')
+publish_start=source.index('static size_t publish_video_frame(int vblank_irq_enabled) {')
+wait_start=source.index('size_t gbs_hw_wait_vblank(',publish_start)
 wait_end=source.index('{',wait_start)+1
 depth=1
 while depth:
     if source[wait_end]=='{':depth+=1
     elif source[wait_end]=='}':depth-=1
     wait_end+=1
-wait=source[wait_start:wait_end]
+wait=source[publish_start:wait_end]
 backdrop_start=source.index('void gbs_hw_set_backdrop(')
 backdrop=source[backdrop_start:source.index('uint16_t gbs_hw_get_backdrop(',backdrop_start)]
 palette_start=source.index('void gbs_hw_load_bg_palette(')
@@ -61,6 +64,9 @@ uint16_t fake_palette[256]{}, fake_control=0, fake_ie=1, fake_status=8, fake_vco
 uint16_t shadow_bg_enabled_bits=0x500;
 uint8_t render_publication_blocked=0, render_handoff_fallback_active=0;
 uint8_t affine_hblank_enabled=0, affine_hblank_frame_ready=0;
+uint16_t render_handoff_cover_rgb555=0;
+uint8_t window1_hblank_active=0, pending_window1_hblank_enabled=0, window1_hblank_active_buffer=0;
+''' + mask_modes + mask_colors + r'''
 #define MEM_PALETTE fake_palette
 #define REG_BLDCNT fake_control
 #define REG_BLDALPHA fake_control
@@ -71,7 +77,15 @@ uint8_t affine_hblank_enabled=0, affine_hblank_frame_ready=0;
 #define REG_VCOUNT fake_vcount
 uint32_t frame_vblank_irq_ticks=0,frame_vblank_work_ticks=0;
 uint32_t gbs_hw_frame_counter_ticks() { return 0; }
-void gbs_bios_vblank_intr_wait() {}
+static size_t publish_video_frame(int vblank_irq_enabled);
+volatile uint8_t video_frame_ready=0;
+volatile size_t frame_dma_queue_flushed=0;
+void gbs_bios_vblank_intr_wait() {
+ assert(video_frame_ready);
+ video_frame_ready=0;
+ frame_dma_queue_flushed=publish_video_frame(1);
+}
+size_t gbs_hw_flush_frame_dma() { return 0; }
 void commit_shadow_bg_controls() {}
 void commit_shadow_oam() {}
 void commit_shadow_bg_scroll() {}
@@ -79,7 +93,7 @@ void commit_hblank_bg_scroll() {}
 void commit_pcm_stream_block() {}
 void gbs_audio_vblank_update() {}
 constexpr uint8_t GBS_RASTER_BACKDROP = 2;
-uint8_t scene_raster_overrides = 0, scanline_frame_ready = 0;
+uint8_t scene_raster_overrides = 0;
 void release_scene_raster_overrides() { assert(scene_raster_overrides == 0); }
 void commit_shadow_affine_transforms() {}
 void commit_scene_raster_frame() {}
@@ -160,6 +174,21 @@ int main() {
  const uint16_t new_palette[]={0x3456};
  gbs_hw_set_render_handoff_fallback();gbs_hw_load_bg_palette(new_palette,0,1);gbs_hw_wait_vblank();
  assert(fake_palette[0]==0x3456); // a staged image palette supersedes the previous scene color
+ window_mask_colors[0]=0x021f;
+ window1_hblank_active=HBLANK_TRANSITION_MASK;
+ gbs_hw_set_render_handoff_fallback();
+ assert(fake_palette[0]==0x021f);
+ window1_hblank_active=HBLANK_WINDOW_OFF;
+ gbs_hw_set_render_handoff_fallback(); // the destination runtime reinitializes video
+ gbs_hw_set_backdrop(0x1000);
+ const uint16_t next_palette[]={0x2468,0x3210};
+ gbs_hw_load_bg_palette(next_palette,0,2);
+ assert(fake_palette[0]==0x021f && fake_palette[1]==0x3210);
+ gbs_hw_wait_vblank();
+ assert(fake_palette[0]==0x2468);
+ gbs_hw_set_render_handoff_fallback();
+ assert(fake_palette[0]==0);
+
  test_paged_affine_publication();
 
 

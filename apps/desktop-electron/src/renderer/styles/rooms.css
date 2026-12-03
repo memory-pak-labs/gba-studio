@@ -6710,6 +6710,12 @@ body.room-scene-map-card-dragging .room-stage-card-frame.is-dragging {
   color: var(--studio-color-text-secondary);
 }
 
+.room-connection-cover-color input {
+  box-sizing: border-box;
+  cursor: pointer;
+  width: 100%;
+}
+
 .room-connection-transition-toggle {
   align-items: center;
   display: flex;

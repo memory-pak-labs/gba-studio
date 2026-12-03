@@ -1297,6 +1297,23 @@ as instâncias afetadas. Edições de instância registram `prefabOverrides`, qu
 prevalecem durante sincronização. Plataforma ativada move o ator por evento;
 transporte automático do jogador não é uma capacidade adicionada por esse preset.
 
+### Importar uma porta com chave entre projetos
+
+Em **Editor → Pré-fabricados → Importar prefab**, use **Baixar modelo de porta com
+chave** para obter um arquivo `.gba-prefab.json`. Você também pode exportar o
+modelo de uma porta importada pela biblioteca de pré-fabricados.
+
+Em um projeto com duas cenas de Aventura, selecione a cena de origem e o tile
+da porta. Abra o arquivo, escolha a cena de destino, o sprite local da porta
+e os tiles de chegada e coleta da chave. **Adicionar porta e chave** cria um
+ator com evento de interação e um gatilho de coleta única. Escolha um tile
+livre de chegada e use a arte do cenário para marcar o ponto de coleta.
+
+O arquivo guarda o nome da porta, o nome da chave e a fala exibida quando
+ela está trancada. Cada importação cria seu próprio item e variável de
+coleta. O jogador conserva a chave ao atravessar. O destino e o sprite
+pertencem ao projeto que recebe o prefab.
+
 Em Testes e diagnóstico, a gravação de entradas captura o estado completo do
 Player em uma fronteira de frame: CPU, RAM (incluindo variáveis, flags,
 inventário e geradores aleatórios) e SRAM. Pode ser armada antes de abrir o

@@ -206,7 +206,8 @@ enum class VisualEffectKind : uint8_t {
     Pull = 8,
     Mask = 9,
     ColorFade = 10,
-    Fade = 11
+    Fade = 11,
+    AnimatedMask = 12
 };
 
 enum class VisualEffectTarget : uint8_t {

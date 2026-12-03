@@ -10578,6 +10578,7 @@ def event_visual_effect(command):
             "mask": 9,
             "color_fade": 10,
             "fade": 11,
+            "animated_mask": 12,
         },
         0,
     )
@@ -21194,6 +21195,46 @@ def mixed_runtime_scene_entries(project_data, normalized, runtime_dispatch):
     return entries
 
 
+def emit_transition_masks(output, masks, variants=None):
+    if not isinstance(masks, list) or not 1 <= len(masks) <= 100:
+        raise SystemExit("transition_masks precisa conter de 1 a 100 máscaras")
+    output.append("#define GBS_MIXED_HAS_ANIMATED_MASKS 1")
+    for index, frames in enumerate(masks):
+        if not isinstance(frames, list) or not 2 <= len(frames) <= 60:
+            raise SystemExit("Cada máscara animada precisa de 2 a 60 quadros")
+        output.append(f"constexpr uint32_t transition_mask_{index}[] = {{")
+        for frame in frames:
+            if not isinstance(frame, list) or len(frame) != 161 or frame[-1] != 0:
+                raise SystemExit("Cada quadro de máscara precisa de 160 linhas e um sentinela zero")
+            for row in frame:
+                if type(row) is not int or not 0 <= row <= 0xFFFFFFFF:
+                    raise SystemExit("Linha inválida na máscara animada")
+                first, second = row & 0xFFFF, row >> 16
+                if any(span and not 0 <= (span >> 8) < (span & 255) <= 240 for span in (first, second)):
+                    raise SystemExit("Abertura fora da tela na máscara animada")
+            for start in range(0, len(frame), 8):
+                output.append("    " + ", ".join(f"0x{row:08X}u" for row in frame[start:start + 8]) + ",")
+        if frames[0][:160] != [240] * 160 or any(frames[-1]):
+            raise SystemExit("A máscara precisa começar aberta e terminar em preto")
+        output.append("};")
+    output.append("constexpr gbs::SceneTransitionMask transition_masks[] = {")
+    if variants is None:
+        for index, frames in enumerate(masks):
+            output.append(f"    {{transition_mask_{index}, {len(frames)}}},")
+    else:
+        if not isinstance(variants, list) or not 1 <= len(variants) <= 100:
+            raise SystemExit("transition_mask_variants precisa conter de 1 a 100 combinações")
+        for variant in variants:
+            index = variant.get("mask_index") if isinstance(variant, dict) else None
+            color = variant.get("cover_rgb555") if isinstance(variant, dict) else None
+            if type(index) is not int or not 0 <= index < len(masks):
+                raise SystemExit("A combinação de cor referencia uma máscara de transição ausente")
+            if type(color) is not int or not 0 <= color <= 0x7FFF:
+                raise SystemExit("Cor RGB555 inválida na máscara de transição")
+            output.append(f"    {{transition_mask_{index}, {len(masks[index])}, 0x{color:04X}}},")
+    output.append("};")
+
+
 def emit_mixed_project_data_header(project_data):
     if not isinstance(project_data, dict):
         raise SystemExit("project_data precisa ser objeto para kind mixed")
@@ -21238,6 +21279,7 @@ def emit_mixed_project_data_header(project_data):
         "",
         '#include "gbs/runtime.hpp"',
         '#include "gbs/save.hpp"',
+        '#include "gbs/visual_effects.hpp"',
         "",
         f"#define GBS_MIXED_HAS_TOPDOWN {1 if 'topdown' in normalized else 0}",
         f"#define GBS_MIXED_HAS_PLATFORMER {1 if 'platformer' in normalized else 0}",
@@ -21266,6 +21308,8 @@ def emit_mixed_project_data_header(project_data):
         "    initial_scene",
         "};",
     ]
+    if "transition_masks" in project_data or "transition_mask_variants" in project_data:
+        emit_transition_masks(output, project_data.get("transition_masks"), project_data.get("transition_mask_variants"))
     emit_save_config(output, save)
     output.extend([
         "inline gbs::LinkSession runtime_link_session {};",

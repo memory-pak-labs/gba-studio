@@ -1,6 +1,6 @@
 import { isLargeAffineSource, pagedAffineSceneIssue } from "../shared/affineScene.js";
 import { isSfxInstanceAudio, isSfxInstanceVerb, parseSfxInstanceCommand } from "../shared/sfxInstanceCommands.js";
-import { hasSceneRasterEffects, hasSceneScanlineControls, normalizeSceneRasterEffects, sceneRasterEffectIssues } from "../shared/sceneRasterEffects.js";
+import { hasSceneRasterEffects, hasSceneScanlineControls, normalizeSceneRasterEffects, rgb555, sceneRasterEffectIssues } from "../shared/sceneRasterEffects.js";
 import { projectAudioMixingRate, requireAudioMixingRate } from "../shared/audioMixing.js";
 import { projectCartridgeRumbleProfile, type CartridgeRumbleProfile } from "../shared/cartridgeRumble.js";
 import { isPcmAudio } from "../shared/audioPcm.js";
@@ -2351,6 +2351,8 @@ export interface EngineExportProjectContract {
   capability_manifest: EngineExportCapabilityManifest;
   hardware_contract: GbaHardwareContract;
   scene_contracts: EngineExportSceneContract[];
+  transition_masks?: number[][][];
+  transition_mask_variants?: { mask_index: number; cover_rgb555: number }[];
   palette_families?: EngineExportPaletteFamily[];
   template_dir: string;
   entry: "main.cpp";
@@ -3367,9 +3369,33 @@ function mixedRuntimeKindsForRooms(rooms: Record<string, unknown>[]): MixedRunti
     .filter((kind): kind is MixedRuntimeKind => MIXED_RUNTIME_KINDS.has(kind));
 }
 
-function usesMixedRuntimeDispatcher(rooms: Record<string, unknown>[]): boolean {
+function transitionMaskConnections(data: GBAProjectData): ReturnType<typeof normalizeSceneTransition>[] {
+  const links = child(data, "editorState")?.scenaConnections;
+  return Array.isArray(links) ? links.filter(isRecord).map((link) => normalizeSceneTransition(link.transition))
+    .filter((transition) => transition.style === "animated-mask" && transition.durationFrames > 0) : [];
+}
+
+function transitionMaskIds(data: GBAProjectData): string[] {
+  return memoizeEngineExport(data, "transition-mask-ids", () => [...new Set(transitionMaskConnections(data).map((transition) => {
+    if (!transition.maskId) throw new Error("Selecione um GIF para a máscara animada da conexão.");
+    return transition.maskId;
+  }))]);
+}
+
+function transitionMaskVariants(data: GBAProjectData) {
+  return memoizeEngineExport(data, "transition-mask-variants", () => {
+    const ids = transitionMaskIds(data);
+    const variants = transitionMaskConnections(data).map(transition => ({
+      mask_index: ids.indexOf(transition.maskId ?? ""),
+      cover_rgb555: rgb555(transition.coverColor ?? "#000000")
+    }));
+    return [...new Map(variants.map(variant => [`${variant.mask_index}:${variant.cover_rgb555}`, variant])).values()];
+  });
+}
+
+function usesMixedRuntimeDispatcher(rooms: Record<string, unknown>[], animatedTransitions = false): boolean {
   const allKinds = Array.from(new Set(rooms.map((room) => resolveSceneRuntimeExport(roomSceneType(room)).kind)));
-  return allKinds.length > 1 && allKinds.every((kind) => MIXED_RUNTIME_KINDS.has(kind));
+  return (allKinds.length > 1 || (allKinds.length > 0 && animatedTransitions)) && allKinds.every((kind) => MIXED_RUNTIME_KINDS.has(kind));
 }
 
 function assertSingleRomRuntimeTransitions(
@@ -4293,7 +4319,7 @@ function sceneWarpCommand(
   const animatedHandoff = transition && sceneTransitionUsesVisualEffect(transition);
   // Only these adapters consume EventState.current_room as a local warp.
   // The others use the shared dispatcher when the exported project includes it.
-  if (targetKind === currentKind && (!usesMixedRuntimeDispatcher(projectRooms(data)) ||
+  if (targetKind === currentKind && (!usesMixedRuntimeDispatcher(projectRooms(data), transitionMaskConnections(data).length > 0) ||
     (!animatedHandoff && ["topdown", "platformer", "isometric"].includes(currentKind)))) {
     return { op: "warp", room: targetRoom, x: position.x, y: position.y };
   }
@@ -4430,11 +4456,11 @@ function sceneRouteTransitionCommands(
 function wrapSceneConnectionTransition(
   connection: Record<string, unknown>,
   script: EngineExportProjectEventCommand[] | undefined,
-  projectSettings?: unknown
+  data: GBAProjectData
 ): EngineExportProjectEventCommand[] {
   const transition = Object.hasOwn(connection, "transition")
     ? normalizeSceneTransition(connection.transition)
-    : sceneTransitionFromProjectSettings(isRecord(projectSettings) ? projectSettings.transitions : undefined);
+    : sceneTransitionFromProjectSettings(child(data, "settings")?.transitions);
   const body = script ?? [];
   if (!sceneTransitionUsesVisualEffect(transition)) return body;
   if (body.some((command) => command.op === "fade_in" || command.op === "fade_out" || command.op === "visual_effect")) return body;
@@ -4443,12 +4469,20 @@ function wrapSceneConnectionTransition(
   // `crossfade` deliberately uses the GBA-safe two-phase palette blend until
   // a dual-scene framebuffer is available in the engine.
   const visualEffect = transition.style === "fade" ? "fade" : sceneTransitionVisualEffect(transition);
+  let intensity = 100;
+  if (visualEffect === "animated_mask") {
+    const maskIndex = transitionMaskIds(data).indexOf(transition.maskId ?? "");
+    const color = rgb555(transition.coverColor ?? "#000000");
+    intensity = transitionMaskVariants(data).findIndex(variant =>
+      variant.mask_index === maskIndex && variant.cover_rgb555 === color
+    ) + 1;
+  }
   const phaseCommand = (phase: SceneTransitionPhase): EngineExportProjectEventCommand => ({
     op: "visual_effect",
     effect: visualEffect ?? "clear",
     layer: "all",
     frames: transition.durationFrames,
-    intensity: 100,
+    intensity,
     phase
   });
 
@@ -4487,7 +4521,7 @@ function sceneConnectionEventSteps(
     const marker: EngineExportProjectEventCommand = { op: "wait", frames: 0 };
     // Expand before compiling conditions so their jump offsets include the
     // effect. A blocked passage must not cover the screen.
-    return wrapSceneConnectionTransition(connection, [marker], data.settings)
+    return wrapSceneConnectionTransition(connection, [marker], data)
       .map(command => command === marker ? step : effectStep(command));
   });
 }
@@ -4957,6 +4991,7 @@ function compileEventStep(
       const effect = operand.trim().toLowerCase();
       const layer = (parts[2] ?? "all").trim().toLowerCase();
       const supportedEffects = new Set([
+        "animated_mask",
         "clear",
         "color_fade",
         "fade",
@@ -6410,7 +6445,7 @@ function buildTopdownRooms(
           : localWarp
             ? [localWarp]
             : connectionScript;
-        const script = wrapSceneConnectionTransition(connection, rawScript, data.settings);
+        const script = wrapSceneConnectionTransition(connection, rawScript, data);
         return [{
           area: gbaTopdownAreaToPixels(exitArea),
           target_room: crossRuntime ? index : targetRoomIndex,
@@ -7036,7 +7071,7 @@ function buildPlatformerRooms(
         const rawScript = connectionScript?.some((command) => command.op === "warp" || command.op === "warp_runtime")
           ? connectionScript
           : [...(connectionScript ?? []), warp];
-        const script = wrapSceneConnectionTransition(connection, rawScript, data.settings);
+        const script = wrapSceneConnectionTransition(connection, rawScript, data);
         return [{ area: platformerAreaToRoomPixels(exitArea, width, height), on_enter: script }];
       });
       roomData.triggers = [...(roomData.triggers ?? []), ...connectionTriggers];
@@ -7537,7 +7572,7 @@ function buildIsometricRooms(
         const rawScript = connectionScript?.some((command) => command.op === "warp" || command.op === "warp_runtime")
           ? connectionScript
           : [...(connectionScript ?? []), warp];
-        const script = wrapSceneConnectionTransition(connection, rawScript, data.settings);
+        const script = wrapSceneConnectionTransition(connection, rawScript, data);
             return [{ area: exitArea, on_interact: script }];
           })
         ];
@@ -11048,7 +11083,18 @@ function buildEngineExportProjectContractUncached(
   const rooms = projectRooms(data);
   const resolution = resolveSceneRuntimeExport(startRoomSceneType(data, rooms));
   const selectedKind = resolution.kind;
-  const isMixedRuntime = usesMixedRuntimeDispatcher(rooms);
+  const maskIds = transitionMaskIds(data);
+  const maskVariants = transitionMaskVariants(data);
+  if (maskVariants.length > 100) throw new Error("O projeto aceita até 100 combinações de máscara e cor de transição.");
+  const usesColoredMasks = maskVariants.some(variant => variant.cover_rgb555 !== 0);
+  const isMixedRuntime = usesMixedRuntimeDispatcher(rooms, maskIds.length > 0);
+  if (maskIds.length && !isMixedRuntime) throw new Error("Este tipo de cena não admite máscara animada.");
+  const transitionMasks = maskIds.map((id) => {
+    const asset = projectArray(data, "assets").find((item) => item.id === id);
+    const rows = child(asset, "metadata")?.transitionMaskRows;
+    if (!Array.isArray(rows)) throw new Error("Uma máscara animada da conexão está ausente. Importe o GIF novamente.");
+    return rows as number[][];
+  });
   const mixedRuntimeKinds = mixedRuntimeKindsForRooms(rooms);
   const kind: EngineExportProjectContract["kind"] = isMixedRuntime ? "mixed" : selectedKind;
   assertSingleRomRuntimeTransitions(data, rooms, selectedKind);
@@ -11482,6 +11528,8 @@ function buildEngineExportProjectContractUncached(
       ? { structural_fixture: exportCompleteProjectFixtureManifest(options.structuralFixture) }
       : {}),
     scene_contracts: sceneContracts,
+    ...(transitionMasks.length ? { transition_masks: transitionMasks } : {}),
+    ...(usesColoredMasks ? { transition_mask_variants: maskVariants } : {}),
     ...(palettePack ? {
       palette_families: palettePack.families.map((family) => ({
         id: family.id,
@@ -11515,7 +11563,11 @@ function buildEngineExportProjectContractUncached(
     },
     requires: {
       engine_pack: `>=${enginePackVersion}`,
-      features: Array.from(new Set(features))
+      features: Array.from(new Set([
+        ...features,
+        ...(transitionMasks.length ? ["animated_scene_transition"] : []),
+        ...(usesColoredMasks ? ["animated_scene_transition_color"] : [])
+      ]))
     },
     ...(isMixedRuntime
       ? {

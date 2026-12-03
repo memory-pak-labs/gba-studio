@@ -215,7 +215,10 @@ function durationFramesFromCentiseconds(delayCentiseconds: number): number {
   return Math.max(1, Math.round((effectiveDelay / 100) * 60));
 }
 
-export function decodeGifAnimation(bytes: Uint8Array): DecodedGifAnimation {
+export function decodeGifAnimation(
+  bytes: Uint8Array,
+  limits?: { width: number; height: number; maxFrames: number }
+): DecodedGifAnimation {
   if (bytes.length < 13 || (new TextDecoder().decode(bytes.slice(0, 6)) !== "GIF87a" && new TextDecoder().decode(bytes.slice(0, 6)) !== "GIF89a")) {
     throw new Error("Selecione um arquivo GIF válido.");
   }
@@ -225,6 +228,9 @@ export function decodeGifAnimation(bytes: Uint8Array): DecodedGifAnimation {
   const width = reader.readUInt16LE();
   const height = reader.readUInt16LE();
   if (width <= 0 || height <= 0 || width > 1024 || height > 1024) throw new Error("O GIF possui dimensões inválidas.");
+  if (limits && (width !== limits.width || height !== limits.height)) {
+    throw new Error(`A máscara de transição precisa ter ${limits.width} × ${limits.height} px.`);
+  }
   const packed = reader.readByte();
   reader.readByte();
   reader.readByte();
@@ -259,6 +265,9 @@ export function decodeGifAnimation(bytes: Uint8Array): DecodedGifAnimation {
 
     const left = reader.readUInt16LE();
     const top = reader.readUInt16LE();
+    if (limits && frames.length >= limits.maxFrames) {
+      throw new Error(`A máscara aceita até ${limits.maxFrames} quadros.`);
+    }
     const frameWidth = reader.readUInt16LE();
     const frameHeight = reader.readUInt16LE();
     const imagePacked = reader.readByte();

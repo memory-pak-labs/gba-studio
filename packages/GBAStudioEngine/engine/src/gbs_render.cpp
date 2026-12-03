@@ -1338,6 +1338,12 @@ bool set_hblank_window1(const uint16_t* bounds, size_t count) {
     return true;
 }
 
+bool set_hblank_mask(const uint32_t* rows, size_t count, uint16_t cover_rgb555) {
+    if (rows == nullptr || count != 161) return false;
+    gbs_hw_start_hblank_mask(rows, cover_rgb555);
+    return true;
+}
+
 void disable_hblank_window1() {
     gbs_hw_disable_hblank_window1();
 }

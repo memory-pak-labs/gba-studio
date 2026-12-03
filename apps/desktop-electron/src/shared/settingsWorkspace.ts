@@ -1207,7 +1207,7 @@ function editableFieldOptions(sectionID: SettingsSectionID, key: string, data: G
     ];
   }
   if (sectionID === "transitions" && key === "style") {
-    return SCENE_TRANSITION_STYLES.map((style) => ({ value: style, label: sceneTransitionDisplayName(style) }));
+    return SCENE_TRANSITION_STYLES.filter((style) => style !== "animated-mask").map((style) => ({ value: style, label: sceneTransitionDisplayName(style) }));
   }
   if (sectionID === "visualNovel" && key === "nextSceneIndex") {
     return [{ value: -1, label: "Sequencial" }, ...sceneReferenceOptions(data, "visualNovel")];

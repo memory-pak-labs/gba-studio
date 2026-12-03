@@ -21,6 +21,15 @@ describe("scene transition config", () => {
     });
   });
 
+  it("keeps a valid RGB color only on animated masks", () => {
+    expect(normalizeSceneTransition({ style: "animated-mask", coverColor: "#DA8028" })).toMatchObject({
+      coverColor: "#da8028"
+    });
+    expect(normalizeSceneTransition({ style: "animated-mask", coverColor: "blue" })).not.toHaveProperty("coverColor");
+    expect(normalizeSceneTransition({ style: "animated-mask" })).not.toHaveProperty("coverColor");
+    expect(normalizeSceneTransition({ style: "fade", coverColor: "#da8028" })).not.toHaveProperty("coverColor");
+  });
+
   it("only activates a fade when the style, duration and direction make it observable", () => {
     expect(sceneTransitionUsesFade({ ...DEFAULT_SCENE_TRANSITION_CONFIG, style: "cut" })).toBe(false);
     expect(sceneTransitionUsesFade({ ...DEFAULT_SCENE_TRANSITION_CONFIG, style: "fade", durationFrames: 0 })).toBe(false);

@@ -44,7 +44,7 @@ void gbs_hw_reset_scene_raster(void);
 void gbs_hw_set_hblank_dispatch_required(int required);
 
 void gbs_hw_init(void);
-void gbs_hw_wait_vblank(void);
+size_t gbs_hw_wait_vblank(void);
 typedef struct {
     uint32_t dma_bytes;
     uint32_t dma_transfers;
@@ -178,6 +178,7 @@ void gbs_hw_hdma_stop(int channel);
 void gbs_hw_start_hblank_bg_scroll(int layer, const int16_t* offsets);
 void gbs_hw_start_hblank_window1(const uint16_t* bounds);
 void gbs_hw_disable_hblank_window1(void);
+void gbs_hw_start_hblank_mask(const uint32_t* rows, uint16_t cover_rgb555);
 void gbs_hw_disable_hblank_effects(void);
 void gbs_hw_start_hblank_affine(int layer, const uint32_t* words);
 uint32_t* gbs_hw_hblank_affine_buffer(void);
@@ -210,6 +211,7 @@ void gbs_hw_sio_close(void);
 void gbs_hw_flush_vram_writes(void);
 bool gbs_hw_enqueue_vblank_dma16(const void* source, volatile void* destination, uint32_t halfwords);
 size_t gbs_hw_flush_vblank_dma_queue(int channel);
+size_t gbs_hw_flush_frame_dma(void);
 
 #ifdef __cplusplus
 }

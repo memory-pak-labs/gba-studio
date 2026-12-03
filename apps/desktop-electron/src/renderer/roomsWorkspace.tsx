@@ -10,6 +10,7 @@ import {sceneInterfaceImage} from "../shared/sceneInterfaceImage";
 import type { MenuTextInputPart } from "../shared/menuTextInputLayout";
 import { MenuTextInputOverlay } from "./MenuTextInputOverlay";
 import { InteractiveObjectsInspector } from "./InteractiveObjectsInspector";
+import { LockedDoorPrefabExport, LockedDoorPrefabImporter } from "./LockedDoorPrefabImporter";
 import { PointClickTargetInspector } from "./PointClickTargetInspector";
 import { prefabUpdateImpact } from "../shared/projectPrefabs";
 import { MapStatesInspector } from "./MapStatesInspector";
@@ -413,6 +414,7 @@ interface RoomsWorkspaceProps {
     historyGroupID?: string
   ): number | null | void;
   onRemoveRoomConnection(connectionIndex: number): void;
+  onImportTransitionMask?(connectionIndex: number): Promise<void>;
   onUpdateRoomConnection(connectionIndex: number, fields: UpdateRoomConnectionFields, historyGroupID?: string): void;
   onUpdateRoomEntity(kind: RoomsWorkspaceEntityKind, entityID: string, fields: UpdateRoomEntityFields, historyGroupID?: string): void;
   onPlaceRoomEntity(kind: RoomsWorkspaceEntityKind, entityID: string, options: PlaceRoomEntityInRoomOptions, historyGroupID?: string): void;
@@ -472,7 +474,7 @@ interface RoomsWorkspaceProps {
   onCreatePrefabFromEntity?(kind: ProjectPrefabKind, entityID: string): void;
   onInstantiatePrefab?(kind: ProjectPrefabKind, prefabID: string, placement: ProjectPrefabPlacement): void;
   onResetPrefabOverrides?(kind: ProjectPrefabKind, entityID: string): void;
-  onApplyInteractiveObjects?(data: GBAProjectData): void;
+  onApplyPrefabProjectData?(data: GBAProjectData): void;
   onUpdatePrefab?(kind: ProjectPrefabKind, prefabID: string, fields: Record<string, unknown>): void;
 }
 
@@ -3176,7 +3178,9 @@ function roomConnectionInspector(
   onCreateEventReference: RoomsWorkspaceProps["onCreateEventReference"],
   onUpdateRoomConnection: RoomsWorkspaceProps["onUpdateRoomConnection"],
   onRemoveRoomConnection: RoomsWorkspaceProps["onRemoveRoomConnection"],
-  activeTab: RoomInspectorTabID
+  activeTab: RoomInspectorTabID,
+  maskAssets: Array<{id: string; name: string}>,
+  importMask?: RoomsWorkspaceProps["onImportTransitionMask"]
 ): React.ReactElement {
   const fromRoom = presentation.rooms.find((room) => room.name === connection.from);
   const toRoom = presentation.rooms.find((room) => room.name === connection.to);
@@ -3252,8 +3256,34 @@ function roomConnectionInspector(
               <option value={SCENE_TRANSITION_STYLES[4]}>{ui("Mosaico")}</option>
               <option value={SCENE_TRANSITION_STYLES[5]}>{ui("Deslize lateral")}</option>
               <option value={SCENE_TRANSITION_STYLES[6]}>{ui("Crossfade de paleta")}</option>
+              <option value="animated-mask">{ui("Máscara animada")}</option>
             </select>
           </label>
+          {connection.transition.style === "animated-mask" ? (
+            <>
+              <label>
+                <span>{ui("Máscara GIF")}</span>
+                <select
+                  aria-label={ui("Máscara GIF")}
+                  value={connection.transition.maskId ?? ""}
+                  onChange={(event) => onUpdateRoomConnection(connection.index, { transition: { maskId: event.currentTarget.value } })}
+                >
+                  <option value="">{ui("Selecione uma máscara")}</option>
+                  {maskAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
+                </select>
+              </label>
+              {importMask ? <button type="button" onClick={() => void importMask(connection.index)}>{ui("Importar máscara GIF")}</button> : null}
+              <label className="room-connection-cover-color">
+                <span>{ui("Cor da cobertura")}</span>
+                <input
+                  type="color"
+                  value={connection.transition.coverColor ?? "#000000"}
+                  onChange={(event) => onUpdateRoomConnection(connection.index, { transition: { coverColor: event.currentTarget.value } })}
+                />
+              </label>
+              <p className="muted">{ui("GIF de 240 × 160 px, com até duas aberturas por linha. Comece transparente e termine em preto. Use Executar ROM para ver a máscara.")}</p>
+            </>
+          ) : null}
           <label>
             <span>{ui("Duração (frames)")}</span>
             <input
@@ -3273,7 +3303,7 @@ function roomConnectionInspector(
             <input
               aria-label={ui("Aplicar fade ao sair")}
               checked={connection.transition.fadeOut}
-              disabled={connection.transition.style === "cut"}
+              disabled={connection.transition.style === "cut" || connection.transition.style === "animated-mask"}
               onChange={(event) => onUpdateRoomConnection(connection.index, { transition: { fadeOut: event.currentTarget.checked } })}
               type="checkbox"
             />
@@ -3283,7 +3313,7 @@ function roomConnectionInspector(
             <input
               aria-label={ui("Aplicar fade ao entrar")}
               checked={connection.transition.fadeIn}
-              disabled={connection.transition.style === "cut"}
+              disabled={connection.transition.style === "cut" || connection.transition.style === "animated-mask"}
               onChange={(event) => onUpdateRoomConnection(connection.index, { transition: { fadeIn: event.currentTarget.checked } })}
               type="checkbox"
             />
@@ -7283,6 +7313,7 @@ export function RoomsWorkspace({
   onSetHeightLevel,
   onCreateRoomConnection,
   onCreateRoomWarpConnection,
+  onImportTransitionMask,
   onRemoveRoomConnection,
   onUpdateRoomConnection,
   onUpdateRoomEntity,
@@ -7336,7 +7367,7 @@ export function RoomsWorkspace({
   onCreatePrefabFromEntity,
   onInstantiatePrefab,
   onUpdatePrefab,
-  onApplyInteractiveObjects,
+  onApplyPrefabProjectData,
   onResetPrefabOverrides
 }: RoomsWorkspaceProps): React.ReactElement {
   const ui = useStudioUiText();
@@ -9781,7 +9812,11 @@ export function RoomsWorkspace({
           ) : null}
           {navigatorTab === "prefabs" ? (
           <section className="editor-rail-section prefabs-section" aria-label={ui("Pre-fabricados")}>
-            {projectData && onApplyInteractiveObjects ? <InteractiveObjectsInspector data={projectData} onApply={onApplyInteractiveObjects} /> : null}
+            {projectData && onApplyPrefabProjectData ? <>
+              <LockedDoorPrefabImporter data={projectData} placement={prefabPlacement}
+                rooms={presentation.rooms} sprites={presentation.options.actorSpriteSheets} onApply={onApplyPrefabProjectData} />
+              <InteractiveObjectsInspector data={projectData} onApply={onApplyPrefabProjectData} />
+            </> : null}
             <label className="editor-project-search-field">
               <Search aria-hidden="true" size={16} />
               <input type="search" aria-label={ui("Buscar")} placeholder={ui("Buscar")} value={prefabQuery} onChange={event => setPrefabQuery(event.currentTarget.value)} />
@@ -9836,6 +9871,7 @@ export function RoomsWorkspace({
                       </summary>
                       <div className="editor-prefab-fields">
                         <PrefabAuthoringNote prefab={prefab} />
+                        <LockedDoorPrefabExport recipe={prefab.portableLockedDoor} />
                         <PrefabInstanceImpact data={projectData!} kind="actor" prefab={prefab} onReset={onResetPrefabOverrides} />
                         <label>
                           <span>{ui("Nome")}</span>
@@ -10791,7 +10827,15 @@ export function RoomsWorkspace({
                   onCreateEventReference,
                   onUpdateRoomConnection,
                   removeSelectedConnection,
-                  activeInspectorTab ?? "connection"
+                  activeInspectorTab ?? "connection",
+                  (Array.isArray(projectData?.assets) ? projectData.assets : []).flatMap((asset) => {
+                    if (!asset || typeof asset !== "object" || Array.isArray(asset)) return [];
+                    const { id, name, metadata } = asset as Record<string, unknown>;
+                    return typeof id === "string" && typeof name === "string" &&
+                      metadata && typeof metadata === "object" &&
+                      "transitionMaskRows" in metadata ? [{ id, name }] : [];
+                  }),
+                  onImportTransitionMask
                 )
               ) : inspectorContext.kind === "paint" ? (
                 <RoomPaintPaletteInspector
