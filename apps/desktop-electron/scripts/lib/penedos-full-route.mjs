@@ -53,8 +53,9 @@ export function createPenedosFullRoute(common, contract, eventVariables, platfor
   hold('idle', 50);
   const middle = crossGap(51, 90);
   hold('right', 24);
-  // Release R before the last raised platform so the approach can reach the exit below it.
-  const east = crossGap(22, 100);
+  // Land short of the exit trigger so the route can verify the landing
+  // and the checkpoint before walking into the transition.
+  const east = crossGap(18, 100);
   const exit = hold('right', 22);
   hold('idle', 120);
 
@@ -68,7 +69,7 @@ export function createPenedosFullRoute(common, contract, eventVariables, platfor
     eventVariables: { ...eventVariables, platformerMotion },
     sequence,
     destination: {
-      runtimeKind: 5, currentRoom: warehouse, afterFrame: exit.end,
+      runtimeKind: 5, currentRoom: warehouse, afterFrame: exit.start,
       objective: { variable: mapNode.required_variable, equals: mapNode.required_value }
     },
     movementChecks: [
@@ -79,7 +80,7 @@ export function createPenedosFullRoute(common, contract, eventVariables, platfor
     ],
     stateChecks: [
       glideCheck('entry-glide', { start: firstGlideStart, end: firstGlideEnd }),
-      variable('beacon-retained', checkpoint, beaconFrame, exit.end, 1),
+      variable('beacon-retained', checkpoint, beaconFrame, exit.start, 1),
       sample('down-uses-ladder', 'onLadder', descend.start, descend.end, 1),
       sample('up-uses-ladder', 'onLadder', climb.start, climb.end, 1),
       glideCheck('west-gap-glide', west.glide),
@@ -88,7 +89,7 @@ export function createPenedosFullRoute(common, contract, eventVariables, platfor
       sample('middle-gap-cleared', 'x', middle.landing.start, middle.landing.end, 728, 780, 'end'),
       glideCheck('east-gap-glide', east.glide),
       sample('east-gap-cleared', 'x', east.landing.start, east.landing.end, 900, 935, 'end'),
-      variable('health-preserved-through-crossing', health, 0, exit.end, 3)
+      variable('health-preserved-through-crossing', health, 0, exit.start, 3)
     ]
   });
 }
