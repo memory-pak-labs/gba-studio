@@ -6,6 +6,17 @@ export const ROOM_SCALE_PROFILES = [
 
 export type RoomScaleProfileID = typeof ROOM_SCALE_PROFILES[number]["id"];
 
+const PLATFORMER_SCALE_PROFILES = [
+  { id: "wide", label: "Percurso amplo", height: 24 },
+  { id: "adventure", label: "Aventura lateral", height: 32 },
+  { id: "close", label: "Ação próxima", height: 40 }
+] as const;
+
+export function scaleProfilesForSceneType(sceneType: string): readonly { id: RoomScaleProfileID; label: string; height: number }[] {
+  if (sceneType === "platformer") return PLATFORMER_SCALE_PROFILES;
+  return sceneType === "topdown" ? ROOM_SCALE_PROFILES : [];
+}
+
 export function normalizeRoomScaleProfile(value: unknown): RoomScaleProfileID | null {
   return ROOM_SCALE_PROFILES.find(profile => profile.id === value)?.id ?? null;
 }

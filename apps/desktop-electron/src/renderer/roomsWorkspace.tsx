@@ -120,7 +120,7 @@ import type { AssetPackVideoBudgetReport } from "../shared/assetPackVideoBudget.
 import { SceneVideoBudgetPanel } from "./SceneVideoBudgetPanel.js";
 import { projectEventReferenceOptions, type ProjectReferenceOption } from "../shared/projectReferenceOptions";
 import { normalizeRoomInspectorTab, roomInspectorTabs, type RoomInspectorContextKind, type RoomInspectorTabID } from "../shared/roomInspectorTabs";
-import { gbaActorSpriteRoomPlacementFromFrame, gbaActorSpriteRoomPlacementPercent } from "../shared/gbaRendering";
+import { gbaActorSpriteRoomPlacementFromFrame, gbaActorSpriteRoomPlacementPercent, resolveGbaActorSpriteFrame } from "../shared/gbaRendering";
 import {
   compileIsometricRoomTiles,
   deriveIsometricGeometryContract,
@@ -161,8 +161,8 @@ import { ProjectReferencePicker, WorkspaceEmptyState } from "./studioUi";
 import { HudPreviewSnapshot } from "./hudPreviewSnapshot";
 import { EditorPopover } from "./EditorPopover";
 import { RoomInspectorNavigation } from "./RoomInspectorNavigation";
-import type { RoomScaleProfileID } from "../shared/roomScaleProfiles";
-import { TopdownScalePreview } from "./TopdownScalePreview";
+import { scaleProfilesForSceneType, type RoomScaleProfileID } from "../shared/roomScaleProfiles";
+import { RoomScalePreview } from "./RoomScalePreview";
 import { FocusScenePreviewPanel } from "./FocusScenePreviewPanel";
 import { RoomEditorCanvasControls, RoomEditorSecondaryToolbar } from "./RoomEditorSecondaryToolbar";
 import { HudSceneInspector } from "./HudSceneInspector";
@@ -216,7 +216,7 @@ import {
 } from "../shared/roomEditorShortcuts";
 import { resolveDungeonCrawlerFeatureRuntime } from "../shared/sceneFeatureModules";
 import { buildScenePreflightReport } from "../shared/scenePreflight";
-import { normalizeBattleRpgSceneConfig, normalizeDungeonCrawlerSceneConfig, normalizeIsometricSceneConfig, normalizeRacingSceneConfig, normalizeSceneRuntime, normalizeShmupSceneConfig, resolveSceneRuntime, sceneTypeProfile, type DungeonCrawlerSceneConfig, type IsometricSceneConfig, type RacingSceneConfig, type SceneFeatureRuntimeConfig } from "../shared/sceneTypeProfiles";
+import { normalizeBattleRpgSceneConfig, normalizeDungeonCrawlerSceneConfig, normalizeIsometricSceneConfig, normalizeRacingSceneConfig, normalizeSceneRuntime, normalizeShmupSceneConfig, platformerSceneConfigFromRuntime, resolveSceneRuntime, sceneTypeProfile, type DungeonCrawlerSceneConfig, type IsometricSceneConfig, type RacingSceneConfig, type SceneFeatureRuntimeConfig } from "../shared/sceneTypeProfiles";
 import {
   affineMatrixForScenePresentation,
   isLargeAffineSource,
@@ -9651,9 +9651,10 @@ export function RoomsWorkspace({
         scale={1} ariaLabel={ui("Diálogo na prévia GBA em tamanho real")} /> : null}
     </div>
   ) : null;
-  const scalePreviewPlayer = focusSceneRoom?.sceneType === "topdown"
-    ? focusedSceneEntities.find(entity => entity.isPlayer)
-    : undefined;
+  const scalePreviewPlayer = focusedSceneEntities.find(entity => entity.isPlayer);
+  const scalePreviewPlatformerConfig = focusSceneRoom?.sceneType === "platformer"
+    ? platformerSceneConfigFromRuntime(focusSceneRoom.runtime, projectData?.settings)
+    : null;
   return (
     <section className="rooms-workspace" aria-label={ui("Workspace Rooms")}>
       {roomNamePrompt ? (
@@ -10647,13 +10648,33 @@ export function RoomsWorkspace({
               ) : null}
               {focusMinimapVisible && focusSceneRoom ? <FocusScenePreviewPanel onClose={() => setFocusMinimapVisible(false)}
                 preview={renderFocusNativePreview()}
-                scale={focusSceneRoom.sceneType === "topdown" && projectData && onUpdateRoomScaleProfile
-                  ? <TopdownScalePreview
-                      key={focusSceneRoom.id}
+                scale={scaleProfilesForSceneType(focusSceneRoom.sceneType).length > 0 && projectData && onUpdateRoomScaleProfile
+                  ? <RoomScalePreview
+                      key={`${focusSceneRoom.id}:${focusSceneRoom.sceneType}`}
                       camera={focusCameraOrigin}
                       onProfileChange={profile => onUpdateRoomScaleProfile(focusSceneRoom.id, profile)}
                       palette={focusSceneRoom.objectPalette}
+                      platformer={scalePreviewPlatformerConfig ? {
+                        config: scalePreviewPlatformerConfig,
+                        map: {
+                          width: focusSceneRoom.width,
+                          height: focusSceneRoom.height,
+                          collisionTypes: focusSceneRoom.collisionTypes ?? []
+                        },
+                        resolveFrame: phase => {
+                          if (!scalePreviewPlayer?.spriteSheet) return null;
+                          const animationName = resolveActorAnimationName(presentation.options.actorAnimationVariants, {
+                            spriteSheet: scalePreviewPlayer.spriteSheet,
+                            state: phase === "rest" ? "idle" : phase === "landing" ? "land" : "jump",
+                            direction: "right"
+                          });
+                          return animationName
+                            ? resolveGbaActorSpriteFrame(projectData, { ...scalePreviewPlayer, animationName }, phase === "double" ? 1 : 0)?.frame ?? null
+                            : null;
+                        }
+                      } : undefined}
                       player={scalePreviewPlayer}
+                      sceneType={focusSceneRoom.sceneType}
                       profileID={roomScaleProfile(projectData, focusSceneRoom.id)}
                       renderScene={(hidePlayer, camera) => renderFocusNativePreview(hidePlayer, camera, false)}
                       spriteURL={resolveRoomAssetURL(projectPath, scalePreviewPlayer?.spriteSource ?? null, scalePreviewPlayer?.spriteBundledDefaultAsset)}

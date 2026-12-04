@@ -5,7 +5,8 @@ import {
   findSpriteAlphaBounds,
   normalizeRoomScaleProfile,
   roomScalePreviewDimensions,
-  ROOM_SCALE_PROFILES
+  ROOM_SCALE_PROFILES,
+  scaleProfilesForSceneType
 } from "./roomScaleProfiles.js";
 import {
   roomScaleProfile,
@@ -18,13 +19,16 @@ const project = (): GBAProjectData => ({
   scenas: [
     { id: "porto", name: "porto", sceneType: "topdown", cameraZoom: 100, width: 30, height: 20 },
     { id: "ilha", name: "ilha", sceneType: "top-down", width: 30, height: 20 },
-    { id: "plataforma", name: "plataforma", sceneType: "platformer", width: 30, height: 20 }
+    { id: "plataforma", name: "plataforma", sceneType: "Plataforma", width: 30, height: 20 },
+    { id: "menu", name: "menu", sceneType: "menu", width: 30, height: 20 }
   ]
 });
 
-describe("perfis de escala top-down", () => {
+describe("perfis de escala por tipo de cena", () => {
   it("mantém as metas em pixels nativos e valida IDs salvos", () => {
     expect(ROOM_SCALE_PROFILES.map(({ height }) => height)).toEqual([20, 32, 48]);
+    expect(scaleProfilesForSceneType("platformer").map(({ height }) => height)).toEqual([24, 32, 40]);
+    expect(scaleProfilesForSceneType("menu")).toEqual([]);
     expect(normalizeRoomScaleProfile("wide")).toBe("wide");
     expect(normalizeRoomScaleProfile("toString")).toBeNull();
   });
@@ -40,7 +44,11 @@ describe("perfis de escala top-down", () => {
     expect(roomScaleProfile(parsed, "ilha")).toBeNull();
     expect(roomScaleProfile(updateRoomScaleProfileInProject(parsed, "ilha", "wide"), "ilha")).toBe("wide");
     expect(updateRoomScaleProfileInProject(next, "porto", "close")).toBe(next);
-    expect(updateRoomScaleProfileInProject(next, "plataforma", "wide")).toBe(next);
+    const platformer = updateRoomScaleProfileInProject(next, "plataforma", "wide");
+    expect(roomScaleProfile(parseGBAProjectFile(JSON.stringify(platformer)).data, "plataforma")).toBe("wide");
+    expect(roomScaleProfile(platformer, "porto")).toBe("close");
+    expect(platformer.scenas).toEqual(next.scenas);
+    expect(updateRoomScaleProfileInProject(platformer, "menu", "wide")).toBe(platformer);
     expect(roomScaleProfile(removeRoomFromProject(next, "porto"), "porto")).toBeNull();
   });
 

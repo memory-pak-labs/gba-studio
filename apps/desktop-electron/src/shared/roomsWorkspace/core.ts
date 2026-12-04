@@ -1,4 +1,4 @@
-import { normalizeRoomScaleProfile, type RoomScaleProfileID } from "../roomScaleProfiles.js";
+import { normalizeRoomScaleProfile, scaleProfilesForSceneType, type RoomScaleProfileID } from "../roomScaleProfiles.js";
 import { mapAuthoredEventCommands } from "../authoredEventCommands.js";
 import { projectWithCompiledAdvancedTools } from "../advancedTools.js";
 import { expandEventProcedures } from "../eventProcedures.js";
@@ -3041,7 +3041,7 @@ export function updateRoomScaleProfileInProject(data: GBAProjectData, roomIDToUp
   const roomIndex = rooms.findIndex((room, index) => roomID(room, index) === roomIDToUpdate);
   if (roomIndex < 0) return data;
   const sceneType = normalizeSceneTypeId(normalizeGBASceneDocument(rooms[roomIndex], roomIndex).sceneType, "topdown");
-  if (sceneType !== "topdown") return data;
+  if (!scaleProfilesForSceneType(sceneType).length) return data;
 
   const next = cloneProjectData(data);
   const editor = ensureEditorState(next);
