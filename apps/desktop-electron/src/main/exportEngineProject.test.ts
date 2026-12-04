@@ -120,7 +120,7 @@ describe("prepareEngineProjectExport", () => {
     expect(contract.requires.features.length).toBe(new Set(contract.requires.features).size);
   });
 
-  it("exports an edited example after removing abertura and redirecting the logo to titulo", async () => {
+  it("exports an edited example after removing abertura and redirecting language selection to titulo", async () => {
     const source = await readFile(path.join(process.cwd(), "default-assets/templates/exemplo-gba/exemplo-gba.gba-project"), "utf8");
     const { data } = parseGBAProjectFile(source);
     const rooms = data.scenas as Record<string, unknown>[];
@@ -129,18 +129,32 @@ describe("prepareEngineProjectExport", () => {
     const next = removeRoomFromProject(data, String(opening.id), String(title.id));
 
     expect(next.scenas).toHaveLength(rooms.length - 1);
-    const logo = (next.events as Record<string, unknown>[]).find(event => event.name === "logo_concluir");
+    const events = next.events as Record<string, unknown>[];
+    const logo = events.find(event => event.name === "logo_concluir");
     expect(logo).toMatchObject({
-      steps: expect.arrayContaining([expect.objectContaining({ command: "change_scene titulo 0 0 down" })])
+      steps: expect.arrayContaining([expect.objectContaining({ command: "change_scene idioma_inicial 0 0 down" })])
     });
+    const selections = events.filter(event => event.roomName === "idioma_inicial" && event.name !== "idioma_inicial_ao_entrar");
+    expect(selections).toHaveLength(3);
+    for (const event of selections) {
+      expect(event).toMatchObject({
+        steps: expect.arrayContaining([expect.objectContaining({ command: "change_scene titulo 0 0 down" })])
+      });
+    }
     expect((next.actors as Record<string, unknown>[]).some(actor => actor.roomName === "abertura")).toBe(false);
     expect(data.scenas).toContain(opening);
     const contract = buildEngineExportProjectContract(next);
+    const screens = contract.menu_project!.screens;
+    const languageIndex = screens.findIndex(screen => screen.name === "idioma_inicial");
+    const titleIndex = screens.findIndex(screen => screen.name === "title");
+    expect(languageIndex).toBeGreaterThanOrEqual(0);
+    expect(titleIndex).toBeGreaterThanOrEqual(0);
     const steps = contract.cutscene_project!.scenes.find(scene => scene.name === "logo")!.steps!;
     expect(steps.at(-2)).toMatchObject({ duration_frames: 10, target_scene: -1 });
     expect(steps.at(-1)?.script).toContainEqual(expect.objectContaining({
-      op: "warp_runtime", runtime: "menu", room: 0
+      op: "warp_runtime", runtime: "menu", room: languageIndex
     }));
+    expect(screens[languageIndex]!.items.map(item => item.target_screen)).toEqual([titleIndex, titleIndex, titleIndex]);
   });
 
   it.each(["inventario", "inventario_ferramentas", "farol_interior"])(
@@ -150,7 +164,7 @@ describe("prepareEngineProjectExport", () => {
       const { data } = parseGBAProjectFile(source);
       const room = (data.scenas as Record<string, unknown>[]).find(scene => scene.name === name)!;
       const edited = removeRoomFromProject(data, String(room.id));
-      expect(edited.scenas).toHaveLength(35);
+      expect(edited.scenas).toHaveLength((data.scenas as unknown[]).length - 1);
       expect(() => buildEngineExportProjectContract(edited)).not.toThrow();
     }
   );
