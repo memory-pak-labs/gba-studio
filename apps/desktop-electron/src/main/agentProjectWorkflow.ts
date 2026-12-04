@@ -1,14 +1,17 @@
 import { createHash } from "node:crypto";
 import { mkdir, realpath, rmdir, stat } from "node:fs/promises";
 import { dirname, extname, isAbsolute, join, relative, sep } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { desktopAppDirectory } from "./desktopRuntime.js";
 import {
-  lockedDoorPlan, lockedDoorRequest, projectOutputName, sceneListInput,
+  adventureScenePlan, adventureSceneRequest, lockedDoorPlan, lockedDoorRequest, projectOutputName, sceneListInput,
+  type AdventureScenePlan, type AdventureSceneRequest,
   type AssetSearchInput, type LockedDoorPlan, type LockedDoorRequest, type SceneListInput
 } from "../shared/agentProjectContract.js";
 import { importLockedDoorPrefab, parseLockedDoorPrefab } from "../shared/lockedDoorPrefab.js";
 import { projectAssetSummaries } from "../shared/projectAssetSummaries.js";
-import type { ParsedGBAProject } from "../shared/projectFile.js";
+import type { GBAProjectData, ParsedGBAProject } from "../shared/projectFile.js";
+import { createRoomInProject } from "../shared/roomsWorkspace.js";
 import { normalizeSceneTypeId } from "../shared/sceneTypes.js";
 import { openProjectFile, saveProjectFileAtomically } from "./projectPersistence.js";
 
@@ -91,7 +94,7 @@ function sceneEntities({ project }: AgentProjectSnapshot, name: string, kind: "a
   });
 }
 
-function sceneSummary(snapshot: AgentProjectSnapshot, scene: ReturnType<typeof projectScenes>[number]) {
+function sceneSummary<T extends ReturnType<typeof projectScenes>[number]>(snapshot: AgentProjectSnapshot, scene: T) {
   return {
     ...scene,
     actorCount: sceneEntities(snapshot, scene.name, "actors").length,
@@ -135,6 +138,47 @@ export function inspectAgentScene(snapshot: AgentProjectSnapshot, sceneId: strin
     revision: snapshot.revision, scene: sceneSummary(snapshot, room),
     nextOffset: actors.nextOffset ?? triggers.nextOffset, actors: actors.entries, triggers: triggers.entries
   };
+}
+
+function prepareAdventureScene(snapshot: AgentProjectSnapshot, input: AdventureSceneRequest) {
+  const request = adventureSceneRequest.parse(input);
+  const scenes = projectScenes(snapshot);
+  if (scenes.some(scene => scene.id === request.sceneId)) {
+    throw new AgentProjectError("SCENE_CONFLICT", "Escolha um ID que ainda não esteja em uso.");
+  }
+  if (scenes.some(scene => scene.name.trim().normalize("NFC").toLowerCase() === request.name.normalize("NFC").toLowerCase())) {
+    throw new AgentProjectError("SCENE_CONFLICT", "Escolha um nome que ainda não esteja em uso.");
+  }
+
+  const updated = createRoomInProject(snapshot.project.data, {
+    id: request.sceneId, name: request.name, width: request.width, height: request.height, sceneType: "topdown"
+  });
+  const room = records(updated.scenas).find(scene => scene.id === request.sceneId);
+  if (!room) throw new AgentProjectError("SCENE_CREATION_FAILED", "O editor não conseguiu preparar a nova cena.");
+
+  const updatedSnapshot = { ...snapshot, project: { ...snapshot.project, data: updated } };
+  const player = sceneEntities(updatedSnapshot, request.name, "actors").find(actor => actor.name === room.playerActorName);
+  if (player && records(snapshot.project.data.actors).some(actor => actor.id === player.id)) {
+    throw new AgentProjectError("SCENE_CONFLICT", "O ID da cena gera um ID de jogador que já está em uso.");
+  }
+  const planInput = { version: 1 as const, operation: "create-adventure-scene" as const, revision: snapshot.revision, request };
+  const plan: AdventureScenePlan = {
+    ...planInput,
+    planId: sha256(JSON.stringify([snapshot.path, planInput])),
+    preview: {
+      scene: sceneSummary(updatedSnapshot, {
+        id: request.sceneId, name: request.name, type: "topdown" as const, width: request.width, height: request.height
+      }),
+      isStartScene: scenes.length === 0,
+      background: string(room.backgroundAssetName) || null,
+      player: player ? { id: player.id, name: player.name, x: player.x, y: player.y } : null
+    }
+  };
+  return { plan, updated };
+}
+
+export function planAdventureScene(snapshot: AgentProjectSnapshot, input: AdventureSceneRequest): AdventureScenePlan {
+  return prepareAdventureScene(snapshot, input).plan;
 }
 
 function prepareDoor(snapshot: AgentProjectSnapshot, input: LockedDoorRequest) {
@@ -226,20 +270,22 @@ export async function reserveAgentOutput(projectPath: string, outputRoot: string
   return directory;
 }
 
-export async function applyLockedDoorCopy(
+type ProjectPlan = { version: 1; revision: string; planId: string; preview: unknown };
+
+async function applyProjectCopy(
   snapshot: AgentProjectSnapshot,
-  input: LockedDoorPlan,
+  plan: ProjectPlan,
+  prepare: (current: AgentProjectSnapshot) => { plan: ProjectPlan; updated: GBAProjectData },
   outputRoot: string,
   name: string,
-  appPath = desktopAppDirectory
+  appPath: string
 ) {
-  const plan = lockedDoorPlan.parse(input);
   const current = await readAgentProject(snapshot.path);
   if (current.path !== snapshot.path || plan.revision !== current.revision) {
     throw new AgentProjectError("STALE_REVISION", "O projeto mudou desde a prévia. Gere um novo plano.");
   }
-  const { plan: expected, updated } = prepareDoor(current, plan.request);
-  if (expected.planId !== plan.planId || JSON.stringify(lockedDoorPlan.parse(expected).preview) !== JSON.stringify(plan.preview)) {
+  const { plan: expected, updated } = prepare(current);
+  if (expected.planId !== plan.planId || !isDeepStrictEqual(expected.preview, plan.preview)) {
     throw new AgentProjectError("PLAN_MISMATCH", "A prévia não corresponde ao projeto e à operação. Gere um novo plano.");
   }
   // The editor's Save As copies Assets. Project-local plugins live outside that directory.
@@ -261,4 +307,20 @@ export async function applyLockedDoorCopy(
   }
   const copy = await readAgentProject(projectPath);
   return { copyId: name, projectPath: copy.path, revision: copy.revision };
+}
+
+export async function applyAdventureSceneCopy(
+  snapshot: AgentProjectSnapshot, input: AdventureScenePlan, outputRoot: string, name: string,
+  appPath = desktopAppDirectory
+) {
+  const plan = adventureScenePlan.parse(input);
+  return applyProjectCopy(snapshot, plan, current => prepareAdventureScene(current, plan.request), outputRoot, name, appPath);
+}
+
+export async function applyLockedDoorCopy(
+  snapshot: AgentProjectSnapshot, input: LockedDoorPlan, outputRoot: string, name: string,
+  appPath = desktopAppDirectory
+) {
+  const plan = lockedDoorPlan.parse(input);
+  return applyProjectCopy(snapshot, plan, current => prepareDoor(current, plan.request), outputRoot, name, appPath);
 }

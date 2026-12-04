@@ -2,22 +2,27 @@ import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { ZodError } from "zod";
 import {
-  applyLockedDoorCopy, agentProjectFailure, AgentProjectError, findAgentAssets, inspectAgentScene,
-  listAgentScenes, planLockedDoor, readAgentProject
+  applyAdventureSceneCopy, applyLockedDoorCopy, agentProjectFailure, AgentProjectError, findAgentAssets,
+  inspectAgentScene, listAgentScenes, planAdventureScene, planLockedDoor, readAgentProject
 } from "../main/agentProjectWorkflow.js";
 import { buildAgentRom, doctorAgentEngine } from "../main/agentRomBuild.js";
-import { assetSearchInput, lockedDoorPlan, lockedDoorRequest, sceneInspectInput, sceneListInput } from "../shared/agentProjectContract.js";
+import {
+  adventureScenePlan, adventureSceneRequest, assetSearchInput, lockedDoorPlan,
+  lockedDoorRequest, sceneInspectInput, sceneListInput
+} from "../shared/agentProjectContract.js";
 
 const help = `GBA Studio CLI
   doctor [--engine-pack PATH]
   scenes --project FILE [--offset N] [--limit N]
   assets --project FILE [--query TEXT] [--kind TYPE] [--offset N] [--limit N]
   inspect-scene --project FILE --scene ID [--offset N] [--limit N]
+  plan-adventure-scene --project FILE --request JSON_FILE
+  apply-adventure-scene --project FILE --plan JSON_FILE --output-root PATH --name NAME
   plan-locked-door --project FILE --request JSON_FILE
   apply-locked-door --project FILE --plan JSON_FILE --output-root PATH --name NAME
   build-rom --project FILE --output-root PATH --name NAME [--engine-pack PATH]
 
-Os resultados são JSON em stdout. Para aplicar, forneça data da resposta de plan-locked-door.
+Os resultados são JSON em stdout. Para aplicar, forneça data da resposta do comando de plano correspondente.
 `;
 
 const options = {
@@ -39,6 +44,8 @@ const commandOptions = {
   scenes: ["project", "offset", "limit"],
   assets: ["project", "query", "kind", "offset", "limit"],
   "inspect-scene": ["project", "scene", "offset", "limit"],
+  "plan-adventure-scene": ["project", "request"],
+  "apply-adventure-scene": ["project", "plan", "output-root", "name"],
   "plan-locked-door": ["project", "request"],
   "apply-locked-door": ["project", "plan", "output-root", "name"],
   "build-rom": ["project", "output-root", "name", "engine-pack"]
@@ -74,6 +81,14 @@ async function execute(command: keyof typeof commandOptions, args: string[], app
     case "inspect-scene": {
       const { sceneId, ...page } = sceneInspectInput.parse({ ...pagination, sceneId: requireOption("scene") });
       return inspectAgentScene(snapshot, sceneId, page);
+    }
+    case "plan-adventure-scene": {
+      const request = adventureSceneRequest.parse(JSON.parse(await readFile(requireOption("request"), "utf8")));
+      return planAdventureScene(snapshot, request);
+    }
+    case "apply-adventure-scene": {
+      const plan = adventureScenePlan.parse(JSON.parse(await readFile(requireOption("plan"), "utf8")));
+      return applyAdventureSceneCopy(snapshot, plan, requireOption("output-root"), requireOption("name"), appPath);
     }
     case "plan-locked-door": {
       const request = lockedDoorRequest.parse(JSON.parse(await readFile(requireOption("request"), "utf8")));

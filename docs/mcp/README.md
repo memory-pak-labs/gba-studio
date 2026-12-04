@@ -5,7 +5,7 @@
 O GBA Studio expõe um servidor MCP local por `stdio`. O registro padrão é
 somente leitura, funciona com diferentes provedores de modelo e atende um
 projeto `.gba-project` autorizado pelo usuário. O [fluxo de agentes](AGENT-WORKFLOW.md)
-adiciona inspeção paginada, planejamento, edição em cópias e build local pela CLI e pelo MCP.
+adiciona inspeção paginada, criação de cenas, edição em cópias e build local pela CLI e pelo MCP.
 
 O processo não abre a janela do editor, não cria um servidor HTTP e não usa a
 rede. O host MCP inicia o executável do GBA Studio e troca mensagens JSON-RPC

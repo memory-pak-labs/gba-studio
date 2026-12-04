@@ -1,8 +1,8 @@
 # Fluxo de agentes do GBA Studio
 
 A CLI e o MCP local operam em projetos `.gba-project` salvos. Neste fluxo, o
-agente pode encontrar cenas e sprites, apresentar uma proposta de porta com
-chave, criar uma cópia para revisão e gerar a ROM pelo GBAStudioEngine.
+agente pode encontrar cenas e sprites, propor cenas de Aventura, conectar
+as cenas com uma porta com chave e gerar a ROM de uma cópia pelo GBAStudioEngine.
 
 ## Usar pela CLI
 
@@ -62,6 +62,27 @@ Aplique em um nome de saída novo. Abra no editor o `projectPath` retornado
 para revisar a cópia. O build retorna `romPath`, revisão, tamanho, SHA-256
 e os caminhos dos relatórios disponíveis.
 
+## Criar uma cena de Aventura
+
+Salve o pedido em `scene.json` com um ID em minúsculas, feito de letras ASCII,
+números e hífens, e um nome único no projeto. Por exemplo, use
+`{"sceneId":"oficina","name":"Oficina nova"}`. O fundo regular usa 30 × 20
+tiles por padrão. Os campos opcionais `width` e `height` permitem ampliar
+o mapa até 64 × 64 tiles. [Formatos de fundo regular no Tonc](https://gbadev.net/tonc/regbg.html)
+
+```sh
+node dist/main/cli.js plan-adventure-scene --project "$PROJECT" --request scene.json > scene-response.json
+jq -e '.data' scene-response.json > scene-plan.json
+node dist/main/cli.js apply-adventure-scene --project "$PROJECT" --plan scene-plan.json \
+  --output-root "$OUTPUT" --name revisao-cenas
+```
+
+A prévia mostra as dimensões, o fundo e o jogador definidos pelos padrões do
+editor. A primeira cena vira a inicial. Um projeto em branco mantém a cena sem
+assets de partida. No Template básico, a cena usa os recursos que o editor
+atribui automaticamente. Para fazer outra edição, informe o `projectPath`
+retornado como `--project` e escolha um novo nome de saída.
+
 ## Usar pelo MCP local
 
 Ative o MCP nos Ajustes do projeto e salve. No registro padrão gerado pelo
@@ -82,9 +103,16 @@ node dist/main/mcp.js --project "$PROJECT" --output-root "$OUTPUT" --engine-pack
 | `gbs_list_scenes` | `limit`, `offset`, `copyId` opcionais | IDs, tipos, dimensões e contagem de entidades. |
 | `gbs_find_assets` | `query`, `kind`, `limit`, `offset`, `copyId` opcionais | IDs, nomes e tipos dos assets encontrados. |
 | `gbs_inspect_scene` | `sceneId` e, opcionalmente, paginação e `copyId` | Atores, gatilhos, posições e eventos vinculados. |
-| `gbs_plan_locked_door` | `prefab` e `placement` | Prévia sem persistência e plano vinculado à revisão. |
-| `gbs_apply_locked_door` | `plan` com o conteúdo de `data` da prévia e `name` | Caminho e ID da nova cópia. |
+| `gbs_plan_adventure_scene` | `sceneId`, `name` e, opcionalmente, `width`, `height` e `copyId` | Prévia da nova cena, fundo, jogador e indicação de cena inicial. |
+| `gbs_apply_adventure_scene` | `plan` com o conteúdo de `data` da prévia, `name` e, opcionalmente, `copyId` | Caminho e ID da nova cópia. |
+| `gbs_plan_locked_door` | `prefab`, `placement` e, opcionalmente, `copyId` | Prévia sem persistência e plano vinculado à revisão. |
+| `gbs_apply_locked_door` | `plan` com o conteúdo de `data` da prévia, `name` e, opcionalmente, `copyId` | Caminho e ID da nova cópia. |
 | `gbs_build_rom` | `copyId` desta sessão e `name` para a pasta da ROM | Caminho, revisão, hash e relatórios do build. |
+
+Para encadear operações na mesma sessão, use o `copyId` retornado por uma
+aplicação como origem do próximo planejamento e da próxima aplicação. Cada
+aplicação usa um novo nome e preserva as versões anteriores. Aponte
+`gbs_build_rom` para o `copyId` da versão que deseja compilar.
 
 Use `nextOffset` até receber `null`. Os métodos novos retornam
 `structuredContent` e o mesmo JSON em `content` para clientes que leem texto.

@@ -6,7 +6,7 @@ import { lockedDoorPrefabExample } from "../shared/lockedDoorPrefab.js";
 import { buildProjectFromTemplate } from "../shared/projectTemplates.js";
 import { createRoomInProject } from "../shared/roomsWorkspace.js";
 import { openProjectFile } from "./projectPersistence.js";
-import { applyLockedDoorCopy, findAgentAssets, inspectAgentScene, listAgentScenes, planLockedDoor, readAgentProject } from "./agentProjectWorkflow.js";
+import { applyAdventureSceneCopy, applyLockedDoorCopy, findAgentAssets, inspectAgentScene, listAgentScenes, planAdventureScene, planLockedDoor, readAgentProject } from "./agentProjectWorkflow.js";
 
 const request = {
   prefab: lockedDoorPrefabExample,
@@ -85,6 +85,71 @@ describe("agent project workflow", () => {
     await writeFile(projectPath, JSON.stringify(editedData));
     await expect(applyLockedDoorCopy(await readAgentProject(projectPath), plan, outputRoot, "copy"))
       .rejects.toMatchObject({ code: "STALE_REVISION" });
+    expect(await readdir(outputRoot)).toEqual([]);
+  });
+});
+
+describe("agent Adventure scene authoring", () => {
+  const newScene = { sceneId: "warehouse", name: "Depósito novo", width: 30, height: 20 };
+
+  it("creates the first scene with the same initialization as the editor", async () => {
+    const data = buildProjectFromTemplate("blank", { name: "Oficina" });
+    await writeFile(projectPath, JSON.stringify(data));
+    const snapshot = await readAgentProject(projectPath);
+    const plan = planAdventureScene(snapshot, newScene);
+    expect(planAdventureScene(snapshot, newScene)).toEqual(plan);
+    expect(plan.preview).toMatchObject({
+      scene: { id: "warehouse", name: "Depósito novo", type: "topdown", width: 30, height: 20 },
+      isStartScene: true,
+      player: { name: "Player" }
+    });
+    expect(await readdir(outputRoot)).toEqual([]);
+
+    const result = await applyAdventureSceneCopy(snapshot, plan, outputRoot, "first");
+    const copy = await readAgentProject(result.projectPath);
+    expect(copy.project.data.settings).toMatchObject({ general: { startScene: "Depósito novo", startPlayer: "Player" } });
+    expect(inspectAgentScene(copy, "warehouse").scene).toEqual(plan.preview.scene);
+    expect(await readFile(projectPath, "utf8")).toBe(JSON.stringify(data));
+  });
+
+  it("keeps a truly empty project free of starter assets", async () => {
+    await writeFile(projectPath, JSON.stringify(buildProjectFromTemplate("empty", { name: "Do zero" })));
+    const snapshot = await readAgentProject(projectPath);
+    const plan = planAdventureScene(snapshot, { sceneId: "warehouse", name: "Depósito novo" });
+    expect(plan.preview).toMatchObject({
+      scene: { width: 30, height: 20, actorCount: 0 }, background: null, player: null, isStartScene: true
+    });
+    const result = await applyAdventureSceneCopy(snapshot, plan, outputRoot, "empty");
+    expect((await readAgentProject(result.projectPath)).project.data.assets).toEqual([]);
+  });
+
+  it("adds a scene to a copy and lets a second plan use it without changing that copy", async () => {
+    const source = await readAgentProject(projectPath);
+    const plan = planAdventureScene(source, newScene);
+    expect(plan.preview.isStartScene).toBe(false);
+    const stage = await applyAdventureSceneCopy(source, plan, outputRoot, "scenes");
+    const stageProject = await readAgentProject(stage.projectPath);
+    const door = planLockedDoor(stageProject, { ...request, placement: { ...request.placement, destinationRoomID: "warehouse" } });
+    await expect(applyLockedDoorCopy(source, door, outputRoot, "wrong")).rejects.toMatchObject({ code: "STALE_REVISION" });
+    const result = await applyLockedDoorCopy(stageProject, door, outputRoot, "with-door");
+    const final = await readAgentProject(result.projectPath);
+    expect(final.project.data.settings).toMatchObject({ general: { startScene: "Entrada" } });
+    expect(inspectAgentScene(final, "entrance").triggers).toHaveLength(1);
+    expect(inspectAgentScene(await readAgentProject(stage.projectPath), "entrance").triggers).toHaveLength(0);
+    expect(listAgentScenes(await readAgentProject(projectPath)).total).toBe(2);
+  });
+
+  it("rejects duplicate IDs and names, undersized rooms and changed plans", async () => {
+    const snapshot = await readAgentProject(projectPath);
+    expect(() => planAdventureScene(snapshot, { ...newScene, sceneId: "entrance" })).toThrow(/ID/);
+    expect(() => planAdventureScene(snapshot, { ...newScene, name: " entrada " })).toThrow(/nome/);
+    expect(() => planAdventureScene(snapshot, { ...newScene, width: 29 })).toThrow();
+    const plan = planAdventureScene(snapshot, newScene);
+    await expect(applyAdventureSceneCopy(snapshot, { ...plan, planId: "invalid" }, outputRoot, "invalid")).rejects.toThrow();
+    const altered = { ...plan, preview: { ...plan.preview, isStartScene: true } };
+    await expect(applyAdventureSceneCopy(snapshot, altered, outputRoot, "altered")).rejects.toMatchObject({ code: "PLAN_MISMATCH" });
+    await writeFile(projectPath, JSON.stringify({ ...snapshot.project.data, name: "Nome alterado" }));
+    await expect(applyAdventureSceneCopy(snapshot, plan, outputRoot, "stale")).rejects.toMatchObject({ code: "STALE_REVISION" });
     expect(await readdir(outputRoot)).toEqual([]);
   });
 });

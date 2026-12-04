@@ -1,4 +1,7 @@
 import { z } from "zod";
+import {
+  GBA_MIN_SCENE_HEIGHT_TILES, GBA_MIN_SCENE_WIDTH_TILES
+} from "../../../../packages/project-contract/src/index.js";
 
 const id = z.string().min(1).max(256);
 const coord = z.number().int().nonnegative();
@@ -33,10 +36,10 @@ export const lockedDoorRequest = z.strictObject({
 });
 
 const tile = { x: coord, y: coord };
+const planMetadata = { version: z.literal(1), revision: hash, planId: hash };
+
 export const lockedDoorPlan = z.strictObject({
-  version: z.literal(1),
-  revision: hash,
-  planId: hash,
+  ...planMetadata,
   request: lockedDoorRequest,
   preview: z.strictObject({
     source: z.strictObject({ id, name: z.string() }),
@@ -55,6 +58,27 @@ const scene = z.object({
 const entity = z.object({
   id, name: z.string(), x: z.number(), y: z.number(), event: z.string().nullable()
 });
+// This authoring operation creates a regular tilemap, up to four 32×32 screenblocks.
+const maxRegularMapTiles = 64;
+export const adventureSceneRequest = z.strictObject({
+  sceneId: z.string().max(64).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  name: z.string().trim().min(1).max(64).regex(/^[^\p{Cc}]+$/u),
+  width: z.number().int().min(GBA_MIN_SCENE_WIDTH_TILES).max(maxRegularMapTiles).default(GBA_MIN_SCENE_WIDTH_TILES),
+  height: z.number().int().min(GBA_MIN_SCENE_HEIGHT_TILES).max(maxRegularMapTiles).default(GBA_MIN_SCENE_HEIGHT_TILES)
+});
+
+export const adventureScenePlan = z.strictObject({
+  ...planMetadata,
+  operation: z.literal("create-adventure-scene"),
+  request: adventureSceneRequest,
+  preview: z.strictObject({
+    scene: scene.extend({ type: z.literal("topdown") }),
+    isStartScene: z.boolean(),
+    background: z.string().nullable(),
+    player: entity.pick({ id: true, name: true, x: true, y: true }).nullable()
+  })
+});
+
 const page = { revision: hash, nextOffset: coord.nullable() };
 export const assetSearchResult = z.object({ ...page, total: coord, assets: z.array(z.object({ id, name: z.string(), kind: z.string() })) });
 export const sceneListResult = z.object({ ...page, total: coord, scenes: z.array(scene) });
@@ -62,7 +86,7 @@ export const sceneInspectResult = z.object({
   ...page, scene, actors: z.array(entity), triggers: z.array(entity)
 });
 
-export const lockedDoorCopyResult = z.object({
+export const agentProjectCopyResult = z.object({
   copyId: projectOutputName, projectPath: z.string(), revision: hash
 });
 
@@ -75,3 +99,6 @@ export type LockedDoorRequest = z.infer<typeof lockedDoorRequest>;
 export type LockedDoorPlan = z.infer<typeof lockedDoorPlan>;
 export type SceneListInput = z.infer<typeof sceneListInput>;
 export type AssetSearchInput = z.infer<typeof assetSearchInput>;
+
+export type AdventureScenePlan = z.infer<typeof adventureScenePlan>;
+export type AdventureSceneRequest = z.input<typeof adventureSceneRequest>;
