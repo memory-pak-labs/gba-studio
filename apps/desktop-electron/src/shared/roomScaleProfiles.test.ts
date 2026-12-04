@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { createBlankProjectData } from "./newProject.js";
+import { parseGBAProjectFile, serializeGBAProjectFile, type GBAProjectData } from "./projectFile.js";
+import {
+  findSpriteAlphaBounds,
+  normalizeRoomScaleProfile,
+  roomScalePreviewDimensions,
+  ROOM_SCALE_PROFILES
+} from "./roomScaleProfiles.js";
+import {
+  roomScaleProfile,
+  removeRoomFromProject,
+  updateRoomScaleProfileInProject
+} from "./roomsWorkspace.js";
+
+const project = (): GBAProjectData => ({
+  ...createBlankProjectData({ name: "Escala" }),
+  scenas: [
+    { id: "porto", name: "porto", sceneType: "topdown", cameraZoom: 100, width: 30, height: 20 },
+    { id: "ilha", name: "ilha", sceneType: "top-down", width: 30, height: 20 },
+    { id: "plataforma", name: "plataforma", sceneType: "platformer", width: 30, height: 20 }
+  ]
+});
+
+describe("perfis de escala top-down", () => {
+  it("mantém as metas em pixels nativos e valida IDs salvos", () => {
+    expect(ROOM_SCALE_PROFILES.map(({ height }) => height)).toEqual([20, 32, 48]);
+    expect(normalizeRoomScaleProfile("wide")).toBe("wide");
+    expect(normalizeRoomScaleProfile("toString")).toBeNull();
+  });
+
+  it("salva por cena em metadados do editor e mantém os dados de jogo intactos", () => {
+    const data = project();
+    const next = updateRoomScaleProfileInProject(data, "porto", "close");
+    expect(next.editorState).toMatchObject({ sceneScaleProfiles: { porto: "close" } });
+    expect({ ...next, editorState: data.editorState }).toEqual({ ...data, editorState: data.editorState });
+    const parsedProject = parseGBAProjectFile(JSON.stringify(next));
+    const parsed = parseGBAProjectFile(serializeGBAProjectFile(parsedProject)).data;
+    expect(roomScaleProfile(parsed, "porto")).toBe("close");
+    expect(roomScaleProfile(parsed, "ilha")).toBeNull();
+    expect(roomScaleProfile(updateRoomScaleProfileInProject(parsed, "ilha", "wide"), "ilha")).toBe("wide");
+    expect(updateRoomScaleProfileInProject(next, "porto", "close")).toBe(next);
+    expect(updateRoomScaleProfileInProject(next, "plataforma", "wide")).toBe(next);
+    expect(roomScaleProfile(removeRoomFromProject(next, "porto"), "porto")).toBeNull();
+  });
+
+  it("mede os pixels visíveis e conserva a proporção do sprite na referência", () => {
+    const pixels = new Uint8ClampedArray(8 * 8 * 4);
+    for (let y = 1; y < 7; y++) {
+      for (let x = 2; x < 6; x++) pixels[(y * 8 + x) * 4 + 3] = 255;
+    }
+    expect(findSpriteAlphaBounds(pixels, 8, 8)).toEqual({ x: 2, y: 1, width: 4, height: 6 });
+    expect(findSpriteAlphaBounds(new Uint8ClampedArray(8 * 8 * 4), 8, 8)).toBeNull();
+    expect(roomScalePreviewDimensions(32, 48)).toEqual({ width: 32, height: 48 });
+    expect(roomScalePreviewDimensions(32, 48, 20)).toEqual({ width: 13, height: 20 });
+  });
+});

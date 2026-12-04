@@ -1,3 +1,4 @@
+import { normalizeRoomScaleProfile, type RoomScaleProfileID } from "../roomScaleProfiles.js";
 import { mapAuthoredEventCommands } from "../authoredEventCommands.js";
 import { projectWithCompiledAdvancedTools } from "../advancedTools.js";
 import { expandEventProcedures } from "../eventProcedures.js";
@@ -3027,6 +3028,28 @@ function sceneMapPosition(value: unknown): SceneMapPosition | null {
   };
 }
 
+export function roomScaleProfile(data: GBAProjectData, roomID: string): RoomScaleProfileID | null {
+  const profiles = projectEditorState(data)?.sceneScaleProfiles;
+  return isRecord(profiles) && Object.hasOwn(profiles, roomID)
+    ? normalizeRoomScaleProfile(profiles[roomID])
+    : null;
+}
+
+export function updateRoomScaleProfileInProject(data: GBAProjectData, roomIDToUpdate: string, profile: RoomScaleProfileID): GBAProjectData {
+  if (!normalizeRoomScaleProfile(profile) || roomScaleProfile(data, roomIDToUpdate) === profile) return data;
+  const rooms = projectRooms(data);
+  const roomIndex = rooms.findIndex((room, index) => roomID(room, index) === roomIDToUpdate);
+  if (roomIndex < 0) return data;
+  const sceneType = normalizeSceneTypeId(normalizeGBASceneDocument(rooms[roomIndex], roomIndex).sceneType, "topdown");
+  if (sceneType !== "topdown") return data;
+
+  const next = cloneProjectData(data);
+  const editor = ensureEditorState(next);
+  const profiles = isRecord(editor.sceneScaleProfiles) ? editor.sceneScaleProfiles : {};
+  editor.sceneScaleProfiles = { ...profiles, [roomIDToUpdate]: profile };
+  return next;
+}
+
 export function sceneMapPositions(data: GBAProjectData): Record<string, SceneMapPosition> {
   const editorState = projectEditorState(data);
   const positions = editorState?.sceneMapPositions;
@@ -4883,6 +4906,8 @@ export function removeRoomFromProject(data: GBAProjectData, roomIDToRemove: stri
     typeof replacementRoomID === "string" ? replacement : undefined, replacementName);
   reconnectNarrativeSceneIndexes(next, rooms, rooms[roomIndex]!, replacement, replacementName);
   setProjectRooms(next, remainingRooms);
+  const scaleProfiles = projectEditorState(next)?.sceneScaleProfiles;
+  if (isRecord(scaleProfiles)) delete scaleProfiles[roomIDToRemove];
   retargetActiveRoomAfterRemoval(next, roomIDToRemove, removedName, remainingRooms);
   retargetStartSceneAfterRemoval(next, removedRefs, replacementName ?? null, replacement ? normalizeSceneTypeId(nullableString(replacement.sceneType)) : null);
   for (const room of remainingRooms) {

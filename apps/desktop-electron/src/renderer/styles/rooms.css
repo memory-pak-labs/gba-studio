@@ -11900,3 +11900,15 @@ body.room-scene-map-card-dragging .room-stage-card-frame.is-dragging {
 .scene-raster-preview canvas { width: min(100%, 240px); height: auto; image-rendering: pixelated; border: 1px solid var(--border); border-radius: 8px; }
 .scene-raster-preview > div { flex: 1 1 160px; min-width: 0; }
 .scene-raster-editor input[type="color"] { width: 100%; min-height: 36px; cursor: pointer; }
+
+.room-scale-preview { display: grid; gap: 6px; }
+.room-scale-preview-stage { position: relative; overflow: hidden; }
+.room-scale-reference-sprite { position: absolute; image-rendering: pixelated; pointer-events: none; }
+.room-scale-placement,
+.room-scale-placement:hover,
+.room-scale-placement:active { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; cursor: crosshair; }
+.room-scale-placement:focus-visible { outline-offset: -2px; }
+.room-scale-profile-select { display: grid; gap: 3px; }
+.room-scale-profile-select > select { width: 100%; min-width: 0; }
+.room-scale-preview-toggle { display: flex; align-items: center; gap: 5px; }
+.room-scale-preview-metrics { color: var(--studio-color-text-secondary); }

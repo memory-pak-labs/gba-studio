@@ -16366,6 +16366,15 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
     "GBA preview",
     "Vista previa GBA"
   ],
+  "Perfil de escala": ["Perfil de escala", "Scale profile", "Perfil de escala"],
+  "Exploração ampla": ["Exploração ampla", "Wide exploration", "Exploración amplia"],
+  "Cena próxima": ["Cena próxima", "Close framing", "Encuadre cercano"],
+  "Simular altura do perfil": ["Simular altura do perfil", "Simulate profile height", "Simular altura del perfil"],
+  "Posicionar player na prévia": ["Posicionar player na prévia", "Place player in the preview", "Colocar al jugador en la vista previa"],
+  "Clique na prévia ou use as setas para posicionar os pés.": ["Clique na prévia ou use as setas para posicionar os pés.", "Click the preview or use the arrow keys to place the player's feet.", "Haz clic en la vista previa o usa las flechas para colocar los pies."],
+  "Player {0} px ({1}%) · Meta {2} px ({3}%)": ["Player {0} px ({1}%) · Meta {2} px ({3}%)", "Player {0} px ({1}%) · Target {2} px ({3}%)", "Jugador {0} px ({1}%) · Objetivo {2} px ({3}%)"],
+  "Vincule um sprite visível ao player da cena.": ["Vincule um sprite visível ao player da cena.", "Assign a visible sprite to the scene's player.", "Asigna un sprite visible al jugador de la escena."],
+  "Carregando sprite do player…": ["Carregando sprite do player…", "Loading player sprite…", "Cargando sprite del jugador…"],
   "Prévia GBA em tamanho real": [
     "Prévia GBA em tamanho real",
     "Preview GBA in full size",

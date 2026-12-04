@@ -1,3 +1,4 @@
+import type { RoomScaleProfileID } from "../shared/roomScaleProfiles";
 import { DialogueComposerDialog } from "./DialogueComposerDialog";
 import { createAuthoredDialogue, type AuthoredDialogue, type DialogueEventTarget } from "../shared/dialogueAuthoring";
 import { WorkspaceSessionScope, WorkspaceScrollMemory } from "./workspaceSessionState";
@@ -175,6 +176,7 @@ import {
   updateRoomBackgroundTilesetGridInProject,
   updateRoomEntityInProject,
   updateRoomFieldsInProject,
+  updateRoomScaleProfileInProject,
   organizeSceneMapPositionsInProject,
   updateSceneMapPositionInProject,
   type RoomCollisionType,
@@ -1898,6 +1900,12 @@ function App(): React.ReactElement {
       updateProjectData(nextData, { historyGroupID });
       notifySuccess(ui("Conexão de cena atualizada."));
     }
+  }
+
+  function updateRoomScaleProfile(roomID: string, profile: RoomScaleProfileID): void {
+    if (!session) return;
+    const nextData = updateRoomScaleProfileInProject(session.project.data, roomID, profile);
+    if (nextData !== session.project.data) updateProjectData(nextData);
   }
 
   function updateSceneMapPosition(sceneName: string, position: SceneMapPosition): void {
@@ -3625,6 +3633,7 @@ function App(): React.ReactElement {
               onApplyCollisionFill={applyRoomCollisionFill}
               onSetActiveRoom={setActiveRoom}
               onUpdateRoomFields={updateRoomFields}
+              onUpdateRoomScaleProfile={updateRoomScaleProfile}
               onUpdateRoomBackgroundTilesetGrid={updateRoomBackgroundTilesetGrid}
               onApplyTileBrush={applyRoomTileBrush}
               onSetActiveTileLayerMapping={setActiveTileLayerMapping}
