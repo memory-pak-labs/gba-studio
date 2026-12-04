@@ -44,6 +44,7 @@ import {
   buildAssetcEmotePackGeneration,
   applySceneResourceCompressionPolicies,
   engineSceneResourceBankGroupName,
+  engineSceneTestMenuBankGroups,
   engineCutsceneStepResourceBankGroupName,
   buildDialoguePortraitAssetsExport,
   buildDialogueEmoteAssetsExport,
@@ -9868,7 +9869,8 @@ function buildMenuScreens(
     const screen: EngineExportMenuScreen = {
       name: source.name,
       video: buildRoomVideoComposition(data, room, tilesetPack),
-      resource_bank_group: engineSceneResourceBankGroupName(room, roomIndex),
+      resource_bank_group: engineSceneTestMenuBankGroups(data, room, roomIndex).get(source.name)
+        ?? engineSceneResourceBankGroupName(room, roomIndex),
       background: -1,
       title_line: titleLine,
       items,

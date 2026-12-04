@@ -5153,6 +5153,47 @@ describe("prepareEngineProjectExport", () => {
     }
   });
 
+  it("streams preview sprites and the shared background per scene-test menu page", () => {
+    const base = project({});
+    const settings = base.settings as { general: Record<string, unknown>; debug: Record<string, unknown> };
+    const contract = buildEngineExportProjectContract({
+      ...base,
+      settings: {
+        ...settings,
+        general: { ...settings.general, startScene: "test_menu", startSceneType: "menu" },
+        debug: { ...settings.debug, developerMode: true, sceneTestMenu: "page_a" }
+      },
+      scenas: [{
+        id: "room-test", name: "test_menu", sceneType: "menu", width: 30, height: 20,
+        backgroundAssetName: "menu-background.png",
+        runtime: { type: "menu", config: { screenType: "menu", screens: [
+          { id: "page_a", screenType: "menu" }, { id: "page_b", screenType: "menu" }
+        ] } }
+      }],
+      assets: [
+        { id: "background", name: "menu-background.png", kind: "Background", metadata: { source: "Assets/backgrounds/menu-background.png" } },
+        ...["first", "second", "shared"].map(name => ({
+          id: name, name: `${name}.png`, kind: "Sprite", metadata: { source: `Assets/sprites/${name}.png` }
+        }))
+      ],
+      actors: ["first", "second", "shared"].map((name, index) => ({
+        id: name, name, roomName: "test_menu", x: 1, y: 1, spriteSheet: `${name}.png`, animationName: name,
+        ...(index < 2 ? { menuScreenIDs: [index === 0 ? "page_a" : "page_b"] } : {})
+      })),
+      animations: ["first", "second", "shared"].map(name => ({
+        id: name, name, spriteSheet: `${name}.png`, frameWidth: 8, frameHeight: 8, frameCount: 1
+      }))
+    });
+    const groups = contract.menu_project!.screens.map(screen => screen.resource_bank_group);
+    expect(groups).toEqual(["scene_test_menu", "scene_test_menu_menu_1"]);
+    for (const [index, name] of ["first", "second"].entries()) {
+      expect(contract.asset_pack!.assets.find(asset => asset.name === name)).toMatchObject({ bank_groups: [groups[index]] });
+    }
+    for (const name of ["shared", "menu_background"]) {
+      expect(contract.asset_pack!.assets.find(asset => asset.name === name)).toMatchObject({ bank_groups: groups });
+    }
+  });
+
   it("wires the approved Start Menu scene into topdown runtime export", () => {
     const contract = buildEngineExportProjectContract(project({
       scenas: [
