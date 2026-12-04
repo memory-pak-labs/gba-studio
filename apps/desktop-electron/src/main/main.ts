@@ -65,6 +65,7 @@ import { createCodexMcpServerRegistration, createMcpServerRegistration } from ".
 import { createLocalMcpRegistrationInput } from "./mcpRegistration.js";
 import { parseMcpServerArguments } from "../mcp/mcpServerArguments.js";
 import { runMcpServer } from "../mcp/mcpServer.js";
+import { runCli } from "../cli/runCli.js";
 import {
   ipcChannels,
   type AnalyzeProjectBudgetRequest,
@@ -114,6 +115,8 @@ ipcMain.handle(ipcChannels.setAppLocale, (_event, locale: unknown) => {
 });
 
 const mcpServerMode = process.argv.includes("--mcp");
+const cliPosition = process.argv.indexOf("--cli");
+const headlessMode = mcpServerMode || cliPosition >= 0;
 
 const windowCloseGuards = new WeakMap<BrowserWindow, ReturnType<typeof createWindowCloseGuard>>();
 const windowDocumentStates = new WeakMap<BrowserWindow, WindowDocumentState>();
@@ -1014,11 +1017,11 @@ ipcMain.handle(ipcChannels.exportWebProject, async (_event, request: ExportWebPr
   }
 });
 
-// Each stdio MCP client needs its own process and must not claim the editor's lock.
-const singleInstanceLock = mcpServerMode || app.requestSingleInstanceLock();
+// Keep each headless invocation independent from the editor's single-instance lock.
+const singleInstanceLock = headlessMode || app.requestSingleInstanceLock();
 if (!singleInstanceLock) {
   app.quit();
-} else if (!mcpServerMode) {
+} else if (!headlessMode) {
   app.on("second-instance", (_event, argv, cwd) => {
     const externalProjectPath = resolveLaunchProjectPath({ argv, cwd, env: {} });
     if (externalProjectPath) {
@@ -1037,6 +1040,10 @@ app.on("open-file", (event, projectPath) => {
 
 void app.whenReady().then(async () => {
   if (!singleInstanceLock) return;
+  if (cliPosition >= 0) {
+    app.exit(await runCli(process.argv.slice(cliPosition + 1), app.getAppPath()));
+    return;
+  }
   if (mcpServerMode) {
     try {
       await runMcpServer(parseMcpServerArguments(process.argv.slice(2)));

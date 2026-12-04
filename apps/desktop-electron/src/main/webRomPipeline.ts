@@ -3,15 +3,18 @@ import type { GBAProjectData } from "../shared/projectFile.js";
 import { readProjectEnginePackPath, resolveRomExportRoot } from "../shared/engineRomPipeline.js";
 import { prepareEngineProjectExport } from "./exportEngineProject.js";
 import { writeEngineSchemaExport } from "./engineProjectExport.js";
-import { inspectEnginePack, readEnginePackVersion, runSelectedEnginePackBuild, runSelectedEnginePackDoctor } from "./enginePack.js";
+import { inspectEnginePack, readEnginePackVersion, runGbsbuild, runGbsdoctor } from "./enginePack.js";
 import { writeProjectMemoryReport } from "./projectMemoryReport.js";
 import { writeRomOccupancyArtifact } from "./romOccupancyArtifact.js";
+import { loadProjectPlugins } from "./gbaStudioPluginLoader.js";
 import { projectPersistentBuildCacheEnabled } from "./engineBuildCache.js";
 
 export interface BuildProjectRomArtifactOptions {
   data: GBAProjectData;
   projectPath: string;
   enginePackPath?: string;
+  destinationRoot?: string;
+  requireExplicitEnginePack?: boolean;
 }
 
 export interface BuildProjectRomArtifactResult {
@@ -25,10 +28,13 @@ export async function buildProjectRomArtifact(
   options: BuildProjectRomArtifactOptions
 ): Promise<BuildProjectRomArtifactResult> {
   const preferredEnginePackPath = options.enginePackPath || readProjectEnginePackPath(options.data);
-  const enginePackStatus = inspectEnginePack({ preferredPath: preferredEnginePackPath });
+  const enginePackStatus = inspectEnginePack({ preferredPath: preferredEnginePackPath, onlyPreferred: options.requireExplicitEnginePack });
   const selectedEnginePack = enginePackStatus.selected;
   if (!selectedEnginePack?.assetcPath || !selectedEnginePack.hasAssetc) {
     return { romPath: null, error: "GBAStudio Engine Pack com assetc nao localizado." };
+  }
+  if (!selectedEnginePack.gbsdoctorPath || !selectedEnginePack.hasGbsdoctor) {
+    return { romPath: null, error: "GBAStudio Engine Pack com gbsdoctor nao localizado." };
   }
   if (!selectedEnginePack.gbsbuildPath || !selectedEnginePack.hasGbsbuild) {
     return { romPath: null, error: "GBAStudio Engine Pack com gbsbuild nao localizado." };
@@ -36,24 +42,26 @@ export async function buildProjectRomArtifact(
 
   const prepared = prepareEngineProjectExport(options.data, {
     enginePackPath: selectedEnginePack.path,
-    enginePackVersion: await readEnginePackVersion(selectedEnginePack.path) ?? undefined
+    enginePackVersion: await readEnginePackVersion(selectedEnginePack.path) ?? undefined,
+    pluginRegistry: options.destinationRoot ? await loadProjectPlugins(options.projectPath) : undefined
   });
   if (!prepared.generated) {
     return { romPath: null, error: prepared.error ?? "Falha ao preparar exportacao Engine Pack." };
   }
 
-  const destination = join(resolveRomExportRoot(options.projectPath, options.data), prepared.generated.target);
+  const destination = join(options.destinationRoot ?? resolveRomExportRoot(options.projectPath, options.data), prepared.generated.target);
   await writeEngineSchemaExport({
     destination,
     prepared: prepared.generated,
     assetcPath: selectedEnginePack.assetcPath,
     projectPath: options.projectPath,
-    cacheEnabled: projectPersistentBuildCacheEnabled(options.data)
+    cacheEnabled: !options.destinationRoot && projectPersistentBuildCacheEnabled(options.data)
   });
 
-  const doctor = await runSelectedEnginePackDoctor({
+  const doctor = await runGbsdoctor({
     projectDir: destination,
-    enginePackPath: preferredEnginePackPath
+    enginePackPath: selectedEnginePack.path,
+    gbsdoctorPath: selectedEnginePack.gbsdoctorPath
   });
   if (doctor.error || (doctor.exitCode !== null && doctor.exitCode !== 0)) {
     return {
@@ -62,7 +70,11 @@ export async function buildProjectRomArtifact(
     };
   }
 
-  const build = await runSelectedEnginePackBuild(destination, preferredEnginePackPath);
+  const build = await runGbsbuild({
+    projectDir: destination,
+    enginePackPath: selectedEnginePack.path,
+    gbsbuildPath: selectedEnginePack.gbsbuildPath
+  });
   if (build.error || !build.summary?.romPath) {
     return { romPath: null, error: build.error ?? "gbsbuild nao retornou caminho da ROM." };
   }

@@ -35,6 +35,7 @@
     "dist:win": "npm run icons && npm run build && node scripts/prepare-portable-engine-pack.mjs && node scripts/prepare-portable-runtime.mjs && electron-builder --win --x64 --publish never",
     "preview": "electron-vite preview",
     "mcp": "electron . --mcp",
+    "gba-studio": "node dist/main/cli.js",
     "smoke:mcp": "npm run build && node scripts/smoke-mcp-stdio.mjs",
     "smoke:welcome": "npm run build && node scripts/smoke-electron-welcome.mjs",
     "smoke:package": "npm run package && node scripts/smoke-macos-app-bundle.mjs && node scripts/smoke-electron-exemplo-template.mjs --packaged && node scripts/smoke-electron-welcome.mjs --packaged",

@@ -15,6 +15,16 @@ describe("parseMcpServerArguments", () => {
     });
   });
 
+  it("enables the authoring tools only with explicit launch options", () => {
+    const project = ["--project", "/projects/demo.gba-project"];
+    expect(parseMcpServerArguments([...project, "--agent-workflow"])).toMatchObject({ agentWorkflow: true });
+    expect(parseMcpServerArguments([...project, "--output-root", "/reviews/"])).toMatchObject({
+      agentWorkflow: true, outputRoot: "/reviews/"
+    });
+    expect(() => parseMcpServerArguments([...project, "--output-root", "--agent-workflow"]))
+      .toThrow("--output-root precisa receber um caminho.");
+  });
+
   it("requires a non-empty project path", () => {
     expect(() => parseMcpServerArguments([])).toThrow(McpServerArgumentsError);
     expect(() => parseMcpServerArguments(["--project", " "]))

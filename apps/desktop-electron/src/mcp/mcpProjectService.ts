@@ -7,6 +7,7 @@ import { openProjectFile } from "../main/projectPersistence.js";
 import { isMcpEnabled } from "../shared/mcpSettings.js";
 import { deriveProjectContractDiagnostics, type ProjectContractDiagnostics } from "../shared/projectContractDiagnostics.js";
 import type { GBAProjectSummary, ParsedGBAProject } from "../shared/projectFile.js";
+import { projectAssetSummaries, type ProjectAssetSummary } from "../shared/projectAssetSummaries.js";
 import type { ProjectBudgetAnalysisResult } from "../shared/projectBudget.js";
 
 export type McpProjectServiceErrorCode =
@@ -30,12 +31,7 @@ export interface McpProjectServiceSuccess<T> {
 
 export type McpProjectServiceResult<T> = McpProjectServiceSuccess<T> | McpProjectServiceFailure;
 
-export interface McpAssetSummary {
-  id: string;
-  name: string;
-  kind: string;
-  source?: string;
-}
+export type McpAssetSummary = ProjectAssetSummary;
 
 export interface McpProjectService {
   projectSummary(): Promise<McpProjectServiceResult<{ projectPath: string; summary: GBAProjectSummary }>>;
@@ -55,30 +51,6 @@ export class McpProjectServiceError extends Error {
     super(message);
     this.name = "McpProjectServiceError";
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
-function nonEmptyString(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim() ? value.trim() : undefined;
-}
-
-function projectAssets(project: ParsedGBAProject): McpAssetSummary[] {
-  const assets = Array.isArray(project.data.assets) ? project.data.assets : [];
-  return assets.flatMap((asset): McpAssetSummary[] => {
-    if (!isRecord(asset)) return [];
-
-    const id = nonEmptyString(asset.id);
-    const name = nonEmptyString(asset.name);
-    const kind = nonEmptyString(asset.kind);
-    if (!id || !name || !kind) return [];
-
-    const metadata = isRecord(asset.metadata) ? asset.metadata : undefined;
-    const source = nonEmptyString(metadata?.source);
-    return [{ id, name, kind, ...(source ? { source } : {}) }];
-  });
 }
 
 function isInside(root: string, candidate: string): boolean {
@@ -152,14 +124,14 @@ class LocalMcpProjectService implements McpProjectService {
   async listAssets(): Promise<McpProjectServiceResult<McpAssetSummary[]>> {
     const opened = await this.openAuthorizedProject();
     if (isFailure(opened)) return opened;
-    return success(projectAssets(opened.project));
+    return success(projectAssetSummaries(opened.project.data));
   }
 
   async inspectAsset(assetId: string): Promise<McpProjectServiceResult<{ asset: McpAssetSummary; inspection: InspectedAssetFile }>> {
     const opened = await this.openAuthorizedProject();
     if (isFailure(opened)) return opened;
 
-    const asset = projectAssets(opened.project).find((item) => item.id === assetId);
+    const asset = projectAssetSummaries(opened.project.data).find((item) => item.id === assetId);
     if (!asset) return failure("ASSET_NOT_FOUND", "O asset solicitado não pertence ao projeto configurado.");
     if (!asset.source) return failure("ASSET_SOURCE_MISSING", "O asset solicitado não possui uma origem local inspecionável.");
     if (!await isSafeProjectAssetPath(opened.projectPath, asset.source)) {
@@ -190,6 +162,9 @@ class LocalMcpProjectService implements McpProjectService {
 }
 
 export async function createMcpProjectService(options: McpProjectServiceOptions): Promise<McpProjectService> {
+  if (path.extname(options.projectPath).toLowerCase() !== ".gba-project") {
+    throw new McpProjectServiceError("PROJECT_OPEN_FAILED", "Informe um arquivo .gba-project salvo.");
+  }
   const opened = await openProjectFile(options.projectPath);
   if (!opened.project || !opened.path) {
     throw new McpProjectServiceError("PROJECT_OPEN_FAILED", "Não foi possível abrir o projeto configurado para o servidor MCP.");

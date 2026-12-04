@@ -12,6 +12,7 @@
   "include": [
     "electron.vite.config.ts",
     "src/main/**/*.ts",
+    "src/cli/**/*.ts",
     "src/preload/**/*.ts",
     "src/shared/**/*.ts",
     "src/shared/**/*.d.ts",

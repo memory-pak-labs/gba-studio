@@ -6,7 +6,7 @@ import { cp, mkdir, readFile, realpath, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { app } from "electron";
+import { desktopAppDirectory, electronApp } from "./desktopRuntime.js";
 import type {
   EnginePackBuildDryRunResult,
   EnginePackBuildDryRunSummary,
@@ -84,21 +84,21 @@ export async function readEnginePackVersion(enginePackPath: string): Promise<str
 
 export interface InspectEnginePackOptions {
   preferredPath?: string;
+  onlyPreferred?: boolean;
 }
 
 export function inspectEnginePack(options: InspectEnginePackOptions = {}): EnginePackStatus {
   const preferredPath = options.preferredPath?.trim();
-  const baseCandidates = resolveEnginePackCandidatePaths({
+  const preferred = preferredPath ? [candidate("Settings do projeto", preferredPath)] : [];
+  const baseCandidates = options.onlyPreferred ? [] : resolveEnginePackCandidatePaths({
     envPackPath: process.env.GBA_STUDIO_ENGINE_PACK_SOURCE ?? process.env.GBA_STUDIO_ENGINE_PACK_DIR,
     envRepoPath: process.env.GBA_STUDIO_ENGINE_REPO,
-    appPath: app.getAppPath(),
-    homeDir: app.getPath("home"),
+    appPath: desktopAppDirectory,
+    homeDir: electronApp?.getPath("home") ?? os.homedir(),
     resourcesPath: process.resourcesPath
-  }).map((item) => candidate(item.label, item.path));
-
-  const candidates = preferredPath
-    ? [candidate("Settings do projeto", preferredPath), ...baseCandidates.filter((item) => path.resolve(item.path) !== path.resolve(preferredPath))]
-    : baseCandidates;
+  }).filter(item => !preferredPath || path.resolve(item.path) !== path.resolve(preferredPath))
+    .map(item => candidate(item.label, item.path));
+  const candidates = [...preferred, ...baseCandidates];
 
   return {
     platform: process.platform,

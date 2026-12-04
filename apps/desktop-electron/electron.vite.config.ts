@@ -12,7 +12,8 @@ export default defineConfig({
       rollupOptions: {
         input: {
           main: resolve(__dirname, "src/main/main.ts"),
-          mcp: resolve(__dirname, "src/mcp/mcp.ts")
+          mcp: resolve(__dirname, "src/mcp/mcp.ts"),
+          cli: resolve(__dirname, "src/cli/cli.ts")
         }
       }
     }
