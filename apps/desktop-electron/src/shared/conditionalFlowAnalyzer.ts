@@ -206,6 +206,20 @@ export function analyzeConditionalSceneFlow(
       return name && runtime.type === "menu" && config.role === "start" ? [name] : [];
     })
   );
+  const debug = isRecord(settings.debug) ? settings.debug : {};
+  const testMenu = debug.developerMode === true ? text(debug.sceneTestMenu) : null;
+  if (testMenu && sceneSet.has(testMenu)) {
+    for (const room of rooms) {
+      const name = text(room.name) ?? text(room.id);
+      const runtime = isRecord(room.runtime) ? room.runtime : {};
+      const config = isRecord(runtime.config) ? runtime.config : {};
+      if (name && name !== testMenu && runtime.type === "menu" &&
+          (config.screenType === "title" || startMenuScenes.has(name))) {
+        validEdges.get(name)?.push(testMenu);
+      }
+    }
+  }
+
   const topdownScenes = rooms.flatMap((room) => {
     const name = text(room.name) ?? text(room.id);
     const runtime = isRecord(room.runtime) ? room.runtime : {};

@@ -5108,6 +5108,37 @@ describe("prepareEngineProjectExport", () => {
     expect(hardwareSource).toContain('const char* control_labels[3] = { "BACK", lowercase ? "LOWR" : "UPPR", "DONE" };');
   });
 
+  it("exports the scene test shortcut only for an enabled developer menu", () => {
+    const base = project({
+      scenas: [
+        {
+          id: "room-title", name: "title", sceneType: "menu", width: 30, height: 20,
+          runtime: { type: "menu", config: { screenType: "title" } }
+        },
+        {
+          id: "room-test-menu", name: "test_menu", sceneType: "menu", width: 30, height: 20,
+          runtime: { type: "menu", config: { screenType: "menu" } }
+        }
+      ]
+    });
+    const settings = base.settings as { general: Record<string, unknown>; debug: Record<string, unknown> };
+    const contract = (developerMode: boolean, sceneTestMenu: string) => buildEngineExportProjectContract({
+      ...base,
+      settings: {
+        ...settings,
+        general: { ...settings.general, startScene: "title", startSceneType: "menu" },
+        debug: { ...settings.debug, developerMode, sceneTestMenu }
+      }
+    });
+    const enabled = contract(true, "test_menu");
+    expect(enabled.menu_project?.scene_test_screen).toBe(1);
+    expect(enabled.requires.features).toContain("menu_scene_test_shortcut");
+    for (const disabled of [contract(false, "test_menu"), contract(true, "missing"), contract(true, "title")]) {
+      expect(disabled.menu_project).not.toHaveProperty("scene_test_screen");
+      expect(disabled.requires.features).not.toContain("menu_scene_test_shortcut");
+    }
+  });
+
   it("wires the approved Start Menu scene into topdown runtime export", () => {
     const contract = buildEngineExportProjectContract(project({
       scenas: [

@@ -1964,12 +1964,15 @@ gbs::RuntimeAdapterFrameResult update_menu_runtime(const gbs::RuntimeFrameContex
         handled_screen_advance = true;
     }
 
+    const int scene_test_screen = gbs::menu_scene_test_shortcut(project, menu_state.screen_index, input);
     if (handled_menu_script) {
         // Event scripts own the frame until waits, dialogue and deferred actions finish.
     } else if (handled_text_input) {
         // The actorized name field owns the frame while its character cursor is active.
     } else if (handled_screen_advance) {
         temporary_message_frames = 0;
+    } else if (scene_test_screen >= 0 && !dialogue.visible && overwrite_confirmation_slot < 0) {
+        push_screen(scene_test_screen);
     } else if (screen && gbs::menu_page_target(*screen,input.pressed,project.screen_count)>=0) {
         const int target=gbs::menu_page_target(*screen,input.pressed,project.screen_count);
         gbs::play_menu_audio_cue(project,screen->audio_feedback.navigate);

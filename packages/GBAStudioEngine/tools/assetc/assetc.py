@@ -12951,6 +12951,10 @@ def emit_menu_project_data_header(menu_project, asset_report=None):
     if not isinstance(screens, list) or not screens:
         raise SystemExit("menu_project.screens precisa ser lista nao vazia")
 
+    scene_test_screen = menu_project.get("scene_test_screen", -1)
+    if type(scene_test_screen) is not int or not -1 <= scene_test_screen < len(screens):
+        raise SystemExit("menu_project.scene_test_screen referencia tela inexistente")
+
     output = [
         "#pragma once",
         "#include <stddef.h>",
@@ -13287,7 +13291,8 @@ def emit_menu_project_data_header(menu_project, asset_report=None):
         f"    {asset_refs['tracker_assets'][0]},",
         f"    {asset_refs['tracker_assets'][1]},",
         f"    {asset_refs['obj_palettes'][0]},",
-        f"    {asset_refs['obj_palettes'][1]}"
+        f"    {asset_refs['obj_palettes'][1]},",
+        f"    {scene_test_screen}",
         "};",
         "",
         "} // namespace gbastudio_menu_project",
