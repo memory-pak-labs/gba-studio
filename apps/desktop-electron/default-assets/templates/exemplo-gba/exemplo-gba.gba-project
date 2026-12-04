@@ -4087,6 +4087,1050 @@
       "menuActorRole": "option",
       "menuItemID": "espanol",
       "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor_testes-cursor-logo",
+      "name": "seletor_testes-cursor-logo",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 62
+      },
+      "menuScreenIDs": [
+        "seletor_testes"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "logo",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-logo",
+      "name": "seletor-previa-logo",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes"
+      ],
+      "spriteSheet": "seletor-previa-logo.png",
+      "animationName": "seletor-previa-logo",
+      "menuActorRole": "option",
+      "menuItemID": "logo",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor_testes-cursor-abertura",
+      "name": "seletor_testes-cursor-abertura",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 9,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 73
+      },
+      "menuScreenIDs": [
+        "seletor_testes"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "abertura",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-abertura",
+      "name": "seletor-previa-abertura",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes"
+      ],
+      "spriteSheet": "seletor-previa-abertura.png",
+      "animationName": "seletor-previa-abertura",
+      "menuActorRole": "option",
+      "menuItemID": "abertura",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor_testes-cursor-prologo",
+      "name": "seletor_testes-cursor-prologo",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 10,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 84
+      },
+      "menuScreenIDs": [
+        "seletor_testes"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "prologo",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-prologo",
+      "name": "seletor-previa-prologo",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes"
+      ],
+      "spriteSheet": "seletor-previa-prologo.png",
+      "animationName": "seletor-previa-prologo",
+      "menuActorRole": "option",
+      "menuItemID": "prologo",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor_testes-cursor-porto_lumen",
+      "name": "seletor_testes-cursor-porto_lumen",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 11,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 95
+      },
+      "menuScreenIDs": [
+        "seletor_testes"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "porto_lumen",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-porto-lumen",
+      "name": "seletor-previa-porto-lumen",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes"
+      ],
+      "spriteSheet": "seletor-previa-porto-lumen.png",
+      "animationName": "seletor-previa-porto-lumen",
+      "menuActorRole": "option",
+      "menuItemID": "porto_lumen",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor_testes-cursor-mapa_rota",
+      "name": "seletor_testes-cursor-mapa_rota",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 13,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 106
+      },
+      "menuScreenIDs": [
+        "seletor_testes"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "mapa_rota",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-mapa-rota",
+      "name": "seletor-previa-mapa-rota",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes"
+      ],
+      "spriteSheet": "seletor-previa-mapa-rota.png",
+      "animationName": "seletor-previa-mapa-rota",
+      "menuActorRole": "option",
+      "menuItemID": "mapa_rota",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-testes-lista-1-1",
+      "name": "seletor-testes-lista-1-1",
+      "roomName": "seletor_testes",
+      "x": 3,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 31,
+        "y": 59
+      },
+      "menuScreenIDs": [
+        "seletor_testes"
+      ],
+      "spriteSheet": "seletor-testes-lista-1-1.png",
+      "animationName": "seletor-testes-lista-1-1",
+      "menuActorRole": "decorative"
+    },
+    {
+      "id": "seletor-testes-lista-1-2",
+      "name": "seletor-testes-lista-1-2",
+      "roomName": "seletor_testes",
+      "x": 11,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 95,
+        "y": 59
+      },
+      "menuScreenIDs": [
+        "seletor_testes"
+      ],
+      "spriteSheet": "seletor-testes-lista-1-2.png",
+      "animationName": "seletor-testes-lista-1-2",
+      "menuActorRole": "decorative"
+    },
+    {
+      "id": "seletor_testes_2-cursor-penedos_vento",
+      "name": "seletor_testes_2-cursor-penedos_vento",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 62
+      },
+      "menuScreenIDs": [
+        "seletor_testes_2"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "penedos_vento",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-penedos-vento",
+      "name": "seletor-previa-penedos-vento",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes_2"
+      ],
+      "spriteSheet": "seletor-previa-penedos-vento.png",
+      "animationName": "seletor-previa-penedos-vento",
+      "menuActorRole": "option",
+      "menuItemID": "penedos_vento",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor_testes_2-cursor-armazem_das_mares",
+      "name": "seletor_testes_2-cursor-armazem_das_mares",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 9,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 73
+      },
+      "menuScreenIDs": [
+        "seletor_testes_2"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "armazem_das_mares",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-armazem-das-mares",
+      "name": "seletor-previa-armazem-das-mares",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes_2"
+      ],
+      "spriteSheet": "seletor-previa-armazem-das-mares.png",
+      "animationName": "seletor-previa-armazem-das-mares",
+      "menuActorRole": "option",
+      "menuItemID": "armazem_das_mares",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor_testes_2-cursor-observatorio_do_farol",
+      "name": "seletor_testes_2-cursor-observatorio_do_farol",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 10,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 84
+      },
+      "menuScreenIDs": [
+        "seletor_testes_2"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "observatorio_do_farol",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-observatorio-do-farol",
+      "name": "seletor-previa-observatorio-do-farol",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes_2"
+      ],
+      "spriteSheet": "seletor-previa-observatorio-do-farol.png",
+      "animationName": "seletor-previa-observatorio-do-farol",
+      "menuActorRole": "option",
+      "menuItemID": "observatorio_do_farol",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor_testes_2-cursor-mercado_suspenso",
+      "name": "seletor_testes_2-cursor-mercado_suspenso",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 11,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 95
+      },
+      "menuScreenIDs": [
+        "seletor_testes_2"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "mercado_suspenso",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-mercado-suspenso",
+      "name": "seletor-previa-mercado-suspenso",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes_2"
+      ],
+      "spriteSheet": "seletor-previa-mercado-suspenso.png",
+      "animationName": "seletor-previa-mercado-suspenso",
+      "menuActorRole": "option",
+      "menuItemID": "mercado_suspenso",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor_testes_2-cursor-usina_submersa",
+      "name": "seletor_testes_2-cursor-usina_submersa",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 13,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 106
+      },
+      "menuScreenIDs": [
+        "seletor_testes_2"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "usina_submersa",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-usina-submersa",
+      "name": "seletor-previa-usina-submersa",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes_2"
+      ],
+      "spriteSheet": "seletor-previa-usina-submersa.png",
+      "animationName": "seletor-previa-usina-submersa",
+      "menuActorRole": "option",
+      "menuItemID": "usina_submersa",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-testes-lista-2-1",
+      "name": "seletor-testes-lista-2-1",
+      "roomName": "seletor_testes",
+      "x": 3,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 31,
+        "y": 59
+      },
+      "menuScreenIDs": [
+        "seletor_testes_2"
+      ],
+      "spriteSheet": "seletor-testes-lista-2-1.png",
+      "animationName": "seletor-testes-lista-2-1",
+      "menuActorRole": "decorative"
+    },
+    {
+      "id": "seletor-testes-lista-2-2",
+      "name": "seletor-testes-lista-2-2",
+      "roomName": "seletor_testes",
+      "x": 11,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 95,
+        "y": 59
+      },
+      "menuScreenIDs": [
+        "seletor_testes_2"
+      ],
+      "spriteSheet": "seletor-testes-lista-2-2.png",
+      "animationName": "seletor-testes-lista-2-2",
+      "menuActorRole": "decorative"
+    },
+    {
+      "id": "seletor_testes_3-cursor-usina_combate",
+      "name": "seletor_testes_3-cursor-usina_combate",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 62
+      },
+      "menuScreenIDs": [
+        "seletor_testes_3"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "usina_combate",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-usina-combate",
+      "name": "seletor-previa-usina-combate",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes_3"
+      ],
+      "spriteSheet": "seletor-previa-usina-combate.png",
+      "animationName": "seletor-previa-usina-combate",
+      "menuActorRole": "option",
+      "menuItemID": "usina_combate",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor_testes_3-cursor-usina_saida",
+      "name": "seletor_testes_3-cursor-usina_saida",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 9,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 73
+      },
+      "menuScreenIDs": [
+        "seletor_testes_3"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "usina_saida",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-usina-saida",
+      "name": "seletor-previa-usina-saida",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes_3"
+      ],
+      "spriteSheet": "seletor-previa-usina-saida.png",
+      "animationName": "seletor-previa-usina-saida",
+      "menuActorRole": "option",
+      "menuItemID": "usina_saida",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor_testes_3-cursor-conselho_guardia",
+      "name": "seletor_testes_3-cursor-conselho_guardia",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 10,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 84
+      },
+      "menuScreenIDs": [
+        "seletor_testes_3"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "conselho_guardia",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-conselho-guardia",
+      "name": "seletor-previa-conselho-guardia",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes_3"
+      ],
+      "spriteSheet": "seletor-previa-conselho-guardia.png",
+      "animationName": "seletor-previa-conselho-guardia",
+      "menuActorRole": "option",
+      "menuItemID": "conselho_guardia",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor_testes_3-cursor-tempestade",
+      "name": "seletor_testes_3-cursor-tempestade",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 11,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 95
+      },
+      "menuScreenIDs": [
+        "seletor_testes_3"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "tempestade",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-tempestade",
+      "name": "seletor-previa-tempestade",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes_3"
+      ],
+      "spriteSheet": "seletor-previa-tempestade.png",
+      "animationName": "seletor-previa-tempestade",
+      "menuActorRole": "option",
+      "menuItemID": "tempestade",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor_testes_3-cursor-guardiao_rele",
+      "name": "seletor_testes_3-cursor-guardiao_rele",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 13,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 106
+      },
+      "menuScreenIDs": [
+        "seletor_testes_3"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "guardiao_rele",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-guardiao-rele",
+      "name": "seletor-previa-guardiao-rele",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes_3"
+      ],
+      "spriteSheet": "seletor-previa-guardiao-rele.png",
+      "animationName": "seletor-previa-guardiao-rele",
+      "menuActorRole": "option",
+      "menuItemID": "guardiao_rele",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-testes-lista-3-1",
+      "name": "seletor-testes-lista-3-1",
+      "roomName": "seletor_testes",
+      "x": 3,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 31,
+        "y": 59
+      },
+      "menuScreenIDs": [
+        "seletor_testes_3"
+      ],
+      "spriteSheet": "seletor-testes-lista-3-1.png",
+      "animationName": "seletor-testes-lista-3-1",
+      "menuActorRole": "decorative"
+    },
+    {
+      "id": "seletor-testes-lista-3-2",
+      "name": "seletor-testes-lista-3-2",
+      "roomName": "seletor_testes",
+      "x": 11,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 95,
+        "y": 59
+      },
+      "menuScreenIDs": [
+        "seletor_testes_3"
+      ],
+      "spriteSheet": "seletor-testes-lista-3-2.png",
+      "animationName": "seletor-testes-lista-3-2",
+      "menuActorRole": "decorative"
+    },
+    {
+      "id": "seletor_testes_4-cursor-arena_arrancada",
+      "name": "seletor_testes_4-cursor-arena_arrancada",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 62
+      },
+      "menuScreenIDs": [
+        "seletor_testes_4"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "arena_arrancada",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-arena-arrancada",
+      "name": "seletor-previa-arena-arrancada",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes_4"
+      ],
+      "spriteSheet": "seletor-previa-arena-arrancada.png",
+      "animationName": "seletor-previa-arena-arrancada",
+      "menuActorRole": "option",
+      "menuItemID": "arena_arrancada",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor_testes_4-cursor-circuito_final",
+      "name": "seletor_testes_4-cursor-circuito_final",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 9,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 73
+      },
+      "menuScreenIDs": [
+        "seletor_testes_4"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "circuito_final",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-circuito-final",
+      "name": "seletor-previa-circuito-final",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes_4"
+      ],
+      "spriteSheet": "seletor-previa-circuito-final.png",
+      "animationName": "seletor-previa-circuito-final",
+      "menuActorRole": "option",
+      "menuItemID": "circuito_final",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor_testes_4-cursor-arena_tatica",
+      "name": "seletor_testes_4-cursor-arena_tatica",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 10,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 84
+      },
+      "menuScreenIDs": [
+        "seletor_testes_4"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "arena_tatica",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-arena-tatica",
+      "name": "seletor-previa-arena-tatica",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes_4"
+      ],
+      "spriteSheet": "seletor-previa-arena-tatica.png",
+      "animationName": "seletor-previa-arena-tatica",
+      "menuActorRole": "option",
+      "menuItemID": "arena_tatica",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor_testes_4-cursor-farol_interior",
+      "name": "seletor_testes_4-cursor-farol_interior",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 11,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 95
+      },
+      "menuScreenIDs": [
+        "seletor_testes_4"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "farol_interior",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-farol-interior",
+      "name": "seletor-previa-farol-interior",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes_4"
+      ],
+      "spriteSheet": "seletor-previa-farol-interior.png",
+      "animationName": "seletor-previa-farol-interior",
+      "menuActorRole": "option",
+      "menuItemID": "farol_interior",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor_testes_4-cursor-circuito_perspectiva",
+      "name": "seletor_testes_4-cursor-circuito_perspectiva",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 13,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 106
+      },
+      "menuScreenIDs": [
+        "seletor_testes_4"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "circuito_perspectiva",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-circuito-perspectiva",
+      "name": "seletor-previa-circuito-perspectiva",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes_4"
+      ],
+      "spriteSheet": "seletor-previa-circuito-perspectiva.png",
+      "animationName": "seletor-previa-circuito-perspectiva",
+      "menuActorRole": "option",
+      "menuItemID": "circuito_perspectiva",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-testes-lista-4-1",
+      "name": "seletor-testes-lista-4-1",
+      "roomName": "seletor_testes",
+      "x": 3,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 31,
+        "y": 59
+      },
+      "menuScreenIDs": [
+        "seletor_testes_4"
+      ],
+      "spriteSheet": "seletor-testes-lista-4-1.png",
+      "animationName": "seletor-testes-lista-4-1",
+      "menuActorRole": "decorative"
+    },
+    {
+      "id": "seletor-testes-lista-4-2",
+      "name": "seletor-testes-lista-4-2",
+      "roomName": "seletor_testes",
+      "x": 11,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 95,
+        "y": 59
+      },
+      "menuScreenIDs": [
+        "seletor_testes_4"
+      ],
+      "spriteSheet": "seletor-testes-lista-4-2.png",
+      "animationName": "seletor-testes-lista-4-2",
+      "menuActorRole": "decorative"
+    },
+    {
+      "id": "seletor_testes_5-cursor-galeria_das_mares",
+      "name": "seletor_testes_5-cursor-galeria_das_mares",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 62
+      },
+      "menuScreenIDs": [
+        "seletor_testes_5"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "galeria_das_mares",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-galeria-das-mares",
+      "name": "seletor-previa-galeria-das-mares",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes_5"
+      ],
+      "spriteSheet": "seletor-previa-galeria-das-mares.png",
+      "animationName": "seletor-previa-galeria-das-mares",
+      "menuActorRole": "option",
+      "menuItemID": "galeria_das_mares",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor_testes_5-cursor-sala_mare_vazante",
+      "name": "seletor_testes_5-cursor-sala_mare_vazante",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 9,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 73
+      },
+      "menuScreenIDs": [
+        "seletor_testes_5"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "sala_mare_vazante",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-sala-mare-vazante",
+      "name": "seletor-previa-sala-mare-vazante",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes_5"
+      ],
+      "spriteSheet": "seletor-previa-sala-mare-vazante.png",
+      "animationName": "seletor-previa-sala-mare-vazante",
+      "menuActorRole": "option",
+      "menuItemID": "sala_mare_vazante",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor_testes_5-cursor-idioma_inicial",
+      "name": "seletor_testes_5-cursor-idioma_inicial",
+      "roomName": "seletor_testes",
+      "x": 2,
+      "y": 10,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 84
+      },
+      "menuScreenIDs": [
+        "seletor_testes_5"
+      ],
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "idioma_inicial",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-previa-idioma-inicial",
+      "name": "seletor-previa-idioma-inicial",
+      "roomName": "seletor_testes",
+      "x": 18,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 150,
+        "y": 61
+      },
+      "menuScreenIDs": [
+        "seletor_testes_5"
+      ],
+      "spriteSheet": "seletor-previa-idioma-inicial.png",
+      "animationName": "seletor-previa-idioma-inicial",
+      "menuActorRole": "option",
+      "menuItemID": "idioma_inicial",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "seletor-testes-lista-5-1",
+      "name": "seletor-testes-lista-5-1",
+      "roomName": "seletor_testes",
+      "x": 3,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 31,
+        "y": 59
+      },
+      "menuScreenIDs": [
+        "seletor_testes_5"
+      ],
+      "spriteSheet": "seletor-testes-lista-5-1.png",
+      "animationName": "seletor-testes-lista-5-1",
+      "menuActorRole": "decorative"
+    },
+    {
+      "id": "seletor-testes-lista-5-2",
+      "name": "seletor-testes-lista-5-2",
+      "roomName": "seletor_testes",
+      "x": 11,
+      "y": 7,
+      "menuPositionPixels": {
+        "x": 95,
+        "y": 59
+      },
+      "menuScreenIDs": [
+        "seletor_testes_5"
+      ],
+      "spriteSheet": "seletor-testes-lista-5-2.png",
+      "animationName": "seletor-testes-lista-5-2",
+      "menuActorRole": "decorative"
     }
   ],
   "animationStates": [
@@ -29208,6 +30252,1590 @@
               "sourceSheet": "startup-description-es-2.png",
               "tileWidth": 64,
               "tileHeight": 32,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-logo",
+      "name": "seletor-previa-logo",
+      "spriteSheet": "seletor-previa-logo.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-logo-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-logo-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-logo.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-abertura",
+      "name": "seletor-previa-abertura",
+      "spriteSheet": "seletor-previa-abertura.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-abertura-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-abertura-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-abertura.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-prologo",
+      "name": "seletor-previa-prologo",
+      "spriteSheet": "seletor-previa-prologo.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-prologo-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-prologo-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-prologo.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-porto-lumen",
+      "name": "seletor-previa-porto-lumen",
+      "spriteSheet": "seletor-previa-porto-lumen.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-porto-lumen-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-porto-lumen-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-porto-lumen.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-mapa-rota",
+      "name": "seletor-previa-mapa-rota",
+      "spriteSheet": "seletor-previa-mapa-rota.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-mapa-rota-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-mapa-rota-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-mapa-rota.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-testes-lista-1-1",
+      "name": "seletor-testes-lista-1-1",
+      "spriteSheet": "seletor-testes-lista-1-1.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-testes-lista-1-1-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-testes-lista-1-1-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-testes-lista-1-1.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-testes-lista-1-2",
+      "name": "seletor-testes-lista-1-2",
+      "spriteSheet": "seletor-testes-lista-1-2.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-testes-lista-1-2-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-testes-lista-1-2-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-testes-lista-1-2.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-penedos-vento",
+      "name": "seletor-previa-penedos-vento",
+      "spriteSheet": "seletor-previa-penedos-vento.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-penedos-vento-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-penedos-vento-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-penedos-vento.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-armazem-das-mares",
+      "name": "seletor-previa-armazem-das-mares",
+      "spriteSheet": "seletor-previa-armazem-das-mares.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-armazem-das-mares-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-armazem-das-mares-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-armazem-das-mares.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-observatorio-do-farol",
+      "name": "seletor-previa-observatorio-do-farol",
+      "spriteSheet": "seletor-previa-observatorio-do-farol.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-observatorio-do-farol-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-observatorio-do-farol-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-observatorio-do-farol.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-mercado-suspenso",
+      "name": "seletor-previa-mercado-suspenso",
+      "spriteSheet": "seletor-previa-mercado-suspenso.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-mercado-suspenso-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-mercado-suspenso-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-mercado-suspenso.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-usina-submersa",
+      "name": "seletor-previa-usina-submersa",
+      "spriteSheet": "seletor-previa-usina-submersa.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-usina-submersa-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-usina-submersa-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-usina-submersa.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-testes-lista-2-1",
+      "name": "seletor-testes-lista-2-1",
+      "spriteSheet": "seletor-testes-lista-2-1.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-testes-lista-2-1-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-testes-lista-2-1-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-testes-lista-2-1.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-testes-lista-2-2",
+      "name": "seletor-testes-lista-2-2",
+      "spriteSheet": "seletor-testes-lista-2-2.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-testes-lista-2-2-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-testes-lista-2-2-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-testes-lista-2-2.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-usina-combate",
+      "name": "seletor-previa-usina-combate",
+      "spriteSheet": "seletor-previa-usina-combate.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-usina-combate-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-usina-combate-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-usina-combate.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-usina-saida",
+      "name": "seletor-previa-usina-saida",
+      "spriteSheet": "seletor-previa-usina-saida.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-usina-saida-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-usina-saida-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-usina-saida.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-conselho-guardia",
+      "name": "seletor-previa-conselho-guardia",
+      "spriteSheet": "seletor-previa-conselho-guardia.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-conselho-guardia-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-conselho-guardia-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-conselho-guardia.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-tempestade",
+      "name": "seletor-previa-tempestade",
+      "spriteSheet": "seletor-previa-tempestade.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-tempestade-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-tempestade-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-tempestade.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-guardiao-rele",
+      "name": "seletor-previa-guardiao-rele",
+      "spriteSheet": "seletor-previa-guardiao-rele.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-guardiao-rele-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-guardiao-rele-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-guardiao-rele.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-testes-lista-3-1",
+      "name": "seletor-testes-lista-3-1",
+      "spriteSheet": "seletor-testes-lista-3-1.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-testes-lista-3-1-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-testes-lista-3-1-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-testes-lista-3-1.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-testes-lista-3-2",
+      "name": "seletor-testes-lista-3-2",
+      "spriteSheet": "seletor-testes-lista-3-2.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-testes-lista-3-2-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-testes-lista-3-2-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-testes-lista-3-2.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-arena-arrancada",
+      "name": "seletor-previa-arena-arrancada",
+      "spriteSheet": "seletor-previa-arena-arrancada.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-arena-arrancada-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-arena-arrancada-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-arena-arrancada.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-circuito-final",
+      "name": "seletor-previa-circuito-final",
+      "spriteSheet": "seletor-previa-circuito-final.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-circuito-final-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-circuito-final-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-circuito-final.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-arena-tatica",
+      "name": "seletor-previa-arena-tatica",
+      "spriteSheet": "seletor-previa-arena-tatica.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-arena-tatica-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-arena-tatica-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-arena-tatica.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-farol-interior",
+      "name": "seletor-previa-farol-interior",
+      "spriteSheet": "seletor-previa-farol-interior.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-farol-interior-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-farol-interior-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-farol-interior.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-circuito-perspectiva",
+      "name": "seletor-previa-circuito-perspectiva",
+      "spriteSheet": "seletor-previa-circuito-perspectiva.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-circuito-perspectiva-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-circuito-perspectiva-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-circuito-perspectiva.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-testes-lista-4-1",
+      "name": "seletor-testes-lista-4-1",
+      "spriteSheet": "seletor-testes-lista-4-1.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-testes-lista-4-1-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-testes-lista-4-1-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-testes-lista-4-1.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-testes-lista-4-2",
+      "name": "seletor-testes-lista-4-2",
+      "spriteSheet": "seletor-testes-lista-4-2.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-testes-lista-4-2-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-testes-lista-4-2-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-testes-lista-4-2.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-galeria-das-mares",
+      "name": "seletor-previa-galeria-das-mares",
+      "spriteSheet": "seletor-previa-galeria-das-mares.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-galeria-das-mares-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-galeria-das-mares-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-galeria-das-mares.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-sala-mare-vazante",
+      "name": "seletor-previa-sala-mare-vazante",
+      "spriteSheet": "seletor-previa-sala-mare-vazante.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-sala-mare-vazante-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-sala-mare-vazante-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-sala-mare-vazante.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-previa-idioma-inicial",
+      "name": "seletor-previa-idioma-inicial",
+      "spriteSheet": "seletor-previa-idioma-inicial.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-previa-idioma-inicial-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-previa-idioma-inicial-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-previa-idioma-inicial.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-testes-lista-5-1",
+      "name": "seletor-testes-lista-5-1",
+      "spriteSheet": "seletor-testes-lista-5-1.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-testes-lista-5-1-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-testes-lista-5-1-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-testes-lista-5-1.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seletor-testes-lista-5-2",
+      "name": "seletor-testes-lista-5-2",
+      "spriteSheet": "seletor-testes-lista-5-2.png",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 64,
+      "frames": [
+        {
+          "id": "seletor-testes-lista-5-2-frame",
+          "width": 64,
+          "height": 64,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "seletor-testes-lista-5-2-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "seletor-testes-lista-5-2.png",
+              "tileWidth": 64,
+              "tileHeight": 64,
               "flipX": false,
               "flipY": false,
               "objPalette": "OBP0",
@@ -158238,6 +160866,707 @@
         "provenance": "Assets/illustrations/opening/SOURCES.md",
         "preparedSha256": "8d53b54b28f52a10d2c9ee13341be5e9048b822f801a2db49dc79b8d4b951c7b"
       }
+    },
+    {
+      "id": "seletor-testes-240x160",
+      "name": "seletor-testes-240x160.png",
+      "kind": "Background",
+      "metadata": {
+        "source": "Assets/backgrounds/seletor-testes-240x160.png",
+        "width": 240,
+        "height": 160,
+        "colorMode": "4bpp",
+        "backgroundPaletteBankBudget": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project, with OpenAI ImageGen",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "fdde54628d060a873fbeffc4363220c5a63db291c887913b6904bc77e7370551"
+      }
+    },
+    {
+      "id": "seletor-previa-logo",
+      "name": "seletor-previa-logo.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-logo.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "39f3805ac88fb30df7d5e7566d634ff7c36a129316e50b094d3ebcd7f29d96d6",
+        "sourceSha256": "783be61e4e24824a3b10162713cea44d9f110d6f63f8c924fec28970e5bdc948"
+      }
+    },
+    {
+      "id": "seletor-previa-abertura",
+      "name": "seletor-previa-abertura.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-abertura.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "8a7791ae76b4ef68faf761e74d03812352df37b465b8a08d0572a9efad142426",
+        "sourceSha256": "6f63dd443ffb28c751e20d4db1b15d903f60919fa36069ee3d10fe824a37e55f"
+      }
+    },
+    {
+      "id": "seletor-previa-prologo",
+      "name": "seletor-previa-prologo.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-prologo.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "63b78fe3c8e3594d3b4526be45bbecb4bef2b291aeffed16272cb8a24a887264",
+        "sourceSha256": "75a50331205fcf24b5376f058fd5dafb3cf9e4ea274652181f454c1ff11e59f0"
+      }
+    },
+    {
+      "id": "seletor-previa-porto-lumen",
+      "name": "seletor-previa-porto-lumen.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-porto-lumen.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "d313742e96950888ca3a49fbbeffc1cf00d1d7d688ce1576d504adbd05cf8fed",
+        "sourceSha256": "a6e4237513ebbe6aee704436502214ec781258eab5965a3bc84c2d60c95aff12"
+      }
+    },
+    {
+      "id": "seletor-previa-mapa-rota",
+      "name": "seletor-previa-mapa-rota.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-mapa-rota.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "2905514114cee1c21e3f488943431f4baecc91235c0dda083e54a25c75af9e8b",
+        "sourceSha256": "3f1c5ab5dd6f22a99809b9f297bd5a075f9b06432ae8af618626156471fbd07e"
+      }
+    },
+    {
+      "id": "seletor-testes-lista-1-1",
+      "name": "seletor-testes-lista-1-1.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-testes-lista-1-1.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "b497fdece549bf4105cff0902b572bfa192cd403c44b62de471a688f7e2dbd3f"
+      }
+    },
+    {
+      "id": "seletor-testes-lista-1-2",
+      "name": "seletor-testes-lista-1-2.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-testes-lista-1-2.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "87aaa5a6de96257d9fc81be13b842f1f32fdcd05415f246ee51810eb5eed1a5a"
+      }
+    },
+    {
+      "id": "seletor-previa-penedos-vento",
+      "name": "seletor-previa-penedos-vento.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-penedos-vento.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "2d17a7e01a671fe28a3bd5bea986243851c2fb27dd29427e52ced7c4f5407879",
+        "sourceSha256": "a452b757fade26cc12f01c20a7ac62962afc68c743e72fc7e63013ab7be5ee99"
+      }
+    },
+    {
+      "id": "seletor-previa-armazem-das-mares",
+      "name": "seletor-previa-armazem-das-mares.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-armazem-das-mares.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "0823f3c1c909ea70caf0902352b0ac2bc06432bb687b501d771736fa6b067a7a",
+        "sourceSha256": "22c006a1f40b7a88325a9eeeab49ae7593885b6c35211b714387964a9d41d349"
+      }
+    },
+    {
+      "id": "seletor-previa-observatorio-do-farol",
+      "name": "seletor-previa-observatorio-do-farol.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-observatorio-do-farol.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "3a1d2da0b31c003a6d26175858a8e251127bdd5e8e69910efc784789f50407f1",
+        "sourceSha256": "a0764dfe0892aa057c8dd03873d8492f385fc3836a8606412404f04dc10149de"
+      }
+    },
+    {
+      "id": "seletor-previa-mercado-suspenso",
+      "name": "seletor-previa-mercado-suspenso.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-mercado-suspenso.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "f8918534a4bcded65bb6d478d88aaa963dd766923dbd288c6e98ebc60eab033c",
+        "sourceSha256": "abeef73ad7922da294bb87a16e66287ef2d7d93a7ba241e05ab7a1683438a4b4"
+      }
+    },
+    {
+      "id": "seletor-previa-usina-submersa",
+      "name": "seletor-previa-usina-submersa.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-usina-submersa.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "05ea910ace3667517437fcc9cae05225f64c26b383829b05d804e8d74fb65f3e",
+        "sourceSha256": "a4ca8a3395a58cdc6ff01e88f0fcd90c60fe805f69b505d55f33dde7f36f867b"
+      }
+    },
+    {
+      "id": "seletor-testes-lista-2-1",
+      "name": "seletor-testes-lista-2-1.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-testes-lista-2-1.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "73f946bb78d1c193c37a89cf26e03668e76d58d22184c9dea41795b6e5f4daf4"
+      }
+    },
+    {
+      "id": "seletor-testes-lista-2-2",
+      "name": "seletor-testes-lista-2-2.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-testes-lista-2-2.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "b64e87b7634111f5b043fc013e9b16ffe16266e7b2dfab5c9b562bc04cdf817f"
+      }
+    },
+    {
+      "id": "seletor-previa-usina-combate",
+      "name": "seletor-previa-usina-combate.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-usina-combate.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "9c5924bb76b93d5d1ebb29f8b44923eb060b706a864af6bea25ee0a6bb48418e",
+        "sourceSha256": "db2471b919d9d3b14fdfc674ddcf16d2b3c8e9d77ba2d0e95bf051d49685f896"
+      }
+    },
+    {
+      "id": "seletor-previa-usina-saida",
+      "name": "seletor-previa-usina-saida.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-usina-saida.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "5bd2967639e4fa307f78efebc73741d7e40cee2b1a6ed045d1dd9f66b61af829",
+        "sourceSha256": "4edf1e9197de664b5af545a06cb5e6a0a46b145f3198945eda90ebd48e52fcb0"
+      }
+    },
+    {
+      "id": "seletor-previa-conselho-guardia",
+      "name": "seletor-previa-conselho-guardia.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-conselho-guardia.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "9fb8c94368ad26578dccfad73fa82d4ccdd1f976295bcaec46215692a148e0b1",
+        "sourceSha256": "d2cb1a0b66e6cc148f008daa650a9d55513a1711c9bb23dae60e94e7b5bec3c5"
+      }
+    },
+    {
+      "id": "seletor-previa-tempestade",
+      "name": "seletor-previa-tempestade.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-tempestade.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "eafc66d7e24b950df5ab46d10172bd86a84c8a428e069700c5725df59313a188",
+        "sourceSha256": "cd94e3de22f2b74ede4c8d6c1d7e6574c3d656e6a84c4d66af1773084efa24c0"
+      }
+    },
+    {
+      "id": "seletor-previa-guardiao-rele",
+      "name": "seletor-previa-guardiao-rele.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-guardiao-rele.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "7134ffe6bea7707705ad134d53654a35cfd266cbf56af7c9c59405fcec462c8d",
+        "sourceSha256": "1e9eceed85558a8062d0e57284e51693f8899ba233e818b9e77974b8a2076666"
+      }
+    },
+    {
+      "id": "seletor-testes-lista-3-1",
+      "name": "seletor-testes-lista-3-1.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-testes-lista-3-1.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "0799a951924dcf5538319c93f00c0090f65a40640e5544d274c99b9eb1638d33"
+      }
+    },
+    {
+      "id": "seletor-testes-lista-3-2",
+      "name": "seletor-testes-lista-3-2.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-testes-lista-3-2.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "50ff711259e96fae7f37866fcdc9cd8256de9d5b41d3c6699d73ec83ea327df7"
+      }
+    },
+    {
+      "id": "seletor-previa-arena-arrancada",
+      "name": "seletor-previa-arena-arrancada.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-arena-arrancada.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "08991ca7f247eafee90f23693575f0bc84ced984ea26d80bd9974c57bc99fd4a",
+        "sourceSha256": "7bb826e211ceef2f870be37c17005e8d1dca0c3f5ce296199fef83c831dbdcc6"
+      }
+    },
+    {
+      "id": "seletor-previa-circuito-final",
+      "name": "seletor-previa-circuito-final.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-circuito-final.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "d3d20436528fdbc971b14fb33c027fa5e26c45adc4f1f4d38c399452b5b6d24a",
+        "sourceSha256": "ca5894d246392599650b0cc04e29cbe976a64ce07080fb55207f98a259537720"
+      }
+    },
+    {
+      "id": "seletor-previa-arena-tatica",
+      "name": "seletor-previa-arena-tatica.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-arena-tatica.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "530429513f1058a10636b90c1c5824d09bef950d496833d726ea3fb1ec8d3a9b",
+        "sourceSha256": "e0deedc876c8a6297505f45c163bf0e4071549479a27c13c7dfceff8cb35097f"
+      }
+    },
+    {
+      "id": "seletor-previa-farol-interior",
+      "name": "seletor-previa-farol-interior.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-farol-interior.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "674db165b66d4806bc6ebe9013875c783ed58ee5e4a94749b192493b65efc0ad",
+        "sourceSha256": "298fa618c659cd0d63dc24b84f8679e90e67a4701a5f8222049c0ab7ea31e592"
+      }
+    },
+    {
+      "id": "seletor-previa-circuito-perspectiva",
+      "name": "seletor-previa-circuito-perspectiva.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-circuito-perspectiva.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "f20e4fa364410a96b90ecfc28a632a41816462c8cca36294a28919f8b6ba5a13",
+        "sourceSha256": "ad682128104faec4f71c74cbad795058bbcdd7318ead9de590b6b313a6f9434a"
+      }
+    },
+    {
+      "id": "seletor-testes-lista-4-1",
+      "name": "seletor-testes-lista-4-1.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-testes-lista-4-1.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "c5f530f9fd6b6dc4a49399af7e1bfc4580119da50d0fe128ac13dad278f51fe6"
+      }
+    },
+    {
+      "id": "seletor-testes-lista-4-2",
+      "name": "seletor-testes-lista-4-2.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-testes-lista-4-2.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "20be0456b52d8e67dc14eea7dd53816383e7d792f6a122c00eeb30deb6c162cc"
+      }
+    },
+    {
+      "id": "seletor-previa-galeria-das-mares",
+      "name": "seletor-previa-galeria-das-mares.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-galeria-das-mares.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "cd550ee0743799728347f4590132724dfa08888e3f8bbf79414a36cf429ae224",
+        "sourceSha256": "a627ec57f7e8930419972c4b06f5fb7e830fd31bfec9124028fb5de513d24bd0"
+      }
+    },
+    {
+      "id": "seletor-previa-sala-mare-vazante",
+      "name": "seletor-previa-sala-mare-vazante.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-sala-mare-vazante.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "0c91910f9198aea17daf04149ce5eec439c933bfd5ee8347d5c5a369d50ee77e",
+        "sourceSha256": "80cb900b7f2a949dc1e0165d2e368c31fe84b60ecfbde22c5f938e965d5edb45"
+      }
+    },
+    {
+      "id": "seletor-previa-idioma-inicial",
+      "name": "seletor-previa-idioma-inicial.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-previa-idioma-inicial.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "d39ae074f2065221214f098a5f964365e814d155f35583c4771d3ca97ffed71c",
+        "sourceSha256": "ff560f728d7b0c7a1f1f018cedd676046a6ef6ef5adf8dcb94dc1e0facf9141f"
+      }
+    },
+    {
+      "id": "seletor-testes-lista-5-1",
+      "name": "seletor-testes-lista-5-1.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-testes-lista-5-1.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "1d0fb6ad83a8b1800e98beea2d108d1783146fb5b8d4eb913d0088c2527c9304"
+      }
+    },
+    {
+      "id": "seletor-testes-lista-5-2",
+      "name": "seletor-testes-lista-5-2.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/seletor-testes-lista-5-2.png",
+        "width": 64,
+        "height": 64,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 64,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "3bc92bc3c9f5a1c71a1fc057f2f759124c81145a62f067ef7434a1fa84d2b13a"
+      }
     }
   ],
   "audioItems": [
@@ -164230,6 +167559,10 @@
       "idioma_inicial": {
         "x": 324,
         "y": 36
+      },
+      "seletor_testes": {
+        "x": 900,
+        "y": 2772
       }
     },
     "sceneMapZoom": 0.6818181818181818,
@@ -164363,6 +167696,13 @@
             "scene-corrida_preparacao",
             "scene-corrida_resultados",
             "scene-inventario_ferramentas"
+          ]
+        },
+        {
+          "id": "scene-group-example-tests",
+          "name": "Testes",
+          "sceneIDs": [
+            "scene-seletor_testes"
           ]
         }
       ]
@@ -178808,6 +182148,466 @@
         {
           "id": "event-idioma_inicial_espanol-3",
           "command": "change_scene abertura 0 0 down",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_logo",
+      "name": "scene_test_launch_logo",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Logo GBA Studio na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_logo-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_logo-2",
+          "command": "change_scene logo",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_abertura",
+      "name": "scene_test_launch_abertura",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Abertura animada na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_abertura-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_abertura-2",
+          "command": "change_scene abertura",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_prologo",
+      "name": "scene_test_launch_prologo",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Prólogo na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_prologo-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_prologo-2",
+          "command": "change_scene prologo",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_porto_lumen",
+      "name": "scene_test_launch_porto_lumen",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Porto de Lúmen na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_porto_lumen-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_porto_lumen-2",
+          "command": "change_scene porto_lumen",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_mapa_rota",
+      "name": "scene_test_launch_mapa_rota",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Rota dos Faróis na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_mapa_rota-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_mapa_rota-2",
+          "command": "change_scene mapa_rota",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_penedos_vento",
+      "name": "scene_test_launch_penedos_vento",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Penedos do Vento na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_penedos_vento-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_penedos_vento-2",
+          "command": "change_scene penedos_vento",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_armazem_das_mares",
+      "name": "scene_test_launch_armazem_das_mares",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Armazém das Marés na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_armazem_das_mares-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_armazem_das_mares-2",
+          "command": "change_scene armazem_das_mares",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_observatorio_do_farol",
+      "name": "scene_test_launch_observatorio_do_farol",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Observatório na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_observatorio_do_farol-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_observatorio_do_farol-2",
+          "command": "change_scene observatorio_do_farol",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_mercado_suspenso",
+      "name": "scene_test_launch_mercado_suspenso",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Mercado Suspenso na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_mercado_suspenso-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_mercado_suspenso-2",
+          "command": "change_scene mercado_suspenso",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_usina_submersa",
+      "name": "scene_test_launch_usina_submersa",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Usina · Exploração na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_usina_submersa-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_usina_submersa-2",
+          "command": "change_scene usina_submersa",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_usina_combate",
+      "name": "scene_test_launch_usina_combate",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Usina · Combate na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_usina_combate-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_usina_combate-2",
+          "command": "change_scene usina_combate",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_usina_saida",
+      "name": "scene_test_launch_usina_saida",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Usina · Saída na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_usina_saida-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_usina_saida-2",
+          "command": "change_scene usina_saida",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_conselho_guardia",
+      "name": "scene_test_launch_conselho_guardia",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Conselho na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_conselho_guardia-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_conselho_guardia-2",
+          "command": "change_scene conselho_guardia",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_tempestade",
+      "name": "scene_test_launch_tempestade",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Voo na Tempestade na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_tempestade-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_tempestade-2",
+          "command": "change_scene tempestade",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_guardiao_rele",
+      "name": "scene_test_launch_guardiao_rele",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Guardião do Relé na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_guardiao_rele-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_guardiao_rele-2",
+          "command": "change_scene guardiao_rele",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_arena_arrancada",
+      "name": "scene_test_launch_arena_arrancada",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Arena Arrancada na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_arena_arrancada-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_arena_arrancada-2",
+          "command": "change_scene arena_arrancada",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_circuito_final",
+      "name": "scene_test_launch_circuito_final",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Circuito Faróis na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_circuito_final-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_circuito_final-2",
+          "command": "change_scene circuito_final",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_arena_tatica",
+      "name": "scene_test_launch_arena_tatica",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Arena Tática na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_arena_tatica-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_arena_tatica-2",
+          "command": "change_scene arena_tatica",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_farol_interior",
+      "name": "scene_test_launch_farol_interior",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Interior do Farol na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_farol_interior-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_farol_interior-2",
+          "command": "change_scene farol_interior",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_circuito_perspectiva",
+      "name": "scene_test_launch_circuito_perspectiva",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Rota da Maré na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_circuito_perspectiva-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_circuito_perspectiva-2",
+          "command": "change_scene circuito_perspectiva",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_galeria_das_mares",
+      "name": "scene_test_launch_galeria_das_mares",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Galeria das Marés na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_galeria_das_mares-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_galeria_das_mares-2",
+          "command": "change_scene galeria_das_mares",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_sala_mare_vazante",
+      "name": "scene_test_launch_sala_mare_vazante",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Maré Vazante na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_sala_mare_vazante-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_sala_mare_vazante-2",
+          "command": "change_scene sala_mare_vazante",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "scene_test_launch_idioma_inicial",
+      "name": "scene_test_launch_idioma_inicial",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre Idiomas na entrada autorada da cena.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_launch_idioma_inicial-1",
+          "command": "scene_stack_clear",
+          "isEnabled": true
+        },
+        {
+          "id": "scene_test_launch_idioma_inicial-2",
+          "command": "change_scene idioma_inicial",
           "isEnabled": true
         }
       ]
@@ -226526,6 +230326,429 @@
         "retained": true
       },
       "authoringNotes": "O direcional muda o idioma e o texto de apresentação. A confirma a escolha e segue para a abertura."
+    },
+    {
+      "id": "scene-seletor_testes",
+      "name": "seletor_testes",
+      "displayName": "Seletor de cenas · Testes",
+      "sceneType": "menu",
+      "width": 30,
+      "height": 20,
+      "backgroundAssetName": "seletor-testes-240x160.png",
+      "backgroundRenderMode": "tilemap",
+      "gbStudioUseBackgroundLayout": true,
+      "cameraMode": "fixed_center",
+      "cameraBounds": {
+        "x": 0,
+        "y": 0,
+        "width": 30,
+        "height": 20
+      },
+      "collisions": {
+        "encoding": "rle-v1",
+        "length": 600,
+        "runs": [
+          [
+            "free",
+            600
+          ]
+        ]
+      },
+      "collisionTypes": {
+        "encoding": "rle-v1",
+        "length": 600,
+        "runs": [
+          [
+            "free",
+            600
+          ]
+        ]
+      },
+      "runtime": {
+        "type": "menu",
+        "config": {
+          "role": "menu",
+          "screenType": "menu",
+          "menuProfile": "initial",
+          "screens": [
+            {
+              "id": "seletor_testes",
+              "screenType": "menu",
+              "title": "",
+              "hudListRows": 5,
+              "pageNavigation": {
+                "previousScreenID": "",
+                "nextScreenID": "seletor_testes_2"
+              },
+              "items": [
+                {
+                  "id": "logo",
+                  "label": "Logo GBA Studio",
+                  "action": "select",
+                  "eventName": "scene_test_launch_logo",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 61,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "abertura",
+                  "label": "Abertura animada",
+                  "action": "select",
+                  "eventName": "scene_test_launch_abertura",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 72,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "prologo",
+                  "label": "Prólogo",
+                  "action": "select",
+                  "eventName": "scene_test_launch_prologo",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 83,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "porto_lumen",
+                  "label": "Porto de Lúmen",
+                  "action": "select",
+                  "eventName": "scene_test_launch_porto_lumen",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 94,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "mapa_rota",
+                  "label": "Rota dos Faróis",
+                  "action": "select",
+                  "eventName": "scene_test_launch_mapa_rota",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 105,
+                    "width": 111,
+                    "height": 11
+                  }
+                }
+              ],
+              "actionSounds": {
+                "navigate": "menu-navegar-v1.wav",
+                "confirm": "menu-confirmar-v1.wav",
+                "back": "menu-voltar-v1.wav"
+              },
+              "hudMode": "none"
+            },
+            {
+              "id": "seletor_testes_2",
+              "screenType": "menu",
+              "title": "",
+              "hudListRows": 5,
+              "pageNavigation": {
+                "previousScreenID": "seletor_testes",
+                "nextScreenID": "seletor_testes_3"
+              },
+              "items": [
+                {
+                  "id": "penedos_vento",
+                  "label": "Penedos do Vento",
+                  "action": "select",
+                  "eventName": "scene_test_launch_penedos_vento",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 61,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "armazem_das_mares",
+                  "label": "Armazém das Marés",
+                  "action": "select",
+                  "eventName": "scene_test_launch_armazem_das_mares",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 72,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "observatorio_do_farol",
+                  "label": "Observatório",
+                  "action": "select",
+                  "eventName": "scene_test_launch_observatorio_do_farol",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 83,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "mercado_suspenso",
+                  "label": "Mercado Suspenso",
+                  "action": "select",
+                  "eventName": "scene_test_launch_mercado_suspenso",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 94,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "usina_submersa",
+                  "label": "Usina · Exploração",
+                  "action": "select",
+                  "eventName": "scene_test_launch_usina_submersa",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 105,
+                    "width": 111,
+                    "height": 11
+                  }
+                }
+              ],
+              "actionSounds": {
+                "navigate": "menu-navegar-v1.wav",
+                "confirm": "menu-confirmar-v1.wav",
+                "back": "menu-voltar-v1.wav"
+              },
+              "hudMode": "none"
+            },
+            {
+              "id": "seletor_testes_3",
+              "screenType": "menu",
+              "title": "",
+              "hudListRows": 5,
+              "pageNavigation": {
+                "previousScreenID": "seletor_testes_2",
+                "nextScreenID": "seletor_testes_4"
+              },
+              "items": [
+                {
+                  "id": "usina_combate",
+                  "label": "Usina · Combate",
+                  "action": "select",
+                  "eventName": "scene_test_launch_usina_combate",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 61,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "usina_saida",
+                  "label": "Usina · Saída",
+                  "action": "select",
+                  "eventName": "scene_test_launch_usina_saida",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 72,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "conselho_guardia",
+                  "label": "Conselho",
+                  "action": "select",
+                  "eventName": "scene_test_launch_conselho_guardia",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 83,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "tempestade",
+                  "label": "Voo na Tempestade",
+                  "action": "select",
+                  "eventName": "scene_test_launch_tempestade",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 94,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "guardiao_rele",
+                  "label": "Guardião do Relé",
+                  "action": "select",
+                  "eventName": "scene_test_launch_guardiao_rele",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 105,
+                    "width": 111,
+                    "height": 11
+                  }
+                }
+              ],
+              "actionSounds": {
+                "navigate": "menu-navegar-v1.wav",
+                "confirm": "menu-confirmar-v1.wav",
+                "back": "menu-voltar-v1.wav"
+              },
+              "hudMode": "none"
+            },
+            {
+              "id": "seletor_testes_4",
+              "screenType": "menu",
+              "title": "",
+              "hudListRows": 5,
+              "pageNavigation": {
+                "previousScreenID": "seletor_testes_3",
+                "nextScreenID": "seletor_testes_5"
+              },
+              "items": [
+                {
+                  "id": "arena_arrancada",
+                  "label": "Arena Arrancada",
+                  "action": "select",
+                  "eventName": "scene_test_launch_arena_arrancada",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 61,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "circuito_final",
+                  "label": "Circuito Faróis",
+                  "action": "select",
+                  "eventName": "scene_test_launch_circuito_final",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 72,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "arena_tatica",
+                  "label": "Arena Tática",
+                  "action": "select",
+                  "eventName": "scene_test_launch_arena_tatica",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 83,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "farol_interior",
+                  "label": "Interior do Farol",
+                  "action": "select",
+                  "eventName": "scene_test_launch_farol_interior",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 94,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "circuito_perspectiva",
+                  "label": "Rota da Maré",
+                  "action": "select",
+                  "eventName": "scene_test_launch_circuito_perspectiva",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 105,
+                    "width": 111,
+                    "height": 11
+                  }
+                }
+              ],
+              "actionSounds": {
+                "navigate": "menu-navegar-v1.wav",
+                "confirm": "menu-confirmar-v1.wav",
+                "back": "menu-voltar-v1.wav"
+              },
+              "hudMode": "none"
+            },
+            {
+              "id": "seletor_testes_5",
+              "screenType": "menu",
+              "title": "",
+              "hudListRows": 5,
+              "pageNavigation": {
+                "previousScreenID": "seletor_testes_4",
+                "nextScreenID": ""
+              },
+              "items": [
+                {
+                  "id": "galeria_das_mares",
+                  "label": "Galeria das Marés",
+                  "action": "select",
+                  "eventName": "scene_test_launch_galeria_das_mares",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 61,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "sala_mare_vazante",
+                  "label": "Maré Vazante",
+                  "action": "select",
+                  "eventName": "scene_test_launch_sala_mare_vazante",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 72,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "idioma_inicial",
+                  "label": "Idiomas",
+                  "action": "select",
+                  "eventName": "scene_test_launch_idioma_inicial",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 83,
+                    "width": 111,
+                    "height": 11
+                  }
+                }
+              ],
+              "actionSounds": {
+                "navigate": "menu-navegar-v1.wav",
+                "confirm": "menu-confirmar-v1.wav",
+                "back": "menu-voltar-v1.wav"
+              },
+              "hudMode": "none"
+            }
+          ],
+          "hudMode": "none"
+        }
+      },
+      "authoringNotes": "Segure Select e aperte A no título ou na pausa. Use o direcional, L/R para trocar a lista e B para voltar.",
+      "showcase": {
+        "id": "o-ultimo-farol",
+        "lane": "support",
+        "access": "shortcut",
+        "playable": true,
+        "retained": true
+      }
     }
   ],
   "scenas": [
@@ -274220,6 +278443,429 @@
         "retained": true
       },
       "authoringNotes": "O direcional muda o idioma e o texto de apresentação. A confirma a escolha e segue para a abertura."
+    },
+    {
+      "id": "scene-seletor_testes",
+      "name": "seletor_testes",
+      "displayName": "Seletor de cenas · Testes",
+      "sceneType": "menu",
+      "width": 30,
+      "height": 20,
+      "backgroundAssetName": "seletor-testes-240x160.png",
+      "backgroundRenderMode": "tilemap",
+      "gbStudioUseBackgroundLayout": true,
+      "cameraMode": "fixed_center",
+      "cameraBounds": {
+        "x": 0,
+        "y": 0,
+        "width": 30,
+        "height": 20
+      },
+      "collisions": {
+        "encoding": "rle-v1",
+        "length": 600,
+        "runs": [
+          [
+            "free",
+            600
+          ]
+        ]
+      },
+      "collisionTypes": {
+        "encoding": "rle-v1",
+        "length": 600,
+        "runs": [
+          [
+            "free",
+            600
+          ]
+        ]
+      },
+      "runtime": {
+        "type": "menu",
+        "config": {
+          "role": "menu",
+          "screenType": "menu",
+          "menuProfile": "initial",
+          "screens": [
+            {
+              "id": "seletor_testes",
+              "screenType": "menu",
+              "title": "",
+              "hudListRows": 5,
+              "pageNavigation": {
+                "previousScreenID": "",
+                "nextScreenID": "seletor_testes_2"
+              },
+              "items": [
+                {
+                  "id": "logo",
+                  "label": "Logo GBA Studio",
+                  "action": "select",
+                  "eventName": "scene_test_launch_logo",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 61,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "abertura",
+                  "label": "Abertura animada",
+                  "action": "select",
+                  "eventName": "scene_test_launch_abertura",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 72,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "prologo",
+                  "label": "Prólogo",
+                  "action": "select",
+                  "eventName": "scene_test_launch_prologo",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 83,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "porto_lumen",
+                  "label": "Porto de Lúmen",
+                  "action": "select",
+                  "eventName": "scene_test_launch_porto_lumen",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 94,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "mapa_rota",
+                  "label": "Rota dos Faróis",
+                  "action": "select",
+                  "eventName": "scene_test_launch_mapa_rota",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 105,
+                    "width": 111,
+                    "height": 11
+                  }
+                }
+              ],
+              "actionSounds": {
+                "navigate": "menu-navegar-v1.wav",
+                "confirm": "menu-confirmar-v1.wav",
+                "back": "menu-voltar-v1.wav"
+              },
+              "hudMode": "none"
+            },
+            {
+              "id": "seletor_testes_2",
+              "screenType": "menu",
+              "title": "",
+              "hudListRows": 5,
+              "pageNavigation": {
+                "previousScreenID": "seletor_testes",
+                "nextScreenID": "seletor_testes_3"
+              },
+              "items": [
+                {
+                  "id": "penedos_vento",
+                  "label": "Penedos do Vento",
+                  "action": "select",
+                  "eventName": "scene_test_launch_penedos_vento",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 61,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "armazem_das_mares",
+                  "label": "Armazém das Marés",
+                  "action": "select",
+                  "eventName": "scene_test_launch_armazem_das_mares",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 72,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "observatorio_do_farol",
+                  "label": "Observatório",
+                  "action": "select",
+                  "eventName": "scene_test_launch_observatorio_do_farol",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 83,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "mercado_suspenso",
+                  "label": "Mercado Suspenso",
+                  "action": "select",
+                  "eventName": "scene_test_launch_mercado_suspenso",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 94,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "usina_submersa",
+                  "label": "Usina · Exploração",
+                  "action": "select",
+                  "eventName": "scene_test_launch_usina_submersa",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 105,
+                    "width": 111,
+                    "height": 11
+                  }
+                }
+              ],
+              "actionSounds": {
+                "navigate": "menu-navegar-v1.wav",
+                "confirm": "menu-confirmar-v1.wav",
+                "back": "menu-voltar-v1.wav"
+              },
+              "hudMode": "none"
+            },
+            {
+              "id": "seletor_testes_3",
+              "screenType": "menu",
+              "title": "",
+              "hudListRows": 5,
+              "pageNavigation": {
+                "previousScreenID": "seletor_testes_2",
+                "nextScreenID": "seletor_testes_4"
+              },
+              "items": [
+                {
+                  "id": "usina_combate",
+                  "label": "Usina · Combate",
+                  "action": "select",
+                  "eventName": "scene_test_launch_usina_combate",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 61,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "usina_saida",
+                  "label": "Usina · Saída",
+                  "action": "select",
+                  "eventName": "scene_test_launch_usina_saida",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 72,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "conselho_guardia",
+                  "label": "Conselho",
+                  "action": "select",
+                  "eventName": "scene_test_launch_conselho_guardia",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 83,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "tempestade",
+                  "label": "Voo na Tempestade",
+                  "action": "select",
+                  "eventName": "scene_test_launch_tempestade",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 94,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "guardiao_rele",
+                  "label": "Guardião do Relé",
+                  "action": "select",
+                  "eventName": "scene_test_launch_guardiao_rele",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 105,
+                    "width": 111,
+                    "height": 11
+                  }
+                }
+              ],
+              "actionSounds": {
+                "navigate": "menu-navegar-v1.wav",
+                "confirm": "menu-confirmar-v1.wav",
+                "back": "menu-voltar-v1.wav"
+              },
+              "hudMode": "none"
+            },
+            {
+              "id": "seletor_testes_4",
+              "screenType": "menu",
+              "title": "",
+              "hudListRows": 5,
+              "pageNavigation": {
+                "previousScreenID": "seletor_testes_3",
+                "nextScreenID": "seletor_testes_5"
+              },
+              "items": [
+                {
+                  "id": "arena_arrancada",
+                  "label": "Arena Arrancada",
+                  "action": "select",
+                  "eventName": "scene_test_launch_arena_arrancada",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 61,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "circuito_final",
+                  "label": "Circuito Faróis",
+                  "action": "select",
+                  "eventName": "scene_test_launch_circuito_final",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 72,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "arena_tatica",
+                  "label": "Arena Tática",
+                  "action": "select",
+                  "eventName": "scene_test_launch_arena_tatica",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 83,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "farol_interior",
+                  "label": "Interior do Farol",
+                  "action": "select",
+                  "eventName": "scene_test_launch_farol_interior",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 94,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "circuito_perspectiva",
+                  "label": "Rota da Maré",
+                  "action": "select",
+                  "eventName": "scene_test_launch_circuito_perspectiva",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 105,
+                    "width": 111,
+                    "height": 11
+                  }
+                }
+              ],
+              "actionSounds": {
+                "navigate": "menu-navegar-v1.wav",
+                "confirm": "menu-confirmar-v1.wav",
+                "back": "menu-voltar-v1.wav"
+              },
+              "hudMode": "none"
+            },
+            {
+              "id": "seletor_testes_5",
+              "screenType": "menu",
+              "title": "",
+              "hudListRows": 5,
+              "pageNavigation": {
+                "previousScreenID": "seletor_testes_4",
+                "nextScreenID": ""
+              },
+              "items": [
+                {
+                  "id": "galeria_das_mares",
+                  "label": "Galeria das Marés",
+                  "action": "select",
+                  "eventName": "scene_test_launch_galeria_das_mares",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 61,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "sala_mare_vazante",
+                  "label": "Maré Vazante",
+                  "action": "select",
+                  "eventName": "scene_test_launch_sala_mare_vazante",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 72,
+                    "width": 111,
+                    "height": 11
+                  }
+                },
+                {
+                  "id": "idioma_inicial",
+                  "label": "Idiomas",
+                  "action": "select",
+                  "eventName": "scene_test_launch_idioma_inicial",
+                  "clickBox": {
+                    "x": 19,
+                    "y": 83,
+                    "width": 111,
+                    "height": 11
+                  }
+                }
+              ],
+              "actionSounds": {
+                "navigate": "menu-navegar-v1.wav",
+                "confirm": "menu-confirmar-v1.wav",
+                "back": "menu-voltar-v1.wav"
+              },
+              "hudMode": "none"
+            }
+          ],
+          "hudMode": "none"
+        }
+      },
+      "authoringNotes": "Segure Select e aperte A no título ou na pausa. Use o direcional, L/R para trocar a lista e B para voltar.",
+      "showcase": {
+        "id": "o-ultimo-farol",
+        "lane": "support",
+        "access": "shortcut",
+        "playable": true,
+        "retained": true
+      }
     }
   ],
   "schemaVersion": 1,
@@ -274258,7 +278904,8 @@
       "showPaletteUsage": false,
       "showRamUsage": false,
       "showRomUsage": false,
-      "showVramUsage": false
+      "showVramUsage": false,
+      "sceneTestMenu": "seletor_testes"
     },
     "general": {
       "author": "matheusmelo",

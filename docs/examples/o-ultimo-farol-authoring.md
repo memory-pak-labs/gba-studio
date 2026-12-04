@@ -621,6 +621,17 @@ Sequência nativa: 0 quadros.
 | Selection settings | Lógica específica da cena | Apresentação ou controle nativo |
 | Selection back | Lógica específica da cena | Apresentação ou controle nativo |
 
+## seletor_testes · menu
+
+Com o modo desenvolvedor ligado, segure Select e pressione A na tela de
+título ou no menu de pausa. Use cima e baixo para escolher, L/R para trocar
+a lista, A para abrir a cena e B para voltar. No Play com os controles
+originais do Exemplo, Select + A corresponde a Shift + Z.
+O seletor reúne 23 cenas em cinco páginas. A miniatura e o tipo à direita
+acompanham o foco. Cada salto usa o ponto de entrada autorado da cena e
+segue pelo fluxo normal do jogo a partir dali. O mapa da campanha continua
+no Start.
+
 ## arena_tatica · isometric
 
 Movimento, projeção e alturas são nativos. A configuração distingue aventura e arena tática; as interações e saídas ficam nos eventos da cena, atores e gatilhos.

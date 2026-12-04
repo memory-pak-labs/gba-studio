@@ -23,3 +23,19 @@ pelo mantenedor em 2026-12-04.
 SHA-256 da arte gerada original:
 `8816999d8270baa4b5ae030bb08de51b906b8a1cbc567e3dfb3ec76d09abfa0d`.
 Os hashes dos arquivos preparados estão nos metadados do projeto.
+
+## Seletor de cenas de teste
+
+O mantenedor aprovou a composição em 2026-12-04. O fundo de 240 × 160
+reutiliza a base produzida com OpenAI ImageGen para a tela de idioma. A
+tipografia vem do GBAStudioEngine e o cursor reutiliza
+**book-cursor-approved-8x8.png**.
+
+As 23 miniaturas derivam de capturas do próprio Exemplo GBA no mGBA.
+Cada captura de 240 × 160 foi reduzida para 60 × 40 com nearest-neighbor
+e paleta RGB555. O sprite 4bpp de 64 × 64 combina a miniatura, o contorno
+e o tipo da cena. Os rótulos de cada página usam sprites separados.
+
+Arquivos distribuídos sob MIT. O manifesto `scene-selector-approved.json`
+registra o SHA-256 da ROM e do núcleo do emulador usados nas capturas,
+os hashes de origem das miniaturas e os hashes dos arquivos preparados.

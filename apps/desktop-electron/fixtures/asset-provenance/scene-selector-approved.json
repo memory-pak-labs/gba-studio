@@ -1,0 +1,269 @@
+{
+  "sourceRomSha256": "61df9f75db017ff312caa11c71f793a22b6af07810eca38b026a0d03bb8b3efb",
+  "sourceEmulatorSha256": "85770e7b5868d68eb6aff9954b27ff4ac0219ab158c86cce676450963cd7b16f",
+  "pages": [
+    [
+      [
+        "logo",
+        "Logo GBA Studio"
+      ],
+      [
+        "abertura",
+        "Abertura animada"
+      ],
+      [
+        "prologo",
+        "Prólogo"
+      ],
+      [
+        "porto_lumen",
+        "Porto de Lúmen"
+      ],
+      [
+        "mapa_rota",
+        "Rota dos Faróis"
+      ]
+    ],
+    [
+      [
+        "penedos_vento",
+        "Penedos do Vento"
+      ],
+      [
+        "armazem_das_mares",
+        "Armazém das Marés"
+      ],
+      [
+        "observatorio_do_farol",
+        "Observatório"
+      ],
+      [
+        "mercado_suspenso",
+        "Mercado Suspenso"
+      ],
+      [
+        "usina_submersa",
+        "Usina · Exploração"
+      ]
+    ],
+    [
+      [
+        "usina_combate",
+        "Usina · Combate"
+      ],
+      [
+        "usina_saida",
+        "Usina · Saída"
+      ],
+      [
+        "conselho_guardia",
+        "Conselho"
+      ],
+      [
+        "tempestade",
+        "Voo na Tempestade"
+      ],
+      [
+        "guardiao_rele",
+        "Guardião do Relé"
+      ]
+    ],
+    [
+      [
+        "arena_arrancada",
+        "Arena Arrancada"
+      ],
+      [
+        "circuito_final",
+        "Circuito Faróis"
+      ],
+      [
+        "arena_tatica",
+        "Arena Tática"
+      ],
+      [
+        "farol_interior",
+        "Interior do Farol"
+      ],
+      [
+        "circuito_perspectiva",
+        "Rota da Maré"
+      ]
+    ],
+    [
+      [
+        "galeria_das_mares",
+        "Galeria das Marés"
+      ],
+      [
+        "sala_mare_vazante",
+        "Maré Vazante"
+      ],
+      [
+        "idioma_inicial",
+        "Idiomas"
+      ]
+    ]
+  ],
+  "assets": [
+    {
+      "file": "Assets/backgrounds/seletor-testes-240x160.png",
+      "sha256": "fdde54628d060a873fbeffc4363220c5a63db291c887913b6904bc77e7370551"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-abertura.png",
+      "sha256": "8a7791ae76b4ef68faf761e74d03812352df37b465b8a08d0572a9efad142426",
+      "sourceSha256": "6f63dd443ffb28c751e20d4db1b15d903f60919fa36069ee3d10fe824a37e55f"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-arena-arrancada.png",
+      "sha256": "08991ca7f247eafee90f23693575f0bc84ced984ea26d80bd9974c57bc99fd4a",
+      "sourceSha256": "7bb826e211ceef2f870be37c17005e8d1dca0c3f5ce296199fef83c831dbdcc6"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-arena-tatica.png",
+      "sha256": "530429513f1058a10636b90c1c5824d09bef950d496833d726ea3fb1ec8d3a9b",
+      "sourceSha256": "e0deedc876c8a6297505f45c163bf0e4071549479a27c13c7dfceff8cb35097f"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-armazem-das-mares.png",
+      "sha256": "0823f3c1c909ea70caf0902352b0ac2bc06432bb687b501d771736fa6b067a7a",
+      "sourceSha256": "22c006a1f40b7a88325a9eeeab49ae7593885b6c35211b714387964a9d41d349"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-circuito-final.png",
+      "sha256": "d3d20436528fdbc971b14fb33c027fa5e26c45adc4f1f4d38c399452b5b6d24a",
+      "sourceSha256": "ca5894d246392599650b0cc04e29cbe976a64ce07080fb55207f98a259537720"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-circuito-perspectiva.png",
+      "sha256": "f20e4fa364410a96b90ecfc28a632a41816462c8cca36294a28919f8b6ba5a13",
+      "sourceSha256": "ad682128104faec4f71c74cbad795058bbcdd7318ead9de590b6b313a6f9434a"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-conselho-guardia.png",
+      "sha256": "9fb8c94368ad26578dccfad73fa82d4ccdd1f976295bcaec46215692a148e0b1",
+      "sourceSha256": "d2cb1a0b66e6cc148f008daa650a9d55513a1711c9bb23dae60e94e7b5bec3c5"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-farol-interior.png",
+      "sha256": "674db165b66d4806bc6ebe9013875c783ed58ee5e4a94749b192493b65efc0ad",
+      "sourceSha256": "298fa618c659cd0d63dc24b84f8679e90e67a4701a5f8222049c0ab7ea31e592"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-galeria-das-mares.png",
+      "sha256": "cd550ee0743799728347f4590132724dfa08888e3f8bbf79414a36cf429ae224",
+      "sourceSha256": "a627ec57f7e8930419972c4b06f5fb7e830fd31bfec9124028fb5de513d24bd0"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-guardiao-rele.png",
+      "sha256": "7134ffe6bea7707705ad134d53654a35cfd266cbf56af7c9c59405fcec462c8d",
+      "sourceSha256": "1e9eceed85558a8062d0e57284e51693f8899ba233e818b9e77974b8a2076666"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-idioma-inicial.png",
+      "sha256": "d39ae074f2065221214f098a5f964365e814d155f35583c4771d3ca97ffed71c",
+      "sourceSha256": "ff560f728d7b0c7a1f1f018cedd676046a6ef6ef5adf8dcb94dc1e0facf9141f"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-logo.png",
+      "sha256": "39f3805ac88fb30df7d5e7566d634ff7c36a129316e50b094d3ebcd7f29d96d6",
+      "sourceSha256": "783be61e4e24824a3b10162713cea44d9f110d6f63f8c924fec28970e5bdc948"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-mapa-rota.png",
+      "sha256": "2905514114cee1c21e3f488943431f4baecc91235c0dda083e54a25c75af9e8b",
+      "sourceSha256": "3f1c5ab5dd6f22a99809b9f297bd5a075f9b06432ae8af618626156471fbd07e"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-mercado-suspenso.png",
+      "sha256": "f8918534a4bcded65bb6d478d88aaa963dd766923dbd288c6e98ebc60eab033c",
+      "sourceSha256": "abeef73ad7922da294bb87a16e66287ef2d7d93a7ba241e05ab7a1683438a4b4"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-observatorio-do-farol.png",
+      "sha256": "3a1d2da0b31c003a6d26175858a8e251127bdd5e8e69910efc784789f50407f1",
+      "sourceSha256": "a0764dfe0892aa057c8dd03873d8492f385fc3836a8606412404f04dc10149de"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-penedos-vento.png",
+      "sha256": "2d17a7e01a671fe28a3bd5bea986243851c2fb27dd29427e52ced7c4f5407879",
+      "sourceSha256": "a452b757fade26cc12f01c20a7ac62962afc68c743e72fc7e63013ab7be5ee99"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-porto-lumen.png",
+      "sha256": "d313742e96950888ca3a49fbbeffc1cf00d1d7d688ce1576d504adbd05cf8fed",
+      "sourceSha256": "a6e4237513ebbe6aee704436502214ec781258eab5965a3bc84c2d60c95aff12"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-prologo.png",
+      "sha256": "63b78fe3c8e3594d3b4526be45bbecb4bef2b291aeffed16272cb8a24a887264",
+      "sourceSha256": "75a50331205fcf24b5376f058fd5dafb3cf9e4ea274652181f454c1ff11e59f0"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-sala-mare-vazante.png",
+      "sha256": "0c91910f9198aea17daf04149ce5eec439c933bfd5ee8347d5c5a369d50ee77e",
+      "sourceSha256": "80cb900b7f2a949dc1e0165d2e368c31fe84b60ecfbde22c5f938e965d5edb45"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-tempestade.png",
+      "sha256": "eafc66d7e24b950df5ab46d10172bd86a84c8a428e069700c5725df59313a188",
+      "sourceSha256": "cd94e3de22f2b74ede4c8d6c1d7e6574c3d656e6a84c4d66af1773084efa24c0"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-usina-combate.png",
+      "sha256": "9c5924bb76b93d5d1ebb29f8b44923eb060b706a864af6bea25ee0a6bb48418e",
+      "sourceSha256": "db2471b919d9d3b14fdfc674ddcf16d2b3c8e9d77ba2d0e95bf051d49685f896"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-usina-saida.png",
+      "sha256": "5bd2967639e4fa307f78efebc73741d7e40cee2b1a6ed045d1dd9f66b61af829",
+      "sourceSha256": "4edf1e9197de664b5af545a06cb5e6a0a46b145f3198945eda90ebd48e52fcb0"
+    },
+    {
+      "file": "Assets/sprites/seletor-previa-usina-submersa.png",
+      "sha256": "05ea910ace3667517437fcc9cae05225f64c26b383829b05d804e8d74fb65f3e",
+      "sourceSha256": "a4ca8a3395a58cdc6ff01e88f0fcd90c60fe805f69b505d55f33dde7f36f867b"
+    },
+    {
+      "file": "Assets/sprites/seletor-testes-lista-1-1.png",
+      "sha256": "b497fdece549bf4105cff0902b572bfa192cd403c44b62de471a688f7e2dbd3f"
+    },
+    {
+      "file": "Assets/sprites/seletor-testes-lista-1-2.png",
+      "sha256": "87aaa5a6de96257d9fc81be13b842f1f32fdcd05415f246ee51810eb5eed1a5a"
+    },
+    {
+      "file": "Assets/sprites/seletor-testes-lista-2-1.png",
+      "sha256": "73f946bb78d1c193c37a89cf26e03668e76d58d22184c9dea41795b6e5f4daf4"
+    },
+    {
+      "file": "Assets/sprites/seletor-testes-lista-2-2.png",
+      "sha256": "b64e87b7634111f5b043fc013e9b16ffe16266e7b2dfab5c9b562bc04cdf817f"
+    },
+    {
+      "file": "Assets/sprites/seletor-testes-lista-3-1.png",
+      "sha256": "0799a951924dcf5538319c93f00c0090f65a40640e5544d274c99b9eb1638d33"
+    },
+    {
+      "file": "Assets/sprites/seletor-testes-lista-3-2.png",
+      "sha256": "50ff711259e96fae7f37866fcdc9cd8256de9d5b41d3c6699d73ec83ea327df7"
+    },
+    {
+      "file": "Assets/sprites/seletor-testes-lista-4-1.png",
+      "sha256": "c5f530f9fd6b6dc4a49399af7e1bfc4580119da50d0fe128ac13dad278f51fe6"
+    },
+    {
+      "file": "Assets/sprites/seletor-testes-lista-4-2.png",
+      "sha256": "20be0456b52d8e67dc14eea7dd53816383e7d792f6a122c00eeb30deb6c162cc"
+    },
+    {
+      "file": "Assets/sprites/seletor-testes-lista-5-1.png",
+      "sha256": "1d0fb6ad83a8b1800e98beea2d108d1783146fb5b8d4eb913d0088c2527c9304"
+    },
+    {
+      "file": "Assets/sprites/seletor-testes-lista-5-2.png",
+      "sha256": "3bc92bc3c9f5a1c71a1fc057f2f759124c81145a62f067ef7434a1fa84d2b13a"
+    }
+  ]
+}

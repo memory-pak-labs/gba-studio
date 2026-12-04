@@ -52,7 +52,8 @@ function canonicalVerticeSceneCount() {
     "corrida_preparacao",
     "corrida_resultados",
     "inventario_ferramentas",
-    "idioma_inicial"
+    "idioma_inicial",
+    "seletor_testes"
   ].filter((name) => name !== "menu_inicial");
   return new Set(sceneNames).size;
 }
@@ -2077,6 +2078,8 @@ describe("materialização canônica de Vértice", () => {
     for (const asset of canonical.assets.filter(asset => asset.metadata?.coastalBank === "coastal-v1")) allowedAssets.add(asset.name);
     const startupManifest = JSON.parse(readFileSync(new URL("../fixtures/asset-provenance/startup-language-approved.json", import.meta.url)));
     for (const asset of startupManifest.assets) allowedAssets.add(asset.file.split("/").at(-1));
+    const selectorManifest = JSON.parse(readFileSync(new URL("../fixtures/asset-provenance/scene-selector-approved.json", import.meta.url)));
+    for (const asset of selectorManifest.assets) allowedAssets.add(asset.file.split("/").at(-1));
     expect(new Set(project.assets.map((asset) => asset.name))).toEqual(allowedAssets);
     expect(project.audioItems).toHaveLength(74);
     expect(project.audioItems.filter(item => item.id.startsWith('initial-menu-'))).toEqual(canonical.audioItems.filter(item => item.id.startsWith('initial-menu-')));
