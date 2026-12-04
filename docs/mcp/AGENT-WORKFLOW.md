@@ -108,6 +108,33 @@ Use `data.preview.scaleProfile` do plano como referência para a produção
 do player, NPCs, objetos, tiles e fundo na escala nativa. O ID é salvo na cena.
 Após aplicar, `inspect-scene` recupera a referência em `data.scaleProfile`.
 
+## Criar outras cenas de jogo com perfil
+
+Em Corrida, Luta, Batalha RPG, Dungeon Crawler, Shoot ’em Up e nas duas cenas
+isométricas, escolha o perfil quando criar a cena. Os modelos de Luta,
+Batalha RPG e Isométrico também pedem essa escolha. Os três planos de cada
+tipo indicam a medida visível de um elemento de referência, como a largura
+do carro na largada ou a altura do inimigo na arte de perto. Use esse valor
+em pixels nativos para desenhar e compor os demais assets. O **Enquadramento
+da câmera** usa a tela de 240 × 160 px a 1× para revisar a composição.
+
+Consulte `gameplay-profiles` para ver os tipos e as medidas. Em
+`gameplay.json`, escolha o tipo e o ID do perfil, por exemplo
+`{"sceneId":"arena","name":"Arena nova","sceneType":"luta","scaleProfileId":"adventure"}`.
+Os IDs das cenas isométricas são `isometricAdventure` e `isometricTactical`.
+
+```sh
+node dist/main/cli.js gameplay-profiles --type luta
+node dist/main/cli.js plan-gameplay-scene --project "$PROJECT" --request gameplay.json > gameplay-response.json
+jq -e '.data' gameplay-response.json > gameplay-plan.json
+node dist/main/cli.js apply-gameplay-scene --project "$PROJECT" --plan gameplay-plan.json \
+  --output-root "$OUTPUT" --name revisao-arena
+```
+
+O plano retorna `data.preview.scaleProfile`, com o elemento de referência,
+o eixo de medida e a orientação de arte. Depois de aplicar, `inspect-scene`
+recupera a referência da cena gravada.
+
 ## Usar pelo MCP local
 
 Ative o MCP nos Ajustes do projeto e salve. No registro padrão gerado pelo
@@ -127,12 +154,15 @@ node dist/main/mcp.js --project "$PROJECT" --output-root "$OUTPUT" --engine-pack
 | --- | --- | --- |
 | `gbs_list_scenes` | `limit`, `offset`, `copyId` opcionais | IDs, tipos, dimensões e contagem de entidades. |
 | `gbs_find_assets` | `query`, `kind`, `limit`, `offset`, `copyId` opcionais | IDs, nomes e tipos dos assets encontrados. |
-| `gbs_inspect_scene` | `sceneId` e, opcionalmente, paginação e `copyId` | Atores, gatilhos, posições e eventos vinculados. Em Plataforma, inclui o perfil escolhido. |
+| `gbs_inspect_scene` | `sceneId` e, opcionalmente, paginação e `copyId` | Atores, gatilhos, posições e eventos vinculados. Inclui o perfil de escala quando escolhido. |
 | `gbs_plan_adventure_scene` | `sceneId`, `name` e, opcionalmente, `width`, `height` e `copyId` | Prévia da nova cena, fundo, jogador e indicação de cena inicial. |
 | `gbs_apply_adventure_scene` | `plan` com o conteúdo de `data` da prévia, `name` e, opcionalmente, `copyId` | Caminho e ID da nova cópia. |
 | `gbs_list_platformer_profiles` | Sem argumentos | Opções para apresentar ao autor, com altura do player e orientação de arte. |
 | `gbs_plan_platformer_scene` | `sceneId`, `name`, `scaleProfileId` e, opcionalmente, `width`, `height` e `copyId` | Prévia da cena e `preview.scaleProfile` para orientar a geração de assets. |
 | `gbs_apply_platformer_scene` | `plan` com o conteúdo de `data` de `gbs_plan_platformer_scene`, `name` e, opcionalmente, `copyId` | Nova cópia com o perfil gravado na cena. |
+| `gbs_list_gameplay_profiles` | `sceneType` opcional | Tipos e opções de escala com a medida de cada referência. |
+| `gbs_plan_gameplay_scene` | `sceneId`, `name`, `sceneType`, `scaleProfileId` e, opcionalmente, `width`, `height` e `copyId` | Prévia e orientação de arte para o tipo selecionado. |
+| `gbs_apply_gameplay_scene` | `plan` com o conteúdo de `data` do plano, `name` e, opcionalmente, `copyId` | Nova cópia com a cena e seu perfil. |
 | `gbs_plan_locked_door` | `prefab`, `placement` e, opcionalmente, `copyId` | Prévia sem persistência e plano vinculado à revisão. |
 | `gbs_apply_locked_door` | `plan` com o conteúdo de `data` da prévia, `name` e, opcionalmente, `copyId` | Caminho e ID da nova cópia. |
 | `gbs_build_rom` | `copyId` desta sessão e `name` para a pasta da ROM | Caminho, revisão, hash e relatórios do build. |

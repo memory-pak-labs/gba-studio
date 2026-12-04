@@ -9,7 +9,10 @@ import {
   scaleProfilesForSceneType
 } from "./roomScaleProfiles.js";
 import {
+  createRoomInProject,
   roomScaleProfile,
+  setActiveRoomInProject,
+  updateRoomFieldsInProject,
   removeRoomFromProject,
   updateRoomScaleProfileInProject
 } from "./roomsWorkspace.js";
@@ -52,6 +55,18 @@ describe("perfis de escala por tipo de cena", () => {
     ));
     expect(updateRoomScaleProfileInProject(platformer, "menu", "wide")).toBe(platformer);
     expect(roomScaleProfile(removeRoomFromProject(next, "porto"), "porto")).toBeNull();
+  });
+
+  it("mantém a referência na cena e exige outra ao trocar o tipo de jogo", () => {
+    const data = createRoomInProject(project(), {
+      id: "arena", name: "Arena", sceneType: "luta", width: 30, height: 20, scaleProfileId: "close"
+    });
+    const active = setActiveRoomInProject(data, "arena");
+    const selection = updateRoomScaleProfileInProject(active, "arena", "adventure");
+    expect(selection.scena).toMatchObject({ scaleProfileId: "adventure", cameraZoom: 100 });
+    const changed = updateRoomFieldsInProject(selection, "arena", { sceneType: "battleRpg" });
+    expect(roomScaleProfile(changed, "arena")).toBeNull();
+    expect(changed.scena).not.toHaveProperty("scaleProfileId");
   });
 
   it("mede os pixels visíveis e conserva a proporção do sprite na referência", () => {

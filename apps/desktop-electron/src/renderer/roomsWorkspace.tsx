@@ -165,6 +165,8 @@ import {
   normalizeRoomScaleProfile, PLATFORMER_SCALE_PROFILES, scaleProfilesForSceneType, type RoomScaleProfileID
 } from "../shared/roomScaleProfiles";
 import { RoomScalePreview } from "./RoomScalePreview";
+import { GameplayScaleField, GameplaySceneFraming } from "./GameplaySceneFraming";
+import { gameplayScaleType, scaleSceneType } from "../shared/gameplayScaleProfiles";
 import { FocusScenePreviewPanel } from "./FocusScenePreviewPanel";
 import { RoomEditorCanvasControls, RoomEditorSecondaryToolbar } from "./RoomEditorSecondaryToolbar";
 import { HudSceneInspector } from "./HudSceneInspector";
@@ -4386,9 +4388,12 @@ function RoomNamePromptDialog({ state, onCancel, onConfirm }: RoomNamePromptDial
   const [sceneType, setSceneType] = useState("topdown");
   const [scaleProfileId, setScaleProfileId] = useState<RoomScaleProfileID | null>(null);
   const chooseSceneType = !state.renameRoomID && !state.sceneGroupAction && !state.presetID;
-  const choosePlatformerProfile = chooseSceneType && sceneType === "platformer";
+  const creationSceneType = state.presetID ? ROOM_PRESETS.find(preset => preset.id === state.presetID)?.sceneType
+    : chooseSceneType ? sceneType : undefined;
+  const choosePlatformerProfile = creationSceneType === "platformer";
+  const gameplay = creationSceneType && gameplayScaleType(creationSceneType);
   const profile = PLATFORMER_SCALE_PROFILES.find(profile => profile.id === scaleProfileId);
-  const canCreate = Boolean(name.trim()) && (!choosePlatformerProfile || Boolean(profile));
+  const canCreate = Boolean(name.trim()) && (!(choosePlatformerProfile || gameplay) || scaleProfileId !== null);
 
   useEffect(() => {
     setName(state.defaultName);
@@ -4400,7 +4405,7 @@ function RoomNamePromptDialog({ state, onCancel, onConfirm }: RoomNamePromptDial
     event.preventDefault();
     if (!canCreate) return;
     onConfirm(name.trim(), chooseSceneType && sceneType !== "topdown" ? sceneType : undefined,
-      choosePlatformerProfile ? profile?.id : undefined);
+      choosePlatformerProfile || gameplay ? scaleProfileId ?? undefined : undefined);
   }
 
   return (
@@ -4430,7 +4435,10 @@ function RoomNamePromptDialog({ state, onCancel, onConfirm }: RoomNamePromptDial
         </label>
         {chooseSceneType ? <label className="room-name-prompt-field">
           <span>{ui("Tipo de cena")}</span>
-          <select aria-label={ui("Tipo de cena")} value={sceneType} onChange={(event) => setSceneType(event.currentTarget.value)}>
+          <select aria-label={ui("Tipo de cena")} value={sceneType} onChange={event => {
+            setSceneType(event.currentTarget.value);
+            setScaleProfileId(null);
+          }}>
             {roomInspectorSceneTypeOptions("topdown").map((option) => <option key={option.value} value={option.value}>{ui(option.label)}</option>)}
           </select>
         </label> : null}
@@ -4450,6 +4458,9 @@ function RoomNamePromptDialog({ state, onCancel, onConfirm }: RoomNamePromptDial
             {profile ? <> {ui(profile.composition)}</> : null}
           </small>
         </> : null}
+        {gameplay ? <GameplayScaleField
+          sceneType={gameplay} profileId={scaleProfileId} onProfileChange={setScaleProfileId} creating
+        /> : null}
         <div className="room-name-prompt-actions">
           <button onClick={onCancel} type="button">{ui("Cancelar")}</button>
           <button disabled={!canCreate} type="submit">{ui(state.confirmLabel)}</button>
@@ -7271,7 +7282,7 @@ function RoomTilemapEditor({
         {showRacingPseudo3dCamera ? (
           <RacingPseudo3dCameraPreview
             entities={entities}
-            onOpenTechnicalMap={() => setRacingTechnicalMapOpen(true)}
+            onOpenTechnicalMap={readOnlyPreview ? undefined : () => setRacingTechnicalMapOpen(true)}
             projectPath={projectPath}
             room={room}
           />
@@ -9677,6 +9688,10 @@ export function RoomsWorkspace({
         scale={1} ariaLabel={ui("Diálogo na prévia GBA em tamanho real")} /> : null}
     </div>
   ) : null;
+  const gameplayFramingType = focusSceneRoom && gameplayScaleType(scaleSceneType(focusSceneRoom.sceneType, focusSceneRoom.runtime));
+  const framingProfileId = focusSceneRoom && projectData ? roomScaleProfile(projectData, focusSceneRoom.id) : null;
+  const changeFramingProfile = onUpdateRoomScaleProfile && focusSceneRoom
+    ? (id: RoomScaleProfileID) => onUpdateRoomScaleProfile(focusSceneRoom.id, id) : undefined;
   const scalePreviewPlayer = focusedSceneEntities.find(entity => entity.isPlayer);
   const scalePreviewPlatformerConfig = focusSceneRoom?.sceneType === "platformer"
     ? platformerSceneConfigFromRuntime(focusSceneRoom.runtime, projectData?.settings)
@@ -10369,6 +10384,7 @@ export function RoomsWorkspace({
                 room={focusSceneRoom} entities={presentation.entities.filter(e => e.roomName === focusSceneRoom.name)}
                 projectData={projectData} projectPath={projectPath} assetRefreshToken={assetRefreshToken}
                 viewMode={focusViewMode} previewVisible={focusMinimapVisible} onClosePreview={() => setFocusMinimapVisible(false)}
+                scaleProfileId={framingProfileId} onScaleProfileChange={changeFramingProfile}
                 mapZoom={focusSceneZoom} onMapZoom={setFocusSceneZoom} mapScrollRef={canvasScrollRef}
                 placementMode={collisionPlacementMode} mode={selectedToolPanelMode} tool={selectedTool} collision={selectedCollisionType}
                 actorsLocked={canvasLayerLocks.actors} triggersLocked={canvasLayerLocks.triggers}
@@ -10674,12 +10690,15 @@ export function RoomsWorkspace({
               ) : null}
               {focusMinimapVisible && focusSceneRoom ? <FocusScenePreviewPanel onClose={() => setFocusMinimapVisible(false)}
                 preview={renderFocusNativePreview()}
-                cameraFraming={focusSceneRoom.sceneType === "platformer"}
-                scale={scaleProfilesForSceneType(focusSceneRoom.sceneType).length > 0 && projectData && onUpdateRoomScaleProfile
+                cameraFraming={focusSceneRoom.sceneType === "platformer" || Boolean(gameplayFramingType)}
+                scale={gameplayFramingType && changeFramingProfile
+                  ? <GameplaySceneFraming sceneType={gameplayFramingType} profileId={framingProfileId}
+                      onProfileChange={changeFramingProfile} preview={renderFocusNativePreview()} />
+                  : scaleProfilesForSceneType(focusSceneRoom.sceneType).length > 0 && projectData && changeFramingProfile
                   ? <RoomScalePreview
                       key={`${focusSceneRoom.id}:${focusSceneRoom.sceneType}`}
                       camera={focusCameraOrigin}
-                      onProfileChange={profile => onUpdateRoomScaleProfile(focusSceneRoom.id, profile)}
+                      onProfileChange={changeFramingProfile}
                       palette={focusSceneRoom.objectPalette}
                       platformer={scalePreviewPlatformerConfig ? {
                         config: scalePreviewPlatformerConfig,
@@ -10702,7 +10721,7 @@ export function RoomsWorkspace({
                       } : undefined}
                       player={scalePreviewPlayer}
                       sceneType={focusSceneRoom.sceneType}
-                      profileID={roomScaleProfile(projectData, focusSceneRoom.id)}
+                      profileID={framingProfileId}
                       renderScene={(hidePlayer, camera) => renderFocusNativePreview(hidePlayer, camera, false)}
                       spriteURL={resolveRoomAssetURL(projectPath, scalePreviewPlayer?.spriteSource ?? null, scalePreviewPlayer?.spriteBundledDefaultAsset)}
                       world={focusLogicalWorld}

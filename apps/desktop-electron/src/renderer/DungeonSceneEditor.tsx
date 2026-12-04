@@ -1,3 +1,5 @@
+import { GameplaySceneFraming } from "./GameplaySceneFraming";
+import type { RoomScaleProfileID } from "../shared/roomScaleProfiles";
 import { useStudioUiText } from "./studioUiText";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { GBAProjectData } from "../shared/projectFile";
@@ -24,6 +26,8 @@ interface Props {
   actorsLocked?: boolean; triggersLocked?: boolean;
   showBounds?: boolean; showBackground?: boolean; showGrid?: boolean; showActors?: boolean; showTriggers?: boolean; showHud?: boolean;
   viewMode: "map" | "viewport"; previewVisible: boolean; onClosePreview: () => void;
+  scaleProfileId?: RoomScaleProfileID | null;
+  onScaleProfileChange?(profile: RoomScaleProfileID): void;
   mapZoom?: number; onMapZoom?: (zoom: number) => void; mapScrollRef?: RefObject<HTMLDivElement>;
   renderHud: (camera: DungeonCamera, scale: number, readOnly?: boolean) => ReactNode;
 }
@@ -197,6 +201,11 @@ export function DungeonSceneEditor(p: Props): React.ReactElement {
       <div className="dungeon-camera-controls"><button type="button" onClick={() => setCamera(dungeonStart(room))}>{ui("Ir ao início")}</button><button type="button" disabled={dungeonBlocked(grid, camera.x, camera.y)} onClick={() => { if (room.runtime?.type === "dungeonCrawler") p.onUpdate(room.id, { runtime: { ...room.runtime, config: { ...room.runtime.config, playerStart: { x: camera.x, y: camera.y, direction: (["up", "right", "down", "left"] as const)[camera.direction] } } } }); }}>{ui("Definir como início")}</button></div>
       <p className="dungeon-preview-status" role="status">{status}</p>
     </footer>
-    {p.previewVisible ? <FocusScenePreviewPanel preview={<div aria-hidden="true">{previewAtScale(1,true)}</div>} minimap={null} onClose={p.onClosePreview} /> : null}
+    {p.previewVisible ? <FocusScenePreviewPanel
+      preview={<div aria-hidden="true">{previewAtScale(1, true)}</div>}
+      cameraFraming={Boolean(p.onScaleProfileChange)}
+      scale={p.onScaleProfileChange ? <GameplaySceneFraming sceneType="dungeonCrawler" profileId={p.scaleProfileId ?? null}
+        onProfileChange={p.onScaleProfileChange} preview={<div aria-hidden="true">{previewAtScale(1, true)}</div>} /> : null}
+      minimap={null} onClose={p.onClosePreview} /> : null}
   </div>;
 }

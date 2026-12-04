@@ -3,6 +3,7 @@ import {
   GBA_MIN_SCENE_HEIGHT_TILES, GBA_MIN_SCENE_WIDTH_TILES
 } from "../../../../packages/project-contract/src/index.js";
 
+import { GAMEPLAY_SCALE_TYPES } from "./gameplayScaleProfiles.js";
 import { PLATFORMER_SCALE_PROFILES } from "./roomScaleProfiles.js";
 
 const id = z.string().min(1).max(256);
@@ -86,6 +87,30 @@ export const platformerSceneRequest = adventureSceneRequest.extend({
   scaleProfileId: platformerScaleProfileId.describe("Perfil escolhido pelo autor. Consulte o catálogo de perfis antes de gerar os assets.")
 });
 
+const gameplaySceneType = z.enum(GAMEPLAY_SCALE_TYPES);
+const gameplayScaleBriefSchema = z.strictObject({
+  sceneType: gameplaySceneType,
+  id: platformerScaleProfileId,
+  label: z.string(),
+  reference: z.strictObject({
+    axis: z.enum(["width", "height"]), subject: z.string(), pixels: z.number().int().positive()
+  }),
+  viewport: z.strictObject({ width: coord, height: coord, scale: z.literal(1) }),
+  tileSizePx: z.number().int().positive(),
+  guidance: z.string()
+});
+
+export const gameplayProfilesInput = z.strictObject({ sceneType: gameplaySceneType.optional() });
+export const gameplayProfilesResult = z.strictObject({
+  types: z.array(z.strictObject({ sceneType: gameplaySceneType, label: z.string(), profiles: z.array(gameplayScaleBriefSchema) }))
+});
+
+export const gameplaySceneRequest = platformerSceneRequest.extend({
+  sceneType: gameplaySceneType,
+  width: z.number().int().min(1).max(maxRegularMapTiles).default(GBA_MIN_SCENE_WIDTH_TILES),
+  height: z.number().int().min(1).max(maxRegularMapTiles).default(GBA_MIN_SCENE_HEIGHT_TILES)
+});
+
 const scenePreview = {
   isStartScene: z.boolean(),
   background: z.string().nullable(),
@@ -113,11 +138,18 @@ export const platformerScenePlan = z.strictObject({
   })
 });
 
+export const gameplayScenePlan = z.strictObject({
+  ...planMetadata,
+  operation: z.literal("create-gameplay-scene"),
+  request: gameplaySceneRequest,
+  preview: z.strictObject({ scene, ...scenePreview, scaleProfile: gameplayScaleBriefSchema })
+});
+
 const page = { revision: hash, nextOffset: coord.nullable() };
 export const assetSearchResult = z.object({ ...page, total: coord, assets: z.array(z.object({ id, name: z.string(), kind: z.string() })) });
 export const sceneListResult = z.object({ ...page, total: coord, scenes: z.array(scene) });
 export const sceneInspectResult = z.object({
-  ...page, scene, scaleProfile: platformerScaleBriefSchema.optional(), actors: z.array(entity), triggers: z.array(entity)
+  ...page, scene, scaleProfile: z.union([platformerScaleBriefSchema, gameplayScaleBriefSchema]).optional(), actors: z.array(entity), triggers: z.array(entity)
 });
 
 export const agentProjectCopyResult = z.object({
@@ -139,3 +171,6 @@ export type PlatformerSceneRequest = z.input<typeof platformerSceneRequest>;
 
 export type AdventureScenePlan = z.infer<typeof adventureScenePlan>;
 export type AdventureSceneRequest = z.input<typeof adventureSceneRequest>;
+
+export type GameplayScenePlan = z.infer<typeof gameplayScenePlan>;
+export type GameplaySceneRequest = z.input<typeof gameplaySceneRequest>;

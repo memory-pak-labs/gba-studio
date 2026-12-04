@@ -4028,6 +4028,41 @@ describe("RoomsWorkspace React smoke", () => {
     expect(onCreateRoom).toHaveBeenCalledWith(undefined, expect.any(String), undefined, "platformer", "wide");
   });
 
+  it("requires a new profile after switching gameplay types in the create dialog", async () => {
+    const user = userEvent.setup();
+    const project = createBlankProjectData({ name: "Perfis de jogo" });
+    const onCreateRoom = vi.fn();
+    render(<RoomsWorkspace presentation={deriveRoomsWorkspacePresentation(project)} projectData={project}
+      {...roomsWorkspaceHandlers({ onCreateRoom })} />);
+    await user.click(screen.getAllByRole("button", { name: "Nova cena" })[0]!);
+    const dialog = within(screen.getByRole("dialog", { name: "Nova cena" }));
+    const type = dialog.getByRole("combobox", { name: "Tipo de cena" });
+    await user.selectOptions(type, "racing");
+    const field = dialog.getByRole("combobox", { name: "Perfil de escala" });
+    expect(field).toHaveAccessibleDescription(/Largura visível do carro/);
+    await user.selectOptions(field, "adventure");
+    await user.selectOptions(type, "isometricTactical");
+    expect(field).toHaveValue("");
+    expect(dialog.getByRole("button", { name: "Criar cena" })).toBeDisabled();
+    await user.selectOptions(field, "wide");
+    await user.click(dialog.getByRole("button", { name: "Criar cena" }));
+    expect(onCreateRoom).toHaveBeenCalledWith(undefined, expect.any(String), undefined, "isometricTactical", "wide");
+  });
+
+  it("passes the chosen profile when adding a fighting preset", async () => {
+    const user = userEvent.setup();
+    const project = createBlankProjectData({ name: "Arena" });
+    const onCreateRoom = vi.fn();
+    render(<RoomsWorkspace presentation={deriveRoomsWorkspacePresentation(project)} projectData={project}
+      {...roomsWorkspaceHandlers({ onCreateRoom })} />);
+    await user.click(screen.getByLabelText("Modelos de cena"));
+    await user.click(screen.getByRole("button", { name: "Luta" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Nova cena" }));
+    await user.selectOptions(dialog.getByRole("combobox", { name: "Perfil de escala" }), "close");
+    await user.click(dialog.getByRole("button", { name: "Criar cena" }));
+    expect(onCreateRoom).toHaveBeenCalledWith(undefined, expect.any(String), "luta", undefined, "close");
+  });
+
   it("escolhe o evento de uma conexao pelo nome do projeto", async () => {
     const user = userEvent.setup();
     const withSecondRoom = createRoomInProject(createBlankProjectData({ name: "Eventos referenciais" }), {

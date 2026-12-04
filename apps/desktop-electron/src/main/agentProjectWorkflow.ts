@@ -5,10 +5,15 @@ import { isDeepStrictEqual } from "node:util";
 import { desktopAppDirectory } from "./desktopRuntime.js";
 import {
   adventureScenePlan, adventureSceneRequest, lockedDoorPlan, lockedDoorRequest, projectOutputName, sceneListInput,
-  platformerScenePlan, platformerSceneRequest,
+  platformerScenePlan, platformerSceneRequest, gameplayScenePlan, gameplaySceneRequest,
+  type GameplayScenePlan, type GameplaySceneRequest,
   type AdventureScenePlan, type AdventureSceneRequest, type PlatformerScenePlan, type PlatformerSceneRequest,
   type AssetSearchInput, type LockedDoorPlan, type LockedDoorRequest, type SceneListInput
 } from "../shared/agentProjectContract.js";
+import { GBA_MIN_SCENE_WIDTH_TILES, GBA_MIN_SCENE_HEIGHT_TILES } from "../../../../packages/project-contract/src/index.js";
+import {
+  GAMEPLAY_SCALE_TYPES, gameplayScaleBrief, gameplayScaleOptions, gameplayScaleType, scaleSceneType, type GameplayScaleType
+} from "../shared/gameplayScaleProfiles.js";
 import { importLockedDoorPrefab, parseLockedDoorPrefab } from "../shared/lockedDoorPrefab.js";
 import { projectAssetSummaries } from "../shared/projectAssetSummaries.js";
 import type { GBAProjectData, ParsedGBAProject } from "../shared/projectFile.js";
@@ -80,7 +85,8 @@ function projectScenes({ project }: AgentProjectSnapshot) {
     id: string(room.id, `room-${index + 1}`),
     name: string(room.name, `Cena ${index + 1}`),
     type: normalizeSceneTypeId(string(room.sceneType ?? room.type, "topdown")),
-    width: dimension(room.width), height: dimension(room.height)
+    width: dimension(room.width), height: dimension(room.height),
+    scaleType: scaleSceneType(string(room.sceneType ?? room.type, "topdown"), room.runtime)
   }));
 }
 
@@ -96,7 +102,7 @@ function sceneEntities({ project }: AgentProjectSnapshot, name: string, kind: "a
   });
 }
 
-function sceneSummary<T extends ReturnType<typeof projectScenes>[number]>(snapshot: AgentProjectSnapshot, scene: T) {
+function sceneSummary<T extends { id: string; name: string; type: string; width: number; height: number }>(snapshot: AgentProjectSnapshot, scene: T) {
   return {
     ...scene,
     actorCount: sceneEntities(snapshot, scene.name, "actors").length,
@@ -115,7 +121,7 @@ export function listAgentScenes(snapshot: AgentProjectSnapshot, input: SceneList
   const scenes = page(all, input);
   return {
     revision: snapshot.revision, total: all.length, nextOffset: scenes.nextOffset,
-    scenes: scenes.entries.map(scene => sceneSummary(snapshot, scene))
+    scenes: scenes.entries.map(({ scaleType, ...scene }) => sceneSummary(snapshot, scene))
   };
 }
 
@@ -135,21 +141,29 @@ export function listPlatformerProfiles() {
   return { profiles: PLATFORMER_SCALE_PROFILES.map(profile => platformerScaleBrief(profile.id)) };
 }
 
+export function listGameplayProfiles(sceneType?: GameplayScaleType) {
+  return { types: (sceneType ? [sceneType] : GAMEPLAY_SCALE_TYPES).map(gameplayScaleOptions) };
+}
+
 export function inspectAgentScene(snapshot: AgentProjectSnapshot, sceneId: string, input: SceneListInput = {}) {
   const room = projectScenes(snapshot).find(scene => scene.id === sceneId);
   if (!room) throw new AgentProjectError("SCENE_NOT_FOUND", "Nenhuma cena corresponde ao ID informado. Liste as cenas do projeto.");
   const actors = page(sceneEntities(snapshot, room.name, "actors"), input);
   const triggers = page(sceneEntities(snapshot, room.name, "triggers"), input);
-  const profile = room.type === "platformer" ? roomScaleProfile(snapshot.project.data, room.id) : null;
+  const { scaleType, ...scene } = room;
+  const gameplay = gameplayScaleType(scaleType);
+  const profile = scaleType === "platformer" || gameplay ? roomScaleProfile(snapshot.project.data, room.id) : null;
+  const scaleProfile = profile ? gameplay ? gameplayScaleBrief(gameplay, profile) : platformerScaleBrief(profile) : null;
   return {
-    revision: snapshot.revision, scene: sceneSummary(snapshot, room),
-    ...(profile ? { scaleProfile: platformerScaleBrief(profile) } : {}),
+    revision: snapshot.revision, scene: sceneSummary(snapshot, scene),
+    ...(scaleProfile ? { scaleProfile } : {}),
     nextOffset: actors.nextOffset ?? triggers.nextOffset, actors: actors.entries, triggers: triggers.entries
   };
 }
 
-function prepareScene<T extends "topdown" | "platformer">(
-  snapshot: AgentProjectSnapshot, request: AdventureScenePlan["request"], sceneType: T, scaleProfileId?: RoomScaleProfileID
+function prepareScene<T extends string>(
+  snapshot: AgentProjectSnapshot, request: AdventureScenePlan["request"], sceneChoice: string,
+  sceneType: T, scaleProfileId?: RoomScaleProfileID
 ) {
   const scenes = projectScenes(snapshot);
   if (scenes.some(scene => scene.id === request.sceneId)) {
@@ -160,7 +174,7 @@ function prepareScene<T extends "topdown" | "platformer">(
   }
 
   const updated = createRoomInProject(snapshot.project.data, {
-    id: request.sceneId, name: request.name, width: request.width, height: request.height, sceneType, scaleProfileId
+    id: request.sceneId, name: request.name, width: request.width, height: request.height, sceneType: sceneChoice, scaleProfileId
   });
   const room = records(updated.scenas).find(scene => scene.id === request.sceneId);
   if (!room) throw new AgentProjectError("SCENE_CREATION_FAILED", "O editor não conseguiu preparar a nova cena.");
@@ -172,7 +186,7 @@ function prepareScene<T extends "topdown" | "platformer">(
   }
   const preview = {
     scene: sceneSummary(updatedSnapshot, {
-      id: request.sceneId, name: request.name, type: sceneType, width: request.width, height: request.height
+      id: request.sceneId, name: request.name, type: sceneType, width: dimension(room.width), height: dimension(room.height)
     }),
     isStartScene: scenes.length === 0,
     background: string(room.backgroundAssetName) || null,
@@ -181,7 +195,7 @@ function prepareScene<T extends "topdown" | "platformer">(
   return { preview, updated };
 }
 
-function scenePlanMetadata<T extends "create-adventure-scene" | "create-platformer-scene", R>(
+function scenePlanMetadata<T extends "create-adventure-scene" | "create-platformer-scene" | "create-gameplay-scene", R>(
   snapshot: AgentProjectSnapshot, operation: T, request: R
 ) {
   const input = { version: 1 as const, operation, revision: snapshot.revision, request };
@@ -190,18 +204,40 @@ function scenePlanMetadata<T extends "create-adventure-scene" | "create-platform
 
 function prepareAdventureScene(snapshot: AgentProjectSnapshot, input: AdventureSceneRequest) {
   const request = adventureSceneRequest.parse(input);
-  const { preview, updated } = prepareScene(snapshot, request, "topdown");
+  const { preview, updated } = prepareScene(snapshot, request, "topdown", "topdown");
   return { plan: { ...scenePlanMetadata(snapshot, "create-adventure-scene", request), preview }, updated };
 }
 
 function preparePlatformerScene(snapshot: AgentProjectSnapshot, input: PlatformerSceneRequest) {
   const request = platformerSceneRequest.parse(input);
-  const { preview, updated } = prepareScene(snapshot, request, "platformer", request.scaleProfileId);
+  const { preview, updated } = prepareScene(snapshot, request, "platformer", "platformer", request.scaleProfileId);
   const plan = {
     ...scenePlanMetadata(snapshot, "create-platformer-scene", request),
     preview: { ...preview, scaleProfile: platformerScaleBrief(request.scaleProfileId) }
   };
   return { plan, updated };
+}
+
+function prepareGameplayScene(snapshot: AgentProjectSnapshot, input: GameplaySceneRequest) {
+  const request = gameplaySceneRequest.parse(input);
+  const { sceneType: sceneChoice, scaleProfileId, width, height } = request;
+  const runtimeType = normalizeSceneTypeId(sceneChoice);
+  if (runtimeType !== "isometric" && runtimeType !== "dungeonCrawler"
+    && (width < GBA_MIN_SCENE_WIDTH_TILES || height < GBA_MIN_SCENE_HEIGHT_TILES)) {
+    throw new AgentProjectError("INVALID_ARGUMENT", "O mapa regular precisa de pelo menos 30 × 20 tiles.");
+  }
+  const { preview, updated } = prepareScene(snapshot, request, sceneChoice, runtimeType, scaleProfileId);
+  return {
+    plan: {
+      ...scenePlanMetadata(snapshot, "create-gameplay-scene", request),
+      preview: { ...preview, scaleProfile: gameplayScaleBrief(sceneChoice, scaleProfileId) }
+    },
+    updated
+  };
+}
+
+export function planGameplayScene(snapshot: AgentProjectSnapshot, input: GameplaySceneRequest): GameplayScenePlan {
+  return prepareGameplayScene(snapshot, input).plan;
 }
 
 export function planPlatformerScene(snapshot: AgentProjectSnapshot, input: PlatformerSceneRequest): PlatformerScenePlan {
@@ -354,6 +390,14 @@ export async function applyPlatformerSceneCopy(
 ) {
   const plan = platformerScenePlan.parse(input);
   return applyProjectCopy(snapshot, plan, current => preparePlatformerScene(current, plan.request), outputRoot, name, appPath);
+}
+
+export async function applyGameplaySceneCopy(
+  snapshot: AgentProjectSnapshot, input: GameplayScenePlan, outputRoot: string, name: string,
+  appPath = desktopAppDirectory
+) {
+  const plan = gameplayScenePlan.parse(input);
+  return applyProjectCopy(snapshot, plan, current => prepareGameplayScene(current, plan.request), outputRoot, name, appPath);
 }
 
 export async function applyLockedDoorCopy(

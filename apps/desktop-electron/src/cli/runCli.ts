@@ -2,13 +2,13 @@ import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { ZodError } from "zod";
 import {
-  applyAdventureSceneCopy, applyPlatformerSceneCopy, applyLockedDoorCopy, agentProjectFailure, AgentProjectError, findAgentAssets,
-  inspectAgentScene, listAgentScenes, listPlatformerProfiles, planPlatformerScene, planAdventureScene, planLockedDoor, readAgentProject
+  applyAdventureSceneCopy, applyGameplaySceneCopy, applyPlatformerSceneCopy, applyLockedDoorCopy, agentProjectFailure, AgentProjectError, findAgentAssets,
+  inspectAgentScene, listAgentScenes, listGameplayProfiles, planGameplayScene, listPlatformerProfiles, planPlatformerScene, planAdventureScene, planLockedDoor, readAgentProject
 } from "../main/agentProjectWorkflow.js";
 import { buildAgentRom, doctorAgentEngine } from "../main/agentRomBuild.js";
 import {
   adventureScenePlan, adventureSceneRequest, assetSearchInput, lockedDoorPlan,
-  lockedDoorRequest, platformerScenePlan, platformerSceneRequest, sceneInspectInput, sceneListInput
+  gameplayProfilesInput, gameplayScenePlan, gameplaySceneRequest, lockedDoorRequest, platformerScenePlan, platformerSceneRequest, sceneInspectInput, sceneListInput
 } from "../shared/agentProjectContract.js";
 
 const help = `GBA Studio CLI
@@ -21,6 +21,9 @@ const help = `GBA Studio CLI
   platformer-profiles
   plan-platformer-scene --project FILE --request JSON_FILE
   apply-platformer-scene --project FILE --plan JSON_FILE --output-root PATH --name NAME
+  gameplay-profiles [--type TYPE]
+  plan-gameplay-scene --project FILE --request JSON_FILE
+  apply-gameplay-scene --project FILE --plan JSON_FILE --output-root PATH --name NAME
   plan-locked-door --project FILE --request JSON_FILE
   apply-locked-door --project FILE --plan JSON_FILE --output-root PATH --name NAME
   build-rom --project FILE --output-root PATH --name NAME [--engine-pack PATH]
@@ -36,6 +39,7 @@ const options = {
   scene: { type: "string" },
   query: { type: "string" },
   kind: { type: "string" },
+  type: { type: "string" },
   request: { type: "string" },
   plan: { type: "string" },
   offset: { type: "string" },
@@ -52,6 +56,9 @@ const commandOptions = {
   "platformer-profiles": [],
   "plan-platformer-scene": ["project", "request"],
   "apply-platformer-scene": ["project", "plan", "output-root", "name"],
+  "gameplay-profiles": ["type"],
+  "plan-gameplay-scene": ["project", "request"],
+  "apply-gameplay-scene": ["project", "plan", "output-root", "name"],
   "plan-locked-door": ["project", "request"],
   "apply-locked-door": ["project", "plan", "output-root", "name"],
   "build-rom": ["project", "output-root", "name", "engine-pack"]
@@ -75,6 +82,8 @@ async function execute(command: keyof typeof commandOptions, args: string[], app
   if (command === "doctor") return doctorAgentEngine(enginePackPath);
 
   if (command === "platformer-profiles") return listPlatformerProfiles();
+
+  if (command === "gameplay-profiles") return listGameplayProfiles(gameplayProfilesInput.parse({ sceneType: values.type }).sceneType);
 
   const snapshot = await readAgentProject(requireOption("project"));
   const pagination = {
@@ -105,6 +114,14 @@ async function execute(command: keyof typeof commandOptions, args: string[], app
     case "apply-platformer-scene": {
       const plan = platformerScenePlan.parse(JSON.parse(await readFile(requireOption("plan"), "utf8")));
       return applyPlatformerSceneCopy(snapshot, plan, requireOption("output-root"), requireOption("name"), appPath);
+    }
+    case "plan-gameplay-scene": {
+      const request = gameplaySceneRequest.parse(JSON.parse(await readFile(requireOption("request"), "utf8")));
+      return planGameplayScene(snapshot, request);
+    }
+    case "apply-gameplay-scene": {
+      const plan = gameplayScenePlan.parse(JSON.parse(await readFile(requireOption("plan"), "utf8")));
+      return applyGameplaySceneCopy(snapshot, plan, requireOption("output-root"), requireOption("name"), appPath);
     }
     case "plan-locked-door": {
       const request = lockedDoorRequest.parse(JSON.parse(await readFile(requireOption("request"), "utf8")));

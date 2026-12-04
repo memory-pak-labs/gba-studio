@@ -2,13 +2,14 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { realpath } from "node:fs/promises";
 import { z } from "zod";
 import {
-  AgentProjectError, agentProjectFailure, applyAdventureSceneCopy, applyPlatformerSceneCopy, applyLockedDoorCopy, findAgentAssets, inspectAgentScene,
-  listAgentScenes, listPlatformerProfiles, planAdventureScene, planPlatformerScene, planLockedDoor, readAgentProject, resolveAgentOutputRoot,
+  AgentProjectError, agentProjectFailure, applyAdventureSceneCopy, applyGameplaySceneCopy, applyPlatformerSceneCopy, applyLockedDoorCopy, findAgentAssets, inspectAgentScene,
+  listAgentScenes, listGameplayProfiles, planGameplayScene, listPlatformerProfiles, planAdventureScene, planPlatformerScene, planLockedDoor, readAgentProject, resolveAgentOutputRoot,
   type AgentProjectSnapshot
 } from "../main/agentProjectWorkflow.js";
 import { buildAgentRom } from "../main/agentRomBuild.js";
 import {
   adventureScenePlan, adventureSceneRequest, agentProjectCopyResult, agentRomResult, assetSearchInput,
+  gameplayProfilesInput, gameplayProfilesResult, gameplayScenePlan, gameplaySceneRequest,
   assetSearchResult, lockedDoorPlan, lockedDoorRequest, platformerProfilesResult, platformerScenePlan, platformerSceneRequest,
   projectOutputName, sceneInspectInput, sceneInspectResult, sceneListInput, sceneListResult
 } from "../shared/agentProjectContract.js";
@@ -69,7 +70,7 @@ export async function registerMcpAgentProjectTools(server: McpServer, options: M
   }, ({ copyId, ...search }) => agentResult(async () => findAgentAssets(await openAuthorizedProject(copyId), search)));
 
   server.registerTool("gbs_inspect_scene", {
-    description: "Inspeciona uma cena por ID. Inclui atores e gatilhos paginados, coordenadas em tiles, eventos vinculados e o perfil de assets de Plataforma quando escolhido.",
+    description: "Inspeciona uma cena por ID. Inclui atores e gatilhos paginados, coordenadas em tiles, eventos vinculados e o perfil de assets da cena quando escolhido.",
     inputSchema: sceneInspectInput.extend({ copyId }),
     outputSchema: successSchema(sceneInspectResult),
     annotations: readOnly
@@ -98,6 +99,23 @@ export async function registerMcpAgentProjectTools(server: McpServer, options: M
     outputSchema: successSchema(platformerScenePlan),
     annotations: readOnly
   }, ({ copyId, ...request }) => agentResult(async () => planPlatformerScene(await openAuthorizedProject(copyId), request)));
+
+  server.registerTool("gbs_list_gameplay_profiles", {
+    description: "Lista perfis de escala para Corrida, Luta, Batalha RPG, Dungeon Crawler, Shoot ’em Up e as duas cenas isométricas. Apresente as opções ao autor para orientar a arte em tamanho nativo.",
+    inputSchema: gameplayProfilesInput,
+    outputSchema: successSchema(gameplayProfilesResult),
+    annotations: readOnly
+  }, ({ sceneType }) => agentResult(async () => {
+    await openAuthorizedProject();
+    return listGameplayProfiles(sceneType);
+  }));
+
+  server.registerTool("gbs_plan_gameplay_scene", {
+    description: "Planeja a cena usando o tipo e o scaleProfileId escolhidos pelo autor em gbs_list_gameplay_profiles. Devolve a referência em pixels para a arte a 1×.",
+    inputSchema: gameplaySceneRequest.extend({ copyId }),
+    outputSchema: successSchema(gameplayScenePlan),
+    annotations: readOnly
+  }, ({ copyId, ...request }) => agentResult(async () => planGameplayScene(await openAuthorizedProject(copyId), request)));
 
   server.registerTool("gbs_plan_locked_door", {
     description: "Valida o prefab de porta com chave entre duas cenas de Aventura e retorna uma prévia. Todos os pontos da placement são coordenadas em tiles. Use copyId para planejar sobre uma cópia da sessão.",
@@ -138,6 +156,14 @@ export async function registerMcpAgentProjectTools(server: McpServer, options: M
     annotations: writesCopy
   }, ({ plan, name, copyId }) => agentResult(async () =>
     applyToNewCopy((source, root) => applyPlatformerSceneCopy(source, plan, root, name), copyId)));
+
+  server.registerTool("gbs_apply_gameplay_scene", {
+    description: "Grava a cena e o perfil numa nova cópia. Informe o campo data de gbs_plan_gameplay_scene, um nome disponível e o mesmo copyId de origem, se houver.",
+    inputSchema: z.strictObject({ plan: gameplayScenePlan, name: projectOutputName, copyId }),
+    outputSchema: successSchema(agentProjectCopyResult),
+    annotations: writesCopy
+  }, ({ plan, name, copyId }) => agentResult(async () =>
+    applyToNewCopy((source, root) => applyGameplaySceneCopy(source, plan, root, name), copyId)));
 
   server.registerTool("gbs_apply_locked_door", {
     description: "Aplica o plano aprovado a uma nova cópia. Informe o campo data de gbs_plan_locked_door, um nome de saída disponível e o mesmo copyId de origem, se houver.",
