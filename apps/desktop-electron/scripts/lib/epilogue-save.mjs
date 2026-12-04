@@ -16,25 +16,31 @@ export function campaignCheckpoint(battery, indexes) {
     variables: indexes.map(index => battery.readInt32LE(base + 28 + index * 4)) };
 }
 
-export const epilogueLoadInputs = [
-  [0, 1500, 'title'], [8, 4], [0, 90], [16, 4], [0, 20, 'options'],
-  [1, 4], [0, 100, 'slots'], [1, 4], [0, 180, 'restored'], [128, 8], [0, 12, 'moved']
-];
+export function epilogueLoadInputs(languageSelector) {
+  const boot = languageSelector === undefined ? [] : [[0, 1500, 'language'], [1, 4]];
+  return [
+    ...boot, [0, 1500, 'title'], [8, 4], [0, 90], [16, 4], [0, 20, 'options'],
+    [1, 4], [0, 100, 'slots'], [1, 4], [0, 180, 'restored'], [128, 8], [0, 12, 'moved']
+  ];
+}
 
 export function auditEpilogueSave(replay, observed) {
   const { expected, initialSaveSha256 } = replay;
-  const { checkpoint, title, options, slots, restored, moved } = observed;
+  const { checkpoint, language, title, options, slots, restored, moved } = observed;
+  const passedLanguageMenu = expected.languageSelector === undefined
+    || (language?.runtimeKind === 3 && language.room === expected.languageSelector);
   const checks = {
     'completed-slot': checkpoint?.runtimeKind === 0 && checkpoint.room === expected.room
       && isDeepStrictEqual(checkpoint.variables, [1, 3, expected.councilChoice]),
-    'opened-real-load-menu': title?.runtimeKind === 3 && title.room === expected.title
+    'opened-real-load-menu': passedLanguageMenu && title?.runtimeKind === 3 && title.room === expected.title
       && options?.runtimeKind === 3 && options.room === expected.options
       && slots?.runtimeKind === 3 && slots.room === expected.slots,
     'resumed-completed-campaign': [restored, moved].every(state => state?.runtimeKind === 0
       && state.room === expected.room && state.finished === 1 && state.phase === 3
       && state.councilChoice === expected.councilChoice && state.dialogueVisible === 0),
     'player-control-restored': Number.isFinite(restored?.y) && moved?.y > restored.y,
-    'battery-preserved': title?.saveSha256 === initialSaveSha256
+    'battery-preserved': (expected.languageSelector === undefined || language?.saveSha256 === initialSaveSha256)
+      && title?.saveSha256 === initialSaveSha256
       && restored?.saveSha256 === initialSaveSha256 && moved?.saveSha256 === initialSaveSha256
   };
   return Object.entries(checks).map(([id, passed]) => ({ id, status: passed ? 'passed' : 'failed' }));
@@ -46,7 +52,7 @@ export async function epilogueSaveCore(rom) {
   const identity = await gameplayIdentity(rom, wasm);
   return { identity, async run(replay, battery) {
     if (replay.schema !== 1 || !isDeepStrictEqual(replay.identity, identity)
-      || replay.initialSaveSha256 !== sha256(battery) || !isDeepStrictEqual(replay.inputs, epilogueLoadInputs)) {
+      || replay.initialSaveSha256 !== sha256(battery) || !isDeepStrictEqual(replay.inputs, epilogueLoadInputs(replay.expected?.languageSelector))) {
       throw Error('Use o save, a ROM e o núcleo mGBA correspondentes ao replay do epílogo.');
     }
     const core = await createMGBA({

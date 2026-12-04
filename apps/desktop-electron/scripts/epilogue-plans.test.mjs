@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildEngineExportProjectContract } from '../src/main/exportEngineProject.js';
 import { createEpiloguePlans, epilogueContract, epiloguePrerequisites } from './lib/epilogue-plans.mjs';
-import { auditEpilogueSave, campaignCheckpoint } from './lib/epilogue-save.mjs';
+import { auditEpilogueSave, campaignCheckpoint, epilogueLoadInputs } from './lib/epilogue-save.mjs';
 import { validatePlan } from './lib/gameplay-exploration.mjs';
 
 const romSha256 = 'a'.repeat(64);
@@ -48,6 +48,13 @@ describe('piloto de jogabilidade do epílogo', () => {
     } })).toThrow(/invalid-event-variables/);
   });
 
+  it('confirms the boot language before testing the final checkpoint', () => {
+    expect(data.languageSelector).toBeGreaterThanOrEqual(0);
+    const fromLogo = epilogueLoadInputs(data.languageSelector);
+    expect(fromLogo.slice(0, 3)).toEqual([[0, 1500, 'language'], [1, 4], [0, 1500, 'title']]);
+    expect(fromLogo.slice(2)).toEqual(epilogueLoadInputs(undefined));
+  });
+
   it('flags a resumed tour, a rewritable battery, and a character left without control', () => {
     const replay = { initialSaveSha256: 'battery',
       expected: { room: data.lighthouse, title: data.title, options: data.options, slots: data.slots, councilChoice: 2 } };
@@ -59,6 +66,11 @@ describe('piloto de jogabilidade do epílogo', () => {
       restored, moved: { ...restored, y: 224 } };
     const failures = state => auditEpilogueSave(replay, state).filter(check => check.status === 'failed').map(check => check.id);
     expect(failures(observed)).toEqual([]);
+    const languageReplay = { ...replay, expected: { ...replay.expected, languageSelector: data.languageSelector } };
+    const language = { runtimeKind: 3, room: data.languageSelector, saveSha256: 'battery' };
+    expect(auditEpilogueSave(languageReplay, { ...observed, language }).every(check => check.status === 'passed')).toBe(true);
+    expect(auditEpilogueSave(languageReplay, observed).filter(check => check.status === 'failed').map(check => check.id))
+      .toEqual(['opened-real-load-menu', 'battery-preserved']);
     expect(failures({ ...observed, restored: { ...restored, phase: 2 },
       moved: { ...restored, saveSha256: 'rewritten' } }))
       .toEqual(['resumed-completed-campaign', 'player-control-restored', 'battery-preserved']);
