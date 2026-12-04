@@ -13,12 +13,15 @@ const records = (project: Record<string, unknown>, key: string) => project[key] 
 const idFor = (key: string, name: string) => String(records(example, key).find(item => item.name === name)?.id);
 
 describe("deleting a referenced item in the Exemplo GBA", () => {
-  it("unlinks the opening from the logo and restores both with one undo", () => {
-    const id = idFor("scenas", "abertura");
-    expect(planRoomRemoval(example, id)?.usages).toContain("Cena: logo · sequência de quadros");
+  it("unlinks the language selector from the logo and restores both with one undo", () => {
+    const id = idFor("scenas", "idioma_inicial");
+    const logoCompletion = (data: typeof example) => records(data, "events").find(event => event.name === "logo_concluir");
+    expect(JSON.stringify(logoCompletion(example))).toContain("change_scene idioma_inicial");
+    expect(planRoomRemoval(example, id)).toMatchObject({ needsDestination: true, canUnlink: true });
     const next = removeRoomFromProject(example, id, null);
     expect(records(next, "scenas").some(scene => scene.id === id)).toBe(false);
-    expect(JSON.stringify(records(next, "events").find(event => event.name === "logo_concluir"))).not.toContain("change_scene abertura");
+    expect(logoCompletion(next)).toBeDefined();
+    expect(JSON.stringify(logoCompletion(next))).not.toContain("change_scene idioma_inicial");
     expect(() => buildEngineExportProjectContract(next)).not.toThrow();
     expect(undoProjectHistory(pushProjectHistory({ present: example, undoStack: [], redoStack: [] }, next)).present).toBe(example);
   });

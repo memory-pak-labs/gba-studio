@@ -128,8 +128,9 @@ describe("matriz de execução do Exemplo GBA", () => {
     const markdown = renderExemploGbaSceneMatrixMarkdown(buildExemploGbaSceneMatrix(project()));
 
     expect(markdown).toContain("# Matriz de execução do Exemplo GBA");
-    expect(markdown).toContain("| P0 | Startup e entrada | 5 |");
+    expect(markdown).toContain("| P0 | Startup e entrada | 6 |");
     expect(markdown).toContain("| P1 | Campanha e mundo | 9 |");
+    expect(markdown).toContain("| P1 | Menus de suporte | 12 |");
     expect(markdown).toContain("`usina_combate`");
     expect(markdown).toContain("npm run gate:complete-project");
   });

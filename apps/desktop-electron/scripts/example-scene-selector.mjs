@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { fitProjectSpriteFrames } from "./lib/sprite-canvas-audit.mjs";
 
 export const EXAMPLE_SCENE_SELECTOR = "seletor_testes";
 
@@ -11,6 +12,7 @@ const sceneID = `scene-${EXAMPLE_SCENE_SELECTOR}`;
 const background = "seletor-testes-240x160.png";
 const cursor = "book-cursor-approved-8x8.png";
 const eventPrefix = "scene_test_launch_";
+const enterEventName = "scene_test_enter";
 const pageID = index => index === 0 ? EXAMPLE_SCENE_SELECTOR : `${EXAMPLE_SCENE_SELECTOR}_${index + 1}`;
 const replaceByID = (existing, approved) => {
   const ids = new Set(approved.map(entry => entry.id));
@@ -39,7 +41,7 @@ function selectorAsset(name, kind, width, height) {
 
 function selectorAnimation(id, file) {
   const width = 64, height = 64;
-  return {
+  const animation = {
     id, name: id, spriteSheet: file, frameWidth: width, frameHeight: height, frameCount: 1,
     fps: 6, loops: true, state: "idle", direction: "none", colorMode: "4bpp", sourceColorMode: "4bpp",
     originSpace: "animator", originX: 0, originY: 0, hitboxX: 0, hitboxY: 0, hitboxWidth: width, hitboxHeight: height,
@@ -48,6 +50,7 @@ function selectorAnimation(id, file) {
       flipX: false, flipY: false, objPalette: "OBP0", paletteIndex: 0, priority: false
     }] }]
   };
+  return fitProjectSpriteFrames({ animations: [animation] }).animations[0];
 }
 
 function selectorActor(id, screen, spriteSheet, animationName, x, y, itemID) {
@@ -100,6 +103,7 @@ export function addExampleSceneSelector(project) {
     id: sceneID, name: EXAMPLE_SCENE_SELECTOR, displayName: "Seletor de cenas · Testes",
     sceneType: "menu", width: 30, height: 20,
     backgroundAssetName: background, backgroundRenderMode: "tilemap", gbStudioUseBackgroundLayout: true,
+    music: "", eventBindings: { onInit: enterEventName },
     cameraMode: "fixed_center", cameraBounds: { x: 0, y: 0, width: 30, height: 20 },
     collisions: { encoding: "rle-v1", length: 600, runs: [["free", 600]] },
     collisionTypes: { encoding: "rle-v1", length: 600, runs: [["free", 600]] },
@@ -114,6 +118,11 @@ export function addExampleSceneSelector(project) {
       id: `${eventPrefix}${name}-${index + 1}`, command, isEnabled: true
     }))
   }));
+  events.unshift({
+    id: enterEventName, name: enterEventName, roomName: EXAMPLE_SCENE_SELECTOR,
+    category: "Cena", detail: "Abre o seletor sem iniciar música de fundo.", command: "noop",
+    steps: [{ id: `${enterEventName}-1`, command: "noop", isEnabled: true }]
+  });
   const group = { id: "scene-group-example-tests", name: "Testes", sceneIDs: [sceneID] };
   const editor = project.editorState;
   const positions = editor.sceneMapPositions;

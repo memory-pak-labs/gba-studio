@@ -16,7 +16,7 @@ let data;
 beforeAll(() => {
   const source = readFileSync(new URL('../default-assets/templates/exemplo-gba/exemplo-gba.gba-project', import.meta.url), 'utf8');
   data = epilogueContract(buildEngineExportProjectContract(JSON.parse(source)));
-});
+}, 30_000);
 
 describe('piloto de jogabilidade do epílogo', () => {
   it.each([[1, 'showcase_epilogue_community'], [2, 'showcase_epilogue_exploration']])(

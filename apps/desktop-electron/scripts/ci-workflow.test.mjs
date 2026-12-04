@@ -84,7 +84,7 @@ describe('CI platform coverage and evidence', () => {
     expect(download[0].with['run-id']).toBeUndefined();
     const play = steps(campaign).find(step => step.id === 'campaign');
     expect(play.run).toContain(image);
-    expect(play.run).toContain('build-showcase-playtest.mjs /campaign/export');
+    expect(play.run).toContain('node scripts/build-showcase-playtest.mjs /campaign/export logo\n');
     expect(play.run).toContain('play_profile male');
     expect(play.run).toContain('play_profile female --female');
     expect(play.run).toContain('node scripts/explore-campaign.mjs /campaign/export');

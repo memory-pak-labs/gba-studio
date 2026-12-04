@@ -29999,13 +29999,13 @@
           "id": "startup-description-pt-1-frame",
           "width": 64,
           "height": 32,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "startup-description-pt-1-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -30047,13 +30047,13 @@
           "id": "startup-description-pt-2-frame",
           "width": 64,
           "height": 32,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "startup-description-pt-2-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -30095,13 +30095,13 @@
           "id": "startup-description-en-1-frame",
           "width": 64,
           "height": 32,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "startup-description-en-1-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -30143,13 +30143,13 @@
           "id": "startup-description-en-2-frame",
           "width": 64,
           "height": 32,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "startup-description-en-2-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -30191,13 +30191,13 @@
           "id": "startup-description-es-1-frame",
           "width": 64,
           "height": 32,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "startup-description-es-1-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -30239,13 +30239,13 @@
           "id": "startup-description-es-2-frame",
           "width": 64,
           "height": 32,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "startup-description-es-2-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -30287,13 +30287,13 @@
           "id": "seletor-previa-logo-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-logo-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -30335,13 +30335,13 @@
           "id": "seletor-previa-abertura-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-abertura-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -30383,13 +30383,13 @@
           "id": "seletor-previa-prologo-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-prologo-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -30431,13 +30431,13 @@
           "id": "seletor-previa-porto-lumen-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-porto-lumen-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -30479,13 +30479,13 @@
           "id": "seletor-previa-mapa-rota-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-mapa-rota-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -30527,13 +30527,13 @@
           "id": "seletor-testes-lista-1-1-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-testes-lista-1-1-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -30575,13 +30575,13 @@
           "id": "seletor-testes-lista-1-2-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-testes-lista-1-2-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -30623,13 +30623,13 @@
           "id": "seletor-previa-penedos-vento-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-penedos-vento-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -30671,13 +30671,13 @@
           "id": "seletor-previa-armazem-das-mares-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-armazem-das-mares-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -30719,13 +30719,13 @@
           "id": "seletor-previa-observatorio-do-farol-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-observatorio-do-farol-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -30767,13 +30767,13 @@
           "id": "seletor-previa-mercado-suspenso-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-mercado-suspenso-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -30815,13 +30815,13 @@
           "id": "seletor-previa-usina-submersa-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-usina-submersa-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -30863,13 +30863,13 @@
           "id": "seletor-testes-lista-2-1-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-testes-lista-2-1-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -30911,13 +30911,13 @@
           "id": "seletor-testes-lista-2-2-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-testes-lista-2-2-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -30959,13 +30959,13 @@
           "id": "seletor-previa-usina-combate-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-usina-combate-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -31007,13 +31007,13 @@
           "id": "seletor-previa-usina-saida-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-usina-saida-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -31055,13 +31055,13 @@
           "id": "seletor-previa-conselho-guardia-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-conselho-guardia-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -31103,13 +31103,13 @@
           "id": "seletor-previa-tempestade-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-tempestade-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -31151,13 +31151,13 @@
           "id": "seletor-previa-guardiao-rele-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-guardiao-rele-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -31199,13 +31199,13 @@
           "id": "seletor-testes-lista-3-1-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-testes-lista-3-1-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -31247,13 +31247,13 @@
           "id": "seletor-testes-lista-3-2-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-testes-lista-3-2-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -31295,13 +31295,13 @@
           "id": "seletor-previa-arena-arrancada-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-arena-arrancada-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -31343,13 +31343,13 @@
           "id": "seletor-previa-circuito-final-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-circuito-final-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -31391,13 +31391,13 @@
           "id": "seletor-previa-arena-tatica-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-arena-tatica-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -31439,13 +31439,13 @@
           "id": "seletor-previa-farol-interior-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-farol-interior-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -31487,13 +31487,13 @@
           "id": "seletor-previa-circuito-perspectiva-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-circuito-perspectiva-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -31535,13 +31535,13 @@
           "id": "seletor-testes-lista-4-1-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-testes-lista-4-1-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -31583,13 +31583,13 @@
           "id": "seletor-testes-lista-4-2-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-testes-lista-4-2-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -31631,13 +31631,13 @@
           "id": "seletor-previa-galeria-das-mares-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-galeria-das-mares-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -31679,13 +31679,13 @@
           "id": "seletor-previa-sala-mare-vazante-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-sala-mare-vazante-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -31727,13 +31727,13 @@
           "id": "seletor-previa-idioma-inicial-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-previa-idioma-inicial-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -31775,13 +31775,13 @@
           "id": "seletor-testes-lista-5-1-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-testes-lista-5-1-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -31823,13 +31823,13 @@
           "id": "seletor-testes-lista-5-2-frame",
           "width": 64,
           "height": 64,
-          "originX": 0,
+          "originX": -24,
           "originY": 0,
           "sourceFrameIndex": 0,
           "tiles": [
             {
               "id": "seletor-testes-lista-5-2-tile",
-              "x": 0,
+              "x": -24,
               "y": 0,
               "sliceX": 0,
               "sliceY": 0,
@@ -182153,6 +182153,21 @@
       ]
     },
     {
+      "id": "scene_test_enter",
+      "name": "scene_test_enter",
+      "roomName": "seletor_testes",
+      "category": "Cena",
+      "detail": "Abre o seletor sem iniciar música de fundo.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "scene_test_enter-1",
+          "command": "noop",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
       "id": "scene_test_launch_logo",
       "name": "scene_test_launch_logo",
       "roomName": "seletor_testes",
@@ -230223,6 +230238,7 @@
       "sceneType": "menu",
       "backgroundAssetName": "abertura-idioma-showcase.png",
       "backgroundRenderMode": "tilemap",
+      "music": "",
       "gbStudioUseBackgroundLayout": true,
       "cameraMode": "fixed_center",
       "cameraBounds": {
@@ -230337,6 +230353,10 @@
       "backgroundAssetName": "seletor-testes-240x160.png",
       "backgroundRenderMode": "tilemap",
       "gbStudioUseBackgroundLayout": true,
+      "music": "",
+      "eventBindings": {
+        "onInit": "scene_test_enter"
+      },
       "cameraMode": "fixed_center",
       "cameraBounds": {
         "x": 0,
@@ -278340,6 +278360,7 @@
       "sceneType": "menu",
       "backgroundAssetName": "abertura-idioma-showcase.png",
       "backgroundRenderMode": "tilemap",
+      "music": "",
       "gbStudioUseBackgroundLayout": true,
       "cameraMode": "fixed_center",
       "cameraBounds": {
@@ -278454,6 +278475,10 @@
       "backgroundAssetName": "seletor-testes-240x160.png",
       "backgroundRenderMode": "tilemap",
       "gbStudioUseBackgroundLayout": true,
+      "music": "",
+      "eventBindings": {
+        "onInit": "scene_test_enter"
+      },
       "cameraMode": "fixed_center",
       "cameraBounds": {
         "x": 0,

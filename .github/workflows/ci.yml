@@ -290,7 +290,7 @@ jobs:
             bash -euc '
               export PATH=/node/bin:$PATH
               apt-get update && apt-get install -y --no-install-recommends python3-pil
-              node scripts/build-showcase-playtest.mjs /campaign/export
+              node scripts/build-showcase-playtest.mjs /campaign/export logo
               result=0
               play_profile() {
                 local profile="$1"

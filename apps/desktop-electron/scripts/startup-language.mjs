@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { fitProjectSpriteFrames } from "./lib/sprite-canvas-audit.mjs";
 
 const SCENE = "idioma_inicial";
 const PRESENTATION = "apresentacao_exemplo";
@@ -40,7 +41,7 @@ function startupAsset(name, kind, width, height) {
 
 function startupDescriptionAnimation(id, file) {
   const width = 64, height = 32;
-  return {
+  const animation = {
     id, name: id, spriteSheet: file, frameWidth: width, frameHeight: height, frameCount: 1,
     fps: 6, loops: true, state: "idle", direction: "none", colorMode: "4bpp", sourceColorMode: "4bpp",
     originSpace: "animator", originX: 0, originY: 0, hitboxX: 0, hitboxY: 0, hitboxWidth: width, hitboxHeight: height,
@@ -49,6 +50,7 @@ function startupDescriptionAnimation(id, file) {
       flipX: false, flipY: false, objPalette: "OBP0", paletteIndex: 0, priority: false
     }] }]
   };
+  return fitProjectSpriteFrames({ animations: [animation] }).animations[0];
 }
 
 function startupOption(item, id, spriteSheet, animationName, x, y) {
@@ -102,7 +104,7 @@ export function addStartupLanguageSelection(project) {
   const room = {
     id: `scene-${SCENE}`, name: SCENE, displayName: "Abertura · Idioma e apresentação",
     width: 30, height: 20, sceneType: "menu",
-    backgroundAssetName: BACKGROUND, backgroundRenderMode: "tilemap",
+    backgroundAssetName: BACKGROUND, backgroundRenderMode: "tilemap", music: "",
     gbStudioUseBackgroundLayout: true, cameraMode: "fixed_center",
     cameraBounds: { x: 0, y: 0, width: 30, height: 20 }, cameraZoom: 100,
     collisions: { encoding: "rle-v1", length: 600, runs: [["free", 600]] },
