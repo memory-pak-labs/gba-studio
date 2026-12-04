@@ -1,0 +1,32 @@
+{
+  "assets": [
+    {
+      "file": "Assets/backgrounds/abertura-idioma-showcase.png",
+      "sha256": "74f97a0344eca92ea16d493cfa943be8c4d4688b5ec5fc65c9f965dcc07ef673"
+    },
+    {
+      "file": "Assets/sprites/startup-description-en-1.png",
+      "sha256": "71f67c3da89215d1f960cb9ecf01193cc87dfd58f5db41cc3b1bdcddf4955acd"
+    },
+    {
+      "file": "Assets/sprites/startup-description-en-2.png",
+      "sha256": "0b56e8d366a3e33757fd249b9f1ba75a20f596e294924502d5fc70e27c6734e2"
+    },
+    {
+      "file": "Assets/sprites/startup-description-es-1.png",
+      "sha256": "1331008babac5ee9be64484e0daf0808f4734220e091ba3b3ce077b4a9ebe9b1"
+    },
+    {
+      "file": "Assets/sprites/startup-description-es-2.png",
+      "sha256": "8d53b54b28f52a10d2c9ee13341be5e9048b822f801a2db49dc79b8d4b951c7b"
+    },
+    {
+      "file": "Assets/sprites/startup-description-pt-1.png",
+      "sha256": "c84963e749268c6841157d1ab5f1559c890198408d1cab165242996944601f0d"
+    },
+    {
+      "file": "Assets/sprites/startup-description-pt-2.png",
+      "sha256": "2dee441e64ec16d42b0196d3e04df1f8bc6e8764aaba082469a1c969048fd240"
+    }
+  ]
+}

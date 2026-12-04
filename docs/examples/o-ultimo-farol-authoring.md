@@ -27,15 +27,10 @@ Sequência nativa: 56 quadros.
 
 ## idioma_inicial · menu
 
-A logo abre esta seleção tanto ao terminar quanto ao ser pulada. Use o direcional
-para escolher Português, English ou Español e A para confirmar. Os eventos da
-tela atualizam `var_language` e aplicam o idioma antes de abrir a apresentação.
-
-## apresentacao_exemplo · cutscene
-
-A apresentação usa o diálogo `apresentacao_exemplo` no idioma escolhido. A
-confirmação leva à abertura animada, que segue para o título. A mesma seleção
-localiza as falas e escolhas cadastradas nas cenas seguintes.
+A seleção de idioma e a apresentação compartilham a cena após a logo.
+O direcional desloca o cursor na coluna esquerda e troca o texto à direita.
+A confirma o idioma, atualiza `var_language` e abre a animação `abertura`.
+O texto aparece sobre o fundo em sprites vinculados ao item destacado.
 
 ## abertura · cutscene
 

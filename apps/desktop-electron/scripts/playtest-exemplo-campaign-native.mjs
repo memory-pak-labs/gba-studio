@@ -104,16 +104,9 @@ function boot(savedata, checkpoint = "new-game") {
   expectRoom("startup-language-selection", 3, selector);
   for (let index = 0; index < startupLanguageIndex; index++) press(128, 20);
   press(1, 120);
-  const intro = exported.cutscene_project.scenes.findIndex(scene => scene.name === "apresentacao_exemplo");
-  const state = expectRoom("startup-localized-introduction", 8, intro);
+  const opening = exported.cutscene_project.scenes.findIndex(scene => scene.name === "abertura");
+  const state = expectRoom("startup-opening-after-confirmation", 8, opening);
   assert.equal(state.variables[15], startupLanguageIndex);
-  if (checkStartupLanguage) {
-    const authored = JSON.parse(readFileSync(templateFile, "utf8")).dialogues.find(line => line.key === "apresentacao_exemplo");
-    assert.equal(nativeUI().dialogue?.key, authored.key);
-    assert.equal(nativeUI().dialogue?.text, authored.translations[startupLanguage]);
-  }
-  for (let page = 0; page < 8 && readRuntimeTelemetry(core).currentRoom === intro; page++) press(1, 45);
-  expectRoom("startup-opening-after-confirmation", 8, 1);
   run(0, 1500);
 }
 function capture(label) {

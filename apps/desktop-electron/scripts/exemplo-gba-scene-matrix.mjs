@@ -138,7 +138,7 @@ function sceneChecks(scene, project, expectedType) {
   const eventNames = new Set((Array.isArray(project?.events) ? project.events : []).map((event) => event?.name));
   const onInit = scene?.eventBindings?.onInit ?? scene?.onEnterEventName;
   const supportOverlay = scene?.sceneType === "menu" && scene?.runtime?.config?.role !== "title";
-  const presentationScene = scene?.name === "logo" || scene?.name === "abertura" || scene?.name === "apresentacao_exemplo";
+  const presentationScene = scene?.name === "logo" || scene?.name === "abertura";
   const affineShowcase = scene?.name === "mapa_rota" && scene?.runtime?.config?.profile === "route-map-affine-v2-approved";
   const backgroundConfigured = typeof scene?.backgroundAssetName === "string" && scene.backgroundAssetName.length > 0;
   const affineAssetConfigured = typeof scene?.runtime?.config?.affine?.assetId === "string"

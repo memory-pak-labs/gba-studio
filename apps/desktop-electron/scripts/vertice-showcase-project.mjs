@@ -8791,7 +8791,7 @@ export function isVerticeShowcaseProject(data) {
     && sceneNames[0] === "logo"
     && requiredCampaignNames.every((name) => sceneNames.includes(name))
     && new Set(sceneNames).size === sceneNames.length
-    && sceneNames.every((name) => expectedSceneNameSet.has(name) || legacySupportSceneNames.has(name) || name === "oficina" || name === "circuito_perspectiva" || name === "galeria_das_mares" || name === "sala_mare_vazante" || APPROVED_EXTRA_MENU_SCENES.has(name) || name === "idioma_inicial" || name === "apresentacao_exemplo");
+    && sceneNames.every((name) => expectedSceneNameSet.has(name) || legacySupportSceneNames.has(name) || name === "oficina" || name === "circuito_perspectiva" || name === "galeria_das_mares" || name === "sala_mare_vazante" || APPROVED_EXTRA_MENU_SCENES.has(name) || name === "idioma_inicial");
 }
 
 // Regenerating campaign logic must retain the approved illustrated opening,
@@ -9100,7 +9100,7 @@ export function promoteExemploGBAVerticeCampaign(data) {
   for (const scene of result.scenas ?? []) {
     if (sourcePositions[scene.name]) result.editorState.sceneMapPositions[scene.name] = structuredClone(sourcePositions[scene.name]);
   }
-  for (const sceneName of ["idioma_inicial", "apresentacao_exemplo"]) {
+  for (const sceneName of ["idioma_inicial"]) {
     if (sourcePositions[sceneName]) result.editorState.sceneMapPositions[sceneName] = structuredClone(sourcePositions[sceneName]);
   }
   if (data.editorState?.sceneExplorer) result.editorState.sceneExplorer = structuredClone(data.editorState.sceneExplorer);

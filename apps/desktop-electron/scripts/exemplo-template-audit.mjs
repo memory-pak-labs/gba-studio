@@ -111,7 +111,7 @@ export function auditExemploTemplate(project) {
       issues.push(`Cena ${name}: evento inicial nao resolvido.`);
     }
     const supportOverlay = scene.runtime?.type === "menu" && scene.runtime?.config?.role !== "title";
-    const presentationScene = scene.name === "logo" || scene.name === "abertura" || scene.name === "apresentacao_exemplo";
+    const presentationScene = scene.name === "logo" || scene.name === "abertura";
     const briefing = scene.campaign ?? scene.supportBriefing;
     if (!supportOverlay && !presentationScene && (!briefing?.objective || !briefing?.controls || !briefing?.success || !briefing?.failureRecovery)) {
       issues.push(`Cena ${name}: briefing de campanha incompleto.`);

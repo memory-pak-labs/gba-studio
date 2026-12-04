@@ -3943,6 +3943,150 @@
         }
       ],
       "menuVisibilityAny": true
+    },
+    {
+      "id": "startup-cursor-pt",
+      "name": "startup-cursor-pt",
+      "roomName": "idioma_inicial",
+      "x": 2,
+      "y": 9,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 73
+      },
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "portugues",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "startup-description-pt-1",
+      "name": "startup-description-pt-1",
+      "roomName": "idioma_inicial",
+      "x": 14,
+      "y": 8,
+      "menuPositionPixels": {
+        "x": 112,
+        "y": 71
+      },
+      "spriteSheet": "startup-description-pt-1.png",
+      "animationName": "startup-description-pt-1",
+      "menuActorRole": "option",
+      "menuItemID": "portugues",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "startup-description-pt-2",
+      "name": "startup-description-pt-2",
+      "roomName": "idioma_inicial",
+      "x": 22,
+      "y": 8,
+      "menuPositionPixels": {
+        "x": 176,
+        "y": 71
+      },
+      "spriteSheet": "startup-description-pt-2.png",
+      "animationName": "startup-description-pt-2",
+      "menuActorRole": "option",
+      "menuItemID": "portugues",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "startup-cursor-en",
+      "name": "startup-cursor-en",
+      "roomName": "idioma_inicial",
+      "x": 2,
+      "y": 11,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 91
+      },
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "english",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "startup-description-en-1",
+      "name": "startup-description-en-1",
+      "roomName": "idioma_inicial",
+      "x": 14,
+      "y": 8,
+      "menuPositionPixels": {
+        "x": 112,
+        "y": 71
+      },
+      "spriteSheet": "startup-description-en-1.png",
+      "animationName": "startup-description-en-1",
+      "menuActorRole": "option",
+      "menuItemID": "english",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "startup-description-en-2",
+      "name": "startup-description-en-2",
+      "roomName": "idioma_inicial",
+      "x": 22,
+      "y": 8,
+      "menuPositionPixels": {
+        "x": 176,
+        "y": 71
+      },
+      "spriteSheet": "startup-description-en-2.png",
+      "animationName": "startup-description-en-2",
+      "menuActorRole": "option",
+      "menuItemID": "english",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "startup-cursor-es",
+      "name": "startup-cursor-es",
+      "roomName": "idioma_inicial",
+      "x": 2,
+      "y": 13,
+      "menuPositionPixels": {
+        "x": 20,
+        "y": 109
+      },
+      "spriteSheet": "book-cursor-approved-8x8.png",
+      "animationName": "book-menu-book-cursor",
+      "menuActorRole": "option",
+      "menuItemID": "espanol",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "startup-description-es-1",
+      "name": "startup-description-es-1",
+      "roomName": "idioma_inicial",
+      "x": 14,
+      "y": 8,
+      "menuPositionPixels": {
+        "x": 112,
+        "y": 71
+      },
+      "spriteSheet": "startup-description-es-1.png",
+      "animationName": "startup-description-es-1",
+      "menuActorRole": "option",
+      "menuItemID": "espanol",
+      "menuActorSelectedOnly": true
+    },
+    {
+      "id": "startup-description-es-2",
+      "name": "startup-description-es-2",
+      "roomName": "idioma_inicial",
+      "x": 22,
+      "y": 8,
+      "menuPositionPixels": {
+        "x": 176,
+        "y": 71
+      },
+      "spriteSheet": "startup-description-es-2.png",
+      "animationName": "startup-description-es-2",
+      "menuActorRole": "option",
+      "menuItemID": "espanol",
+      "menuActorSelectedOnly": true
     }
   ],
   "animationStates": [
@@ -28781,6 +28925,294 @@
               "paletteIndex": 0,
               "flipX": false,
               "flipY": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "startup-description-pt-1",
+      "name": "startup-description-pt-1",
+      "spriteSheet": "startup-description-pt-1.png",
+      "frameWidth": 64,
+      "frameHeight": 32,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 32,
+      "frames": [
+        {
+          "id": "startup-description-pt-1-frame",
+          "width": 64,
+          "height": 32,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "startup-description-pt-1-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "startup-description-pt-1.png",
+              "tileWidth": 64,
+              "tileHeight": 32,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "startup-description-pt-2",
+      "name": "startup-description-pt-2",
+      "spriteSheet": "startup-description-pt-2.png",
+      "frameWidth": 64,
+      "frameHeight": 32,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 32,
+      "frames": [
+        {
+          "id": "startup-description-pt-2-frame",
+          "width": 64,
+          "height": 32,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "startup-description-pt-2-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "startup-description-pt-2.png",
+              "tileWidth": 64,
+              "tileHeight": 32,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "startup-description-en-1",
+      "name": "startup-description-en-1",
+      "spriteSheet": "startup-description-en-1.png",
+      "frameWidth": 64,
+      "frameHeight": 32,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 32,
+      "frames": [
+        {
+          "id": "startup-description-en-1-frame",
+          "width": 64,
+          "height": 32,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "startup-description-en-1-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "startup-description-en-1.png",
+              "tileWidth": 64,
+              "tileHeight": 32,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "startup-description-en-2",
+      "name": "startup-description-en-2",
+      "spriteSheet": "startup-description-en-2.png",
+      "frameWidth": 64,
+      "frameHeight": 32,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 32,
+      "frames": [
+        {
+          "id": "startup-description-en-2-frame",
+          "width": 64,
+          "height": 32,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "startup-description-en-2-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "startup-description-en-2.png",
+              "tileWidth": 64,
+              "tileHeight": 32,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "startup-description-es-1",
+      "name": "startup-description-es-1",
+      "spriteSheet": "startup-description-es-1.png",
+      "frameWidth": 64,
+      "frameHeight": 32,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 32,
+      "frames": [
+        {
+          "id": "startup-description-es-1-frame",
+          "width": 64,
+          "height": 32,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "startup-description-es-1-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "startup-description-es-1.png",
+              "tileWidth": 64,
+              "tileHeight": 32,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "startup-description-es-2",
+      "name": "startup-description-es-2",
+      "spriteSheet": "startup-description-es-2.png",
+      "frameWidth": 64,
+      "frameHeight": 32,
+      "frameCount": 1,
+      "fps": 6,
+      "loops": true,
+      "state": "idle",
+      "direction": "none",
+      "colorMode": "4bpp",
+      "sourceColorMode": "4bpp",
+      "originSpace": "animator",
+      "originX": 0,
+      "originY": 0,
+      "hitboxX": 0,
+      "hitboxY": 0,
+      "hitboxWidth": 64,
+      "hitboxHeight": 32,
+      "frames": [
+        {
+          "id": "startup-description-es-2-frame",
+          "width": 64,
+          "height": 32,
+          "originX": 0,
+          "originY": 0,
+          "sourceFrameIndex": 0,
+          "tiles": [
+            {
+              "id": "startup-description-es-2-tile",
+              "x": 0,
+              "y": 0,
+              "sliceX": 0,
+              "sliceY": 0,
+              "sourceSheet": "startup-description-es-2.png",
+              "tileWidth": 64,
+              "tileHeight": 32,
+              "flipX": false,
+              "flipY": false,
+              "objPalette": "OBP0",
+              "paletteIndex": 0,
+              "priority": false
             }
           ]
         }
@@ -157668,6 +158100,144 @@
         "approvalBasis": "User-approved coastal pilot palette and explicit authorization to renew the full music/SFX bank.",
         "userAuditioned": false
       }
+    },
+    {
+      "id": "abertura-idioma-showcase",
+      "name": "abertura-idioma-showcase.png",
+      "kind": "Background",
+      "metadata": {
+        "source": "Assets/backgrounds/abertura-idioma-showcase.png",
+        "width": 240,
+        "height": 160,
+        "colorMode": "4bpp",
+        "backgroundPaletteBankBudget": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project, with OpenAI ImageGen",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "74f97a0344eca92ea16d493cfa943be8c4d4688b5ec5fc65c9f965dcc07ef673"
+      }
+    },
+    {
+      "id": "startup-description-pt-1",
+      "name": "startup-description-pt-1.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/startup-description-pt-1.png",
+        "width": 64,
+        "height": 32,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 32,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "c84963e749268c6841157d1ab5f1559c890198408d1cab165242996944601f0d"
+      }
+    },
+    {
+      "id": "startup-description-pt-2",
+      "name": "startup-description-pt-2.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/startup-description-pt-2.png",
+        "width": 64,
+        "height": 32,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 32,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "2dee441e64ec16d42b0196d3e04df1f8bc6e8764aaba082469a1c969048fd240"
+      }
+    },
+    {
+      "id": "startup-description-en-1",
+      "name": "startup-description-en-1.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/startup-description-en-1.png",
+        "width": 64,
+        "height": 32,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 32,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "71f67c3da89215d1f960cb9ecf01193cc87dfd58f5db41cc3b1bdcddf4955acd"
+      }
+    },
+    {
+      "id": "startup-description-en-2",
+      "name": "startup-description-en-2.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/startup-description-en-2.png",
+        "width": 64,
+        "height": 32,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 32,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "0b56e8d366a3e33757fd249b9f1ba75a20f596e294924502d5fc70e27c6734e2"
+      }
+    },
+    {
+      "id": "startup-description-es-1",
+      "name": "startup-description-es-1.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/startup-description-es-1.png",
+        "width": 64,
+        "height": 32,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 32,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "1331008babac5ee9be64484e0daf0808f4734220e091ba3b3ce077b4a9ebe9b1"
+      }
+    },
+    {
+      "id": "startup-description-es-2",
+      "name": "startup-description-es-2.png",
+      "kind": "Sprite",
+      "metadata": {
+        "source": "Assets/sprites/startup-description-es-2.png",
+        "width": 64,
+        "height": 32,
+        "colorMode": "4bpp",
+        "frameWidth": 64,
+        "frameHeight": 32,
+        "frameCount": 1,
+        "reviewStatus": "approved",
+        "visualStatus": "approved",
+        "license": "MIT",
+        "author": "GBA Studio project",
+        "provenance": "Assets/illustrations/opening/SOURCES.md",
+        "preparedSha256": "8d53b54b28f52a10d2c9ee13341be5e9048b822f801a2db49dc79b8d4b951c7b"
+      }
     }
   ],
   "audioItems": [
@@ -162405,22 +162975,6 @@
       },
       "textSound": "farol_sfx_texto",
       "confirmSound": "farol_sfx_dialogo"
-    },
-    {
-      "key": "apresentacao_exemplo",
-      "character": "",
-      "portrait": "",
-      "emote": "",
-      "text": "This game showcases the\nfeatures of GBA Studio.",
-      "translations": {
-        "pt-BR": "Este jogo demonstra os\nrecursos do GBA Studio.",
-        "en": "This game showcases the\nfeatures of GBA Studio.",
-        "es": "Este juego demuestra las\nfunciones de GBA Studio."
-      },
-      "choices": [],
-      "choiceTranslations": {},
-      "textSound": "farol_sfx_texto",
-      "confirmSound": "farol_sfx_dialogo"
     }
   ],
   "editorState": {
@@ -163459,7 +164013,7 @@
       },
       {
         "from": "idioma_inicial",
-        "to": "apresentacao_exemplo",
+        "to": "abertura",
         "eventName": "idioma_inicial_portugues",
         "exit": {
           "x": 0,
@@ -163482,7 +164036,7 @@
       },
       {
         "from": "idioma_inicial",
-        "to": "apresentacao_exemplo",
+        "to": "abertura",
         "eventName": "idioma_inicial_english",
         "exit": {
           "x": 0,
@@ -163505,31 +164059,8 @@
       },
       {
         "from": "idioma_inicial",
-        "to": "apresentacao_exemplo",
-        "eventName": "idioma_inicial_espanol",
-        "exit": {
-          "x": 0,
-          "y": 0,
-          "width": 0,
-          "height": 0
-        },
-        "entry": {
-          "x": 0,
-          "y": 0,
-          "width": 1,
-          "height": 1
-        },
-        "transition": {
-          "style": "cut",
-          "durationFrames": 0,
-          "fadeOut": true,
-          "fadeIn": true
-        }
-      },
-      {
-        "from": "apresentacao_exemplo",
         "to": "abertura",
-        "eventName": "apresentacao_exemplo_continuar",
+        "eventName": "idioma_inicial_espanol",
         "exit": {
           "x": 0,
           "y": 0,
@@ -163699,10 +164230,6 @@
       "idioma_inicial": {
         "x": 324,
         "y": 36
-      },
-      "apresentacao_exemplo": {
-        "x": 612,
-        "y": 36
       }
     },
     "sceneMapZoom": 0.6818181818181818,
@@ -163758,7 +164285,6 @@
           "sceneIDs": [
             "scene-logo",
             "scene-idioma_inicial",
-            "scene-apresentacao_exemplo",
             "scene-abertura",
             "scene-prologo",
             "scene-conselho_guardia"
@@ -178216,7 +178742,7 @@
       "name": "idioma_inicial_portugues",
       "roomName": "idioma_inicial",
       "category": "Cena",
-      "detail": "Seleciona Português e mostra a apresentação antes da abertura.",
+      "detail": "Aplica Português e avança para a abertura.",
       "command": "noop",
       "steps": [
         {
@@ -178231,7 +178757,7 @@
         },
         {
           "id": "event-idioma_inicial_portugues-3",
-          "command": "change_scene apresentacao_exemplo 0 0 down",
+          "command": "change_scene abertura 0 0 down",
           "isEnabled": true
         }
       ]
@@ -178241,7 +178767,7 @@
       "name": "idioma_inicial_english",
       "roomName": "idioma_inicial",
       "category": "Cena",
-      "detail": "Seleciona English e mostra a apresentação antes da abertura.",
+      "detail": "Aplica English e avança para a abertura.",
       "command": "noop",
       "steps": [
         {
@@ -178256,7 +178782,7 @@
         },
         {
           "id": "event-idioma_inicial_english-3",
-          "command": "change_scene apresentacao_exemplo 0 0 down",
+          "command": "change_scene abertura 0 0 down",
           "isEnabled": true
         }
       ]
@@ -178266,7 +178792,7 @@
       "name": "idioma_inicial_espanol",
       "roomName": "idioma_inicial",
       "category": "Cena",
-      "detail": "Seleciona Español e mostra a apresentação antes da abertura.",
+      "detail": "Aplica Español e avança para a abertura.",
       "command": "noop",
       "steps": [
         {
@@ -178281,36 +178807,6 @@
         },
         {
           "id": "event-idioma_inicial_espanol-3",
-          "command": "change_scene apresentacao_exemplo 0 0 down",
-          "isEnabled": true
-        }
-      ]
-    },
-    {
-      "id": "event-apresentacao_exemplo_ao_entrar",
-      "name": "apresentacao_exemplo_ao_entrar",
-      "roomName": "apresentacao_exemplo",
-      "category": "Cena",
-      "detail": "Apresentação inicial no idioma escolhido.",
-      "command": "noop",
-      "steps": [
-        {
-          "id": "event-apresentacao_exemplo_ao_entrar-1",
-          "command": "show_dialogue apresentacao_exemplo",
-          "isEnabled": true
-        }
-      ]
-    },
-    {
-      "id": "event-apresentacao_exemplo_continuar",
-      "name": "apresentacao_exemplo_continuar",
-      "roomName": "apresentacao_exemplo",
-      "category": "Cena",
-      "detail": "Abre a vinheta do jogo.",
-      "command": "noop",
-      "steps": [
-        {
-          "id": "event-apresentacao_exemplo_continuar-1",
           "command": "change_scene abertura 0 0 down",
           "isEnabled": true
         }
@@ -225921,11 +226417,11 @@
     {
       "id": "scene-idioma_inicial",
       "name": "idioma_inicial",
-      "displayName": "Abertura · Seleção de idioma",
+      "displayName": "Abertura · Idioma e apresentação",
       "width": 30,
       "height": 20,
       "sceneType": "menu",
-      "backgroundAssetName": "prologue-clean-frame-2-240x160-4bpp.png",
+      "backgroundAssetName": "abertura-idioma-showcase.png",
       "backgroundRenderMode": "tilemap",
       "gbStudioUseBackgroundLayout": true,
       "cameraMode": "fixed_center",
@@ -225984,10 +226480,10 @@
               "action": "select",
               "eventName": "idioma_inicial_portugues",
               "clickBox": {
-                "x": 32,
-                "y": 55,
-                "width": 176,
-                "height": 18
+                "x": 19,
+                "y": 71,
+                "width": 78,
+                "height": 13
               }
             },
             {
@@ -225996,10 +226492,10 @@
               "action": "select",
               "eventName": "idioma_inicial_english",
               "clickBox": {
-                "x": 32,
-                "y": 73,
-                "width": 176,
-                "height": 18
+                "x": 19,
+                "y": 89,
+                "width": 78,
+                "height": 13
               }
             },
             {
@@ -226008,13 +226504,14 @@
               "action": "select",
               "eventName": "idioma_inicial_espanol",
               "clickBox": {
-                "x": 32,
-                "y": 91,
-                "width": 176,
-                "height": 18
+                "x": 19,
+                "y": 107,
+                "width": 78,
+                "height": 13
               }
             }
           ],
+          "hudMode": "none",
           "actionSounds": {
             "navigate": "menu-navegar-v1.wav",
             "confirm": "menu-confirmar-v1.wav"
@@ -226028,88 +226525,7 @@
         "playable": true,
         "retained": true
       },
-      "authoringNotes": "O direcional escolhe o idioma e A confirma. A seleção é aplicada antes de abrir a apresentação."
-    },
-    {
-      "id": "scene-apresentacao_exemplo",
-      "name": "apresentacao_exemplo",
-      "displayName": "Abertura · Sobre o jogo-exemplo",
-      "width": 30,
-      "height": 20,
-      "sceneType": "cutscene",
-      "backgroundAssetName": "prologue-clean-frame-2-240x160-4bpp.png",
-      "backgroundRenderMode": "tilemap",
-      "gbStudioUseBackgroundLayout": true,
-      "cameraMode": "fixed_center",
-      "cameraBounds": {
-        "x": 0,
-        "y": 0,
-        "width": 30,
-        "height": 20
-      },
-      "cameraZoom": 100,
-      "collisions": {
-        "encoding": "rle-v1",
-        "length": 600,
-        "runs": [
-          [
-            "free",
-            600
-          ]
-        ]
-      },
-      "collisionTypes": {
-        "encoding": "rle-v1",
-        "length": 600,
-        "runs": [
-          [
-            "free",
-            600
-          ]
-        ]
-      },
-      "tilemap": {
-        "encoding": "rle-v1",
-        "length": 600,
-        "runs": [
-          [
-            0,
-            600
-          ]
-        ]
-      },
-      "eventBindings": {
-        "onInit": "apresentacao_exemplo_ao_entrar"
-      },
-      "runtime": {
-        "type": "cutscene",
-        "config": {
-          "autoAdvance": false,
-          "nextSceneIndex": 1,
-          "steps": [
-            {
-              "id": "showcase-intro-text",
-              "autoAdvance": false,
-              "skippable": false,
-              "waitForDialogue": false
-            },
-            {
-              "id": "showcase-intro-continue",
-              "eventName": "apresentacao_exemplo_continuar",
-              "autoAdvance": false,
-              "skippable": false
-            }
-          ]
-        }
-      },
-      "showcase": {
-        "id": "o-ultimo-farol",
-        "lane": "support",
-        "access": "boot",
-        "playable": true,
-        "retained": true
-      },
-      "authoringNotes": "Leia a apresentação no idioma escolhido e pressione A para seguir à abertura."
+      "authoringNotes": "O direcional muda o idioma e o texto de apresentação. A confirma a escolha e segue para a abertura."
     }
   ],
   "scenas": [
@@ -273695,11 +274111,11 @@
     {
       "id": "scene-idioma_inicial",
       "name": "idioma_inicial",
-      "displayName": "Abertura · Seleção de idioma",
+      "displayName": "Abertura · Idioma e apresentação",
       "width": 30,
       "height": 20,
       "sceneType": "menu",
-      "backgroundAssetName": "prologue-clean-frame-2-240x160-4bpp.png",
+      "backgroundAssetName": "abertura-idioma-showcase.png",
       "backgroundRenderMode": "tilemap",
       "gbStudioUseBackgroundLayout": true,
       "cameraMode": "fixed_center",
@@ -273758,10 +274174,10 @@
               "action": "select",
               "eventName": "idioma_inicial_portugues",
               "clickBox": {
-                "x": 32,
-                "y": 55,
-                "width": 176,
-                "height": 18
+                "x": 19,
+                "y": 71,
+                "width": 78,
+                "height": 13
               }
             },
             {
@@ -273770,10 +274186,10 @@
               "action": "select",
               "eventName": "idioma_inicial_english",
               "clickBox": {
-                "x": 32,
-                "y": 73,
-                "width": 176,
-                "height": 18
+                "x": 19,
+                "y": 89,
+                "width": 78,
+                "height": 13
               }
             },
             {
@@ -273782,13 +274198,14 @@
               "action": "select",
               "eventName": "idioma_inicial_espanol",
               "clickBox": {
-                "x": 32,
-                "y": 91,
-                "width": 176,
-                "height": 18
+                "x": 19,
+                "y": 107,
+                "width": 78,
+                "height": 13
               }
             }
           ],
+          "hudMode": "none",
           "actionSounds": {
             "navigate": "menu-navegar-v1.wav",
             "confirm": "menu-confirmar-v1.wav"
@@ -273802,88 +274219,7 @@
         "playable": true,
         "retained": true
       },
-      "authoringNotes": "O direcional escolhe o idioma e A confirma. A seleção é aplicada antes de abrir a apresentação."
-    },
-    {
-      "id": "scene-apresentacao_exemplo",
-      "name": "apresentacao_exemplo",
-      "displayName": "Abertura · Sobre o jogo-exemplo",
-      "width": 30,
-      "height": 20,
-      "sceneType": "cutscene",
-      "backgroundAssetName": "prologue-clean-frame-2-240x160-4bpp.png",
-      "backgroundRenderMode": "tilemap",
-      "gbStudioUseBackgroundLayout": true,
-      "cameraMode": "fixed_center",
-      "cameraBounds": {
-        "x": 0,
-        "y": 0,
-        "width": 30,
-        "height": 20
-      },
-      "cameraZoom": 100,
-      "collisions": {
-        "encoding": "rle-v1",
-        "length": 600,
-        "runs": [
-          [
-            "free",
-            600
-          ]
-        ]
-      },
-      "collisionTypes": {
-        "encoding": "rle-v1",
-        "length": 600,
-        "runs": [
-          [
-            "free",
-            600
-          ]
-        ]
-      },
-      "tilemap": {
-        "encoding": "rle-v1",
-        "length": 600,
-        "runs": [
-          [
-            0,
-            600
-          ]
-        ]
-      },
-      "eventBindings": {
-        "onInit": "apresentacao_exemplo_ao_entrar"
-      },
-      "runtime": {
-        "type": "cutscene",
-        "config": {
-          "autoAdvance": false,
-          "nextSceneIndex": 1,
-          "steps": [
-            {
-              "id": "showcase-intro-text",
-              "autoAdvance": false,
-              "skippable": false,
-              "waitForDialogue": false
-            },
-            {
-              "id": "showcase-intro-continue",
-              "eventName": "apresentacao_exemplo_continuar",
-              "autoAdvance": false,
-              "skippable": false
-            }
-          ]
-        }
-      },
-      "showcase": {
-        "id": "o-ultimo-farol",
-        "lane": "support",
-        "access": "boot",
-        "playable": true,
-        "retained": true
-      },
-      "authoringNotes": "Leia a apresentação no idioma escolhido e pressione A para seguir à abertura."
+      "authoringNotes": "O direcional muda o idioma e o texto de apresentação. A confirma a escolha e segue para a abertura."
     }
   ],
   "schemaVersion": 1,
