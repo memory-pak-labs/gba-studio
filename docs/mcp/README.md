@@ -2,9 +2,10 @@
 
 ## Estado atual
 
-O GBA Studio expõe um servidor MCP local por `stdio`. A versão atual é
-somente leitura, não depende de provedor de modelo e atende um único projeto
-`.gba-project` autorizado pelo usuário.
+O GBA Studio expõe um servidor MCP local por `stdio`. O registro padrão é
+somente leitura, funciona com diferentes provedores de modelo e atende um
+projeto `.gba-project` autorizado pelo usuário. O [fluxo de agentes](AGENT-WORKFLOW.md)
+adiciona inspeção paginada, planejamento, edição em cópias e build local pela CLI e pelo MCP.
 
 O processo não abre a janela do editor, não cria um servidor HTTP e não usa a
 rede. O host MCP inicia o executável do GBA Studio e troca mensagens JSON-RPC
@@ -46,7 +47,7 @@ clientes que não usam `config.toml`.
 
 ## Ferramentas MCP v1
 
-O servidor expõe exatamente estas cinco ferramentas, nesta ordem:
+O registro padrão expõe estas cinco ferramentas:
 
 | Ferramenta | Entrada | Finalidade |
 | --- | --- | --- |
@@ -74,8 +75,8 @@ Fontes de assets são resolvidas dentro da raiz do projeto; caminhos absolutos,
 traversals e escapes por symlink são rejeitados. O orçamento usa somente
 artefatos temporários e não altera o projeto.
 
-Essa fronteira é intencional. Ações de escrita, exportação e automação do
-editor exigem um contrato separado, confirmação explícita e testes próprios.
+Para habilitar a edição em cópias e o build com destinos explícitos, configure
+os argumentos e as ferramentas do [fluxo de agentes](AGENT-WORKFLOW.md).
 
 ## Verificação independente
 

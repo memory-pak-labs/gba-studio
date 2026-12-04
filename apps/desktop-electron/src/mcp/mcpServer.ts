@@ -6,6 +6,7 @@ import {
   createMcpProjectService,
   type McpProjectServiceResult
 } from "./mcpProjectService.js";
+import { registerMcpAgentProjectTools } from "./mcpAgentProjectTools.js";
 import type { McpServerConfiguration } from "./mcpServerArguments.js";
 
 function toolResult<T>(result: McpProjectServiceResult<T>) {
@@ -55,6 +56,7 @@ export async function createGbaStudioMcpServer(options: McpServerConfiguration):
     annotations: readOnlyToolAnnotations
   }, async () => toolResult(await service.projectBudget()));
 
+  if (options.agentWorkflow || options.outputRoot) await registerMcpAgentProjectTools(server, options);
   return server;
 }
 

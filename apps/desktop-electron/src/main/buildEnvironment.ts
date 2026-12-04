@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { app } from "electron";
+import { electronApp } from "./desktopRuntime.js";
 import type { BuildEnvironmentSnapshot } from "../shared/buildDiagnosticReport.js";
 import { resolveEngineToolInvocation } from "./engineToolInvocation.js";
 
@@ -28,7 +28,7 @@ export async function captureBuildEnvironment(options: { enginePackPath?: string
   const target = typeof build.make_target === "string" ? build.make_target : "all";
   return {
     capturedAt: new Date().toISOString(),
-    editorVersion: typeof app?.getVersion === "function" ? app.getVersion() : null,
+    editorVersion: electronApp?.getVersion() ?? null,
     engineVersion: typeof pack.version === "string" ? pack.version : null,
     compilerVersion,
     platform: process.platform,

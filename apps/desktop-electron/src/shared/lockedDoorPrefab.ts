@@ -72,7 +72,7 @@ function insideRoom(room: Record<string, unknown>, x: number, y: number): boolea
 
 /** Bind portable behavior to local scenes and create only normal actors, triggers and native events. */
 export function importLockedDoorPrefab(data: GBAProjectData, prefab: LockedDoorPrefab, placement: LockedDoorPlacement): GBAProjectData {
-  const rooms = records(data.rooms ?? data.scenas);
+  const rooms = records(data.scenas ?? data.rooms);
   const source = rooms.find(room => room.id === placement.roomID);
   const destination = rooms.find(room => room.id === placement.destinationRoomID);
   if (!source || !destination || source === destination ||
