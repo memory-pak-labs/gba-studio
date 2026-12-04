@@ -25,6 +25,18 @@ Sequência nativa: 56 quadros.
 | logo_ao_entrar | 0 |
 | logo_concluir | 1 |
 
+## idioma_inicial · menu
+
+A logo abre esta seleção tanto ao terminar quanto ao ser pulada. Use o direcional
+para escolher Português, English ou Español e A para confirmar. Os eventos da
+tela atualizam `var_language` e aplicam o idioma antes de abrir a apresentação.
+
+## apresentacao_exemplo · cutscene
+
+A apresentação usa o diálogo `apresentacao_exemplo` no idioma escolhido. A
+confirmação leva à abertura animada, que segue para o título. A mesma seleção
+localiza as falas e escolhas cadastradas nas cenas seguintes.
+
 ## abertura · cutscene
 
 Em Eventos > Ao iniciar, abra os quadros da sequência: fundo, poses, movimento, duração e avanço. O evento inicial pode ficar vazio; os quadros já executam a encenação nativa.

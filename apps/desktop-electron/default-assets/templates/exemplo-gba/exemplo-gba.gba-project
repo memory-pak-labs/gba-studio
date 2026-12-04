@@ -162405,6 +162405,22 @@
       },
       "textSound": "farol_sfx_texto",
       "confirmSound": "farol_sfx_dialogo"
+    },
+    {
+      "key": "apresentacao_exemplo",
+      "character": "",
+      "portrait": "",
+      "emote": "",
+      "text": "This game showcases the\nfeatures of GBA Studio.",
+      "translations": {
+        "pt-BR": "Este jogo demonstra os\nrecursos do GBA Studio.",
+        "en": "This game showcases the\nfeatures of GBA Studio.",
+        "es": "Este juego demuestra las\nfunciones de GBA Studio."
+      },
+      "choices": [],
+      "choiceTranslations": {},
+      "textSound": "farol_sfx_texto",
+      "confirmSound": "farol_sfx_dialogo"
     }
   ],
   "editorState": {
@@ -162414,8 +162430,8 @@
     "scenaConnections": [
       {
         "from": "logo",
-        "to": "abertura",
-        "eventName": "logo_ao_entrar",
+        "to": "idioma_inicial",
+        "eventName": "logo_concluir",
         "exit": {
           "x": 0,
           "y": 0,
@@ -163440,6 +163456,98 @@
           "fadeOut": false,
           "fadeIn": false
         }
+      },
+      {
+        "from": "idioma_inicial",
+        "to": "apresentacao_exemplo",
+        "eventName": "idioma_inicial_portugues",
+        "exit": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "entry": {
+          "x": 0,
+          "y": 0,
+          "width": 1,
+          "height": 1
+        },
+        "transition": {
+          "style": "cut",
+          "durationFrames": 0,
+          "fadeOut": true,
+          "fadeIn": true
+        }
+      },
+      {
+        "from": "idioma_inicial",
+        "to": "apresentacao_exemplo",
+        "eventName": "idioma_inicial_english",
+        "exit": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "entry": {
+          "x": 0,
+          "y": 0,
+          "width": 1,
+          "height": 1
+        },
+        "transition": {
+          "style": "cut",
+          "durationFrames": 0,
+          "fadeOut": true,
+          "fadeIn": true
+        }
+      },
+      {
+        "from": "idioma_inicial",
+        "to": "apresentacao_exemplo",
+        "eventName": "idioma_inicial_espanol",
+        "exit": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "entry": {
+          "x": 0,
+          "y": 0,
+          "width": 1,
+          "height": 1
+        },
+        "transition": {
+          "style": "cut",
+          "durationFrames": 0,
+          "fadeOut": true,
+          "fadeIn": true
+        }
+      },
+      {
+        "from": "apresentacao_exemplo",
+        "to": "abertura",
+        "eventName": "apresentacao_exemplo_continuar",
+        "exit": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "entry": {
+          "x": 0,
+          "y": 0,
+          "width": 1,
+          "height": 1
+        },
+        "transition": {
+          "style": "cut",
+          "durationFrames": 0,
+          "fadeOut": true,
+          "fadeIn": true
+        }
       }
     ],
     "startScenaID": "gb-scene-382961a1-e615-4b92-92a7-f1a791b50b7a",
@@ -163449,15 +163557,15 @@
         "y": 36
       },
       "abertura": {
-        "x": 324,
+        "x": 900,
         "y": 36
       },
       "titulo": {
-        "x": 612,
+        "x": 1188,
         "y": 36
       },
       "prologo": {
-        "x": 900,
+        "x": 1476,
         "y": 36
       },
       "porto_lumen": {
@@ -163587,6 +163695,14 @@
       "inventario_ferramentas": {
         "x": 900,
         "y": 2452
+      },
+      "idioma_inicial": {
+        "x": 324,
+        "y": 36
+      },
+      "apresentacao_exemplo": {
+        "x": 612,
+        "y": 36
       }
     },
     "sceneMapZoom": 0.6818181818181818,
@@ -163641,6 +163757,8 @@
           "name": "Abertura e História",
           "sceneIDs": [
             "scene-logo",
+            "scene-idioma_inicial",
+            "scene-apresentacao_exemplo",
             "scene-abertura",
             "scene-prologo",
             "scene-conselho_guardia"
@@ -167734,12 +167852,12 @@
       "name": "logo_concluir",
       "roomName": "logo",
       "category": "Cena",
-      "detail": "Pula a vinheta aprovada e continua na abertura.",
+      "detail": "Ao concluir ou pular a logo, abre a seleção de idioma.",
       "command": "noop",
       "steps": [
         {
           "id": "event-logo-fade-complete-step-1",
-          "command": "change_scene abertura 0 0 down",
+          "command": "change_scene idioma_inicial 0 0 down",
           "isEnabled": true
         }
       ]
@@ -178077,6 +178195,126 @@
           "isEnabled": true
         }
       ]
+    },
+    {
+      "id": "event-idioma_inicial_ao_entrar",
+      "name": "idioma_inicial_ao_entrar",
+      "roomName": "idioma_inicial",
+      "category": "Cena",
+      "detail": "Mantém a seleção sem música de fundo.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "event-idioma_inicial_ao_entrar-1",
+          "command": "stop_music",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "event-idioma_inicial_portugues",
+      "name": "idioma_inicial_portugues",
+      "roomName": "idioma_inicial",
+      "category": "Cena",
+      "detail": "Seleciona Português e mostra a apresentação antes da abertura.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "event-idioma_inicial_portugues-1",
+          "command": "set_variable var_language 0",
+          "isEnabled": true
+        },
+        {
+          "id": "event-idioma_inicial_portugues-2",
+          "command": "set_language pt-BR",
+          "isEnabled": true
+        },
+        {
+          "id": "event-idioma_inicial_portugues-3",
+          "command": "change_scene apresentacao_exemplo 0 0 down",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "event-idioma_inicial_english",
+      "name": "idioma_inicial_english",
+      "roomName": "idioma_inicial",
+      "category": "Cena",
+      "detail": "Seleciona English e mostra a apresentação antes da abertura.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "event-idioma_inicial_english-1",
+          "command": "set_variable var_language 1",
+          "isEnabled": true
+        },
+        {
+          "id": "event-idioma_inicial_english-2",
+          "command": "set_language en",
+          "isEnabled": true
+        },
+        {
+          "id": "event-idioma_inicial_english-3",
+          "command": "change_scene apresentacao_exemplo 0 0 down",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "event-idioma_inicial_espanol",
+      "name": "idioma_inicial_espanol",
+      "roomName": "idioma_inicial",
+      "category": "Cena",
+      "detail": "Seleciona Español e mostra a apresentação antes da abertura.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "event-idioma_inicial_espanol-1",
+          "command": "set_variable var_language 2",
+          "isEnabled": true
+        },
+        {
+          "id": "event-idioma_inicial_espanol-2",
+          "command": "set_language es",
+          "isEnabled": true
+        },
+        {
+          "id": "event-idioma_inicial_espanol-3",
+          "command": "change_scene apresentacao_exemplo 0 0 down",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "event-apresentacao_exemplo_ao_entrar",
+      "name": "apresentacao_exemplo_ao_entrar",
+      "roomName": "apresentacao_exemplo",
+      "category": "Cena",
+      "detail": "Apresentação inicial no idioma escolhido.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "event-apresentacao_exemplo_ao_entrar-1",
+          "command": "show_dialogue apresentacao_exemplo",
+          "isEnabled": true
+        }
+      ]
+    },
+    {
+      "id": "event-apresentacao_exemplo_continuar",
+      "name": "apresentacao_exemplo_continuar",
+      "roomName": "apresentacao_exemplo",
+      "category": "Cena",
+      "detail": "Abre a vinheta do jogo.",
+      "command": "noop",
+      "steps": [
+        {
+          "id": "event-apresentacao_exemplo_continuar-1",
+          "command": "change_scene abertura 0 0 down",
+          "isEnabled": true
+        }
+      ]
     }
   ],
   "gbStudioImport": {
@@ -178673,7 +178911,16 @@
               "autoAdvance": true,
               "skippable": true,
               "onSkipEventName": "logo_concluir",
-              "targetSceneIndex": 1
+              "targetSceneIndex": -1
+            },
+            {
+              "id": "startup-language-handoff",
+              "eventName": "logo_concluir",
+              "backgroundAssetName": "startup-fade-a-00-gba.png",
+              "durationFrames": 0,
+              "autoAdvance": false,
+              "skippable": false,
+              "targetSceneIndex": -1
             }
           ]
         }
@@ -225670,6 +225917,199 @@
         "objective": "MOCHILA",
         "success": "Usar A para escolher e B para voltar."
       }
+    },
+    {
+      "id": "scene-idioma_inicial",
+      "name": "idioma_inicial",
+      "displayName": "Abertura · Seleção de idioma",
+      "width": 30,
+      "height": 20,
+      "sceneType": "menu",
+      "backgroundAssetName": "prologue-clean-frame-2-240x160-4bpp.png",
+      "backgroundRenderMode": "tilemap",
+      "gbStudioUseBackgroundLayout": true,
+      "cameraMode": "fixed_center",
+      "cameraBounds": {
+        "x": 0,
+        "y": 0,
+        "width": 30,
+        "height": 20
+      },
+      "cameraZoom": 100,
+      "collisions": {
+        "encoding": "rle-v1",
+        "length": 600,
+        "runs": [
+          [
+            "free",
+            600
+          ]
+        ]
+      },
+      "collisionTypes": {
+        "encoding": "rle-v1",
+        "length": 600,
+        "runs": [
+          [
+            "free",
+            600
+          ]
+        ]
+      },
+      "tilemap": {
+        "encoding": "rle-v1",
+        "length": 600,
+        "runs": [
+          [
+            0,
+            600
+          ]
+        ]
+      },
+      "eventBindings": {
+        "onInit": "idioma_inicial_ao_entrar"
+      },
+      "runtime": {
+        "type": "menu",
+        "config": {
+          "menuProfile": "initial",
+          "screenType": "menu",
+          "title": "Idioma / Language",
+          "allowSkip": false,
+          "autoAdvanceFrames": 0,
+          "items": [
+            {
+              "id": "portugues",
+              "label": "Português",
+              "action": "select",
+              "eventName": "idioma_inicial_portugues",
+              "clickBox": {
+                "x": 32,
+                "y": 55,
+                "width": 176,
+                "height": 18
+              }
+            },
+            {
+              "id": "english",
+              "label": "English",
+              "action": "select",
+              "eventName": "idioma_inicial_english",
+              "clickBox": {
+                "x": 32,
+                "y": 73,
+                "width": 176,
+                "height": 18
+              }
+            },
+            {
+              "id": "espanol",
+              "label": "Español",
+              "action": "select",
+              "eventName": "idioma_inicial_espanol",
+              "clickBox": {
+                "x": 32,
+                "y": 91,
+                "width": 176,
+                "height": 18
+              }
+            }
+          ],
+          "actionSounds": {
+            "navigate": "menu-navegar-v1.wav",
+            "confirm": "menu-confirmar-v1.wav"
+          }
+        }
+      },
+      "showcase": {
+        "id": "o-ultimo-farol",
+        "lane": "support",
+        "access": "boot",
+        "playable": true,
+        "retained": true
+      },
+      "authoringNotes": "O direcional escolhe o idioma e A confirma. A seleção é aplicada antes de abrir a apresentação."
+    },
+    {
+      "id": "scene-apresentacao_exemplo",
+      "name": "apresentacao_exemplo",
+      "displayName": "Abertura · Sobre o jogo-exemplo",
+      "width": 30,
+      "height": 20,
+      "sceneType": "cutscene",
+      "backgroundAssetName": "prologue-clean-frame-2-240x160-4bpp.png",
+      "backgroundRenderMode": "tilemap",
+      "gbStudioUseBackgroundLayout": true,
+      "cameraMode": "fixed_center",
+      "cameraBounds": {
+        "x": 0,
+        "y": 0,
+        "width": 30,
+        "height": 20
+      },
+      "cameraZoom": 100,
+      "collisions": {
+        "encoding": "rle-v1",
+        "length": 600,
+        "runs": [
+          [
+            "free",
+            600
+          ]
+        ]
+      },
+      "collisionTypes": {
+        "encoding": "rle-v1",
+        "length": 600,
+        "runs": [
+          [
+            "free",
+            600
+          ]
+        ]
+      },
+      "tilemap": {
+        "encoding": "rle-v1",
+        "length": 600,
+        "runs": [
+          [
+            0,
+            600
+          ]
+        ]
+      },
+      "eventBindings": {
+        "onInit": "apresentacao_exemplo_ao_entrar"
+      },
+      "runtime": {
+        "type": "cutscene",
+        "config": {
+          "autoAdvance": false,
+          "nextSceneIndex": 1,
+          "steps": [
+            {
+              "id": "showcase-intro-text",
+              "autoAdvance": false,
+              "skippable": false,
+              "waitForDialogue": false
+            },
+            {
+              "id": "showcase-intro-continue",
+              "eventName": "apresentacao_exemplo_continuar",
+              "autoAdvance": false,
+              "skippable": false
+            }
+          ]
+        }
+      },
+      "showcase": {
+        "id": "o-ultimo-farol",
+        "lane": "support",
+        "access": "boot",
+        "playable": true,
+        "retained": true
+      },
+      "authoringNotes": "Leia a apresentação no idioma escolhido e pressione A para seguir à abertura."
     }
   ],
   "scenas": [
@@ -226245,7 +226685,16 @@
               "autoAdvance": true,
               "skippable": true,
               "onSkipEventName": "logo_concluir",
-              "targetSceneIndex": 1
+              "targetSceneIndex": -1
+            },
+            {
+              "id": "startup-language-handoff",
+              "eventName": "logo_concluir",
+              "backgroundAssetName": "startup-fade-a-00-gba.png",
+              "durationFrames": 0,
+              "autoAdvance": false,
+              "skippable": false,
+              "targetSceneIndex": -1
             }
           ]
         }
@@ -273242,6 +273691,199 @@
         "objective": "MOCHILA",
         "success": "Usar A para escolher e B para voltar."
       }
+    },
+    {
+      "id": "scene-idioma_inicial",
+      "name": "idioma_inicial",
+      "displayName": "Abertura · Seleção de idioma",
+      "width": 30,
+      "height": 20,
+      "sceneType": "menu",
+      "backgroundAssetName": "prologue-clean-frame-2-240x160-4bpp.png",
+      "backgroundRenderMode": "tilemap",
+      "gbStudioUseBackgroundLayout": true,
+      "cameraMode": "fixed_center",
+      "cameraBounds": {
+        "x": 0,
+        "y": 0,
+        "width": 30,
+        "height": 20
+      },
+      "cameraZoom": 100,
+      "collisions": {
+        "encoding": "rle-v1",
+        "length": 600,
+        "runs": [
+          [
+            "free",
+            600
+          ]
+        ]
+      },
+      "collisionTypes": {
+        "encoding": "rle-v1",
+        "length": 600,
+        "runs": [
+          [
+            "free",
+            600
+          ]
+        ]
+      },
+      "tilemap": {
+        "encoding": "rle-v1",
+        "length": 600,
+        "runs": [
+          [
+            0,
+            600
+          ]
+        ]
+      },
+      "eventBindings": {
+        "onInit": "idioma_inicial_ao_entrar"
+      },
+      "runtime": {
+        "type": "menu",
+        "config": {
+          "menuProfile": "initial",
+          "screenType": "menu",
+          "title": "Idioma / Language",
+          "allowSkip": false,
+          "autoAdvanceFrames": 0,
+          "items": [
+            {
+              "id": "portugues",
+              "label": "Português",
+              "action": "select",
+              "eventName": "idioma_inicial_portugues",
+              "clickBox": {
+                "x": 32,
+                "y": 55,
+                "width": 176,
+                "height": 18
+              }
+            },
+            {
+              "id": "english",
+              "label": "English",
+              "action": "select",
+              "eventName": "idioma_inicial_english",
+              "clickBox": {
+                "x": 32,
+                "y": 73,
+                "width": 176,
+                "height": 18
+              }
+            },
+            {
+              "id": "espanol",
+              "label": "Español",
+              "action": "select",
+              "eventName": "idioma_inicial_espanol",
+              "clickBox": {
+                "x": 32,
+                "y": 91,
+                "width": 176,
+                "height": 18
+              }
+            }
+          ],
+          "actionSounds": {
+            "navigate": "menu-navegar-v1.wav",
+            "confirm": "menu-confirmar-v1.wav"
+          }
+        }
+      },
+      "showcase": {
+        "id": "o-ultimo-farol",
+        "lane": "support",
+        "access": "boot",
+        "playable": true,
+        "retained": true
+      },
+      "authoringNotes": "O direcional escolhe o idioma e A confirma. A seleção é aplicada antes de abrir a apresentação."
+    },
+    {
+      "id": "scene-apresentacao_exemplo",
+      "name": "apresentacao_exemplo",
+      "displayName": "Abertura · Sobre o jogo-exemplo",
+      "width": 30,
+      "height": 20,
+      "sceneType": "cutscene",
+      "backgroundAssetName": "prologue-clean-frame-2-240x160-4bpp.png",
+      "backgroundRenderMode": "tilemap",
+      "gbStudioUseBackgroundLayout": true,
+      "cameraMode": "fixed_center",
+      "cameraBounds": {
+        "x": 0,
+        "y": 0,
+        "width": 30,
+        "height": 20
+      },
+      "cameraZoom": 100,
+      "collisions": {
+        "encoding": "rle-v1",
+        "length": 600,
+        "runs": [
+          [
+            "free",
+            600
+          ]
+        ]
+      },
+      "collisionTypes": {
+        "encoding": "rle-v1",
+        "length": 600,
+        "runs": [
+          [
+            "free",
+            600
+          ]
+        ]
+      },
+      "tilemap": {
+        "encoding": "rle-v1",
+        "length": 600,
+        "runs": [
+          [
+            0,
+            600
+          ]
+        ]
+      },
+      "eventBindings": {
+        "onInit": "apresentacao_exemplo_ao_entrar"
+      },
+      "runtime": {
+        "type": "cutscene",
+        "config": {
+          "autoAdvance": false,
+          "nextSceneIndex": 1,
+          "steps": [
+            {
+              "id": "showcase-intro-text",
+              "autoAdvance": false,
+              "skippable": false,
+              "waitForDialogue": false
+            },
+            {
+              "id": "showcase-intro-continue",
+              "eventName": "apresentacao_exemplo_continuar",
+              "autoAdvance": false,
+              "skippable": false
+            }
+          ]
+        }
+      },
+      "showcase": {
+        "id": "o-ultimo-farol",
+        "lane": "support",
+        "access": "boot",
+        "playable": true,
+        "retained": true
+      },
+      "authoringNotes": "Leia a apresentação no idioma escolhido e pressione A para seguir à abertura."
     }
   ],
   "schemaVersion": 1,
