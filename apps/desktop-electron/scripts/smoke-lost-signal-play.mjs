@@ -19,6 +19,7 @@ import { playExampleEncore } from './lib/encore-playthrough.mjs';
 import { encoreEndingFixture } from './lib/encore-test-fixture.mjs';
 import {tideAnnexTestFixture} from './lib/tide-annex-test-fixture.mjs';
 import {playRacingCadence} from './lib/racing-cadence-playthrough.mjs';
+import { measurePagedMovementCadence } from './lib/paged-movement-cadence-playthrough.mjs';
 import {playRacingMenus} from './lib/racing-menu-playthrough.mjs';
 import {playTideAnnex} from './lib/tide-annex-playthrough.mjs';
 import { createMovementRecorder } from './lib/movement-video-recorder.mjs';
@@ -181,7 +182,18 @@ try {
       const state=await this.state();report.captures.push({label,state,battle:state.runtimeKind===11?await this.battle():undefined});console.log(label);
     }
   };
-  if(process.argv.includes('--battle-dialogue')) Object.assign(report,await playBattleDialogue(driver));
+  if(process.argv.some(arg=>arg==='--paged-cadence'||arg==='--measure-paged-cadence')){
+    Object.assign(report,await measurePagedMovementCadence(driver,startScene));
+    if(process.argv.includes('--paged-cadence')){
+      for(const window of report.pagedMovementCadence.windows){
+        assert.equal(window.dmaDrops,0,`No DMA drops during ${startScene} ${window.label}`);
+        assert.ok(window.logicUpdates>=window.videoFrames*0.95,
+          `${startScene} ${window.label}: ${window.logicUpdates}/${window.videoFrames} logic updates`);
+      }
+      report.passed=true;
+    }
+  }
+  else if(process.argv.includes('--battle-dialogue')) Object.assign(report,await playBattleDialogue(driver));
   else if(process.argv.includes('--dungeon-dialogue')) Object.assign(report,await playDungeonDialogue(driver));
   else if(process.argv.includes('--menu-audio')){
     const bounds=await evaluate(player,'(()=>{const r=document.querySelector("canvas").getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()');

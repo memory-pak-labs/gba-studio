@@ -672,6 +672,49 @@ int main(void){
         self.assertIn("shadow_bg_tilemap_pending_mask", set_tile)
         self.assertIn("shadow_bg_tilemap_pending_mask", self.source)
 
+    def test_already_blank_ui_rect_does_not_schedule_an_upload(self) -> None:
+        clear = function_body(self.source, "clear_ui_rect")
+        harness = r"""
+#include <assert.h>
+#include <stdint.h>
+#define UI_BACKGROUND_LAYER 0
+static uint16_t shadow_bg_tilemaps[4][1024];
+static uint16_t ui_character_base;
+static uint8_t affine_ui_blank_alias_active;
+static int uploads;
+static void gbs_hw_mark_ui_tilemap_dirty(void) { ++uploads; }
+static void clear_ui_rect(int box_x, int box_y, int width, int height)
+""" + clear + r"""
+int main(void) {
+    const int first = 33;
+    clear_ui_rect(1, 1, 2, 1);
+    assert(uploads == 0);
+    shadow_bg_tilemaps[0][first] = 17;
+    shadow_bg_tilemaps[0][first + 2] = 19;
+    clear_ui_rect(1, 1, 2, 1);
+    assert(uploads == 1 && shadow_bg_tilemaps[0][first] == 0);
+    assert(shadow_bg_tilemaps[0][first + 2] == 19);
+
+    ui_character_base = 2;
+    clear_ui_rect(1, 1, 2, 1);
+    assert(uploads == 2 && shadow_bg_tilemaps[0][first] == 1023);
+    clear_ui_rect(1, 1, 2, 1);
+    assert(uploads == 2);
+
+    ui_character_base = 0;
+    affine_ui_blank_alias_active = 1;
+    shadow_bg_tilemaps[0][first + 1] = 17;
+    clear_ui_rect(1, 1, 2, 1);
+    assert(uploads == 3 && shadow_bg_tilemaps[0][first + 1] == 1023);
+}
+"""
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "clear-ui-rect.c"
+            executable = Path(temporary) / "clear-ui-rect"
+            source.write_text(harness, encoding="utf-8")
+            subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", str(source), "-o", str(executable)], check=True)
+            subprocess.run([str(executable)], check=True)
+
     def test_full_screenblock_copy_preserves_staging_without_per_tile_addressing(self) -> None:
         body = function_body(self.source, "gbs_hw_load_bg_tilemap")
         harness = r'''
@@ -848,6 +891,7 @@ int main(void) {
         harness = """#include <cassert>
 #include <cstdint>
 #include <cstring>
+#include "gbs/world_map_journey.hpp"
 namespace gbs {
 constexpr int iso_paged_background_slots = 651;
 enum class BackgroundLayer { BG2, BG3 };
@@ -887,11 +931,14 @@ int main() {
     // Initial uploads outlive one VBlank budget. They must finish before
     // the next camera update can recycle their source slots.
     assert(gbs::pending == 0 && gbs::waits == 5);
+    gbs::pending = 1;
     assert(render_paged_isometric_viewport(surface, 7, 7));
+    assert(gbs::pending == 1 && gbs::waits == 5);
     // Subtile motion must update both BG scrolls without scanning 651 slots.
     assert(gbs::updates == 1 && gbs::uploads == 1 && gbs::maps == 2);
     assert(gbs::scrolls == 4 && gbs::scroll_x == 7 && gbs::scroll_y == 7);
     assert(render_paged_isometric_viewport(surface, 8, 7));
+    assert(gbs::pending == 0 && gbs::waits == 6);
     assert(gbs::updates == 2 && gbs::uploads == 2 && gbs::maps == 4);
     assert(render_paged_isometric_viewport(surface, 8, 8));
     assert(gbs::updates == 3 && gbs::uploads == 3 && gbs::maps == 6);
@@ -913,7 +960,7 @@ int main() {
             source = Path(temporary) / "paged-viewport.cpp"
             executable = Path(temporary) / "paged-viewport"
             source.write_text(harness, encoding="utf-8")
-            subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", str(source), "-o", str(executable)], check=True)
+            subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT / "engine/include"), str(source), "-o", str(executable)], check=True)
             subprocess.run([str(executable)], check=True)
 
     def test_name_input_glyphs_use_a_dark_palette_slot(self) -> None:

@@ -36,7 +36,7 @@ int main() {
     assert(gbs::set_room_tile_edit(paged_edits, 2, 2, 2, 64, 32, 1));
     assert(gbs::stage_paged_background(cache, map, atlas, {0, 0}, &paged_edits) == 1);
     const int slot = 2 * 31 + 2;
-    assert(cache.dirty[slot] && cache.tiles[slot * 64] == 1);
+    assert(cache.dirty.contains(slot) && cache.tiles[slot * 64] == 1);
     assert(gbs::stage_paged_background(cache, map, atlas, {0, 0}, &paged_edits) == 0);
     gbs::stage_paged_background(cache, map, atlas, {264, 0}, &paged_edits);
     gbs::stage_paged_background(cache, map, atlas, {0, 0}, &paged_edits);

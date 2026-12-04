@@ -874,6 +874,23 @@ static void gbs_hw_mark_ui_tilemap_dirty(void) {
     shadow_bg_tilemap_pending_mask = (uint8_t)(shadow_bg_tilemap_pending_mask | (1u << UI_BACKGROUND_LAYER));
 }
 
+// Closed UI and retained OBJ gauges regularly clear their old BG0 cells.
+static void clear_ui_rect(int box_x, int box_y, int width, int height) {
+    const uint16_t blank = (ui_character_base != 0 || affine_ui_blank_alias_active) ? 1023u : 0u;
+    uint16_t* screenblock = shadow_bg_tilemaps[UI_BACKGROUND_LAYER];
+    int changed = 0;
+    for (int y = 0; y < height; ++y) {
+        uint16_t* row = screenblock + (box_y + y) * 32 + box_x;
+        for (int x = 0; x < width; ++x) {
+            if (row[x] != blank) {
+                row[x] = blank;
+                changed = 1;
+            }
+        }
+    }
+    if (changed) gbs_hw_mark_ui_tilemap_dirty();
+}
+
 /* This is the C ABI view of gbs::MetaSprite and gbs::MetaSpritePart. Keep it
  * layout-compatible with engine/include/gbs/assets.hpp without making this
  * hardware translation unit depend on C++ headers. */
@@ -2130,9 +2147,7 @@ void gbs_hw_load_bg_tilemap(int layer, const uint16_t* entries, uint32_t width, 
     if (stage_tilemap && width == 32 && height == 32) {
         // A full screenblock already replaces every entry. Keep the VBlank
         // staging, without clearing it and recomputing coordinates per tile.
-        for (uint32_t index = 0; index < 1024; ++index) {
-            shadow_bg_tilemaps[layer][index] = entries[index];
-        }
+        memcpy(shadow_bg_tilemaps[layer], entries, sizeof(shadow_bg_tilemaps[layer]));
         shadow_bg_tilemap_pending_mask = (uint8_t)(shadow_bg_tilemap_pending_mask | (1u << layer));
         return;
     }
@@ -2586,13 +2601,7 @@ static void gbs_hw_draw_text_box_with_skin(
 
     volatile uint16_t* screenblock = shadow_bg_tilemaps[UI_BACKGROUND_LAYER];
     if (!visible || text == 0) {
-        for (int y = 0; y < box_h; ++y) {
-            for (int x = 0; x < box_w; ++x) {
-                /* Tile 0 / color 0 is transparent — world BG1 shows through. */
-                screenblock[(box_y + y) * 32 + box_x + x] = 0;
-            }
-        }
-        gbs_hw_mark_ui_tilemap_dirty();
+        clear_ui_rect(box_x, box_y, box_w, box_h);
         return;
     }
 
@@ -3277,12 +3286,7 @@ static void gbs_hw_draw_hud_surface(int box_x, int box_y, int box_w, int box_h, 
 
     volatile uint16_t* screenblock = shadow_bg_tilemaps[UI_BACKGROUND_LAYER];
     if (!visible) {
-        for (int y = 0; y < box_h; ++y) {
-            for (int x = 0; x < box_w; ++x) {
-                screenblock[(box_y + y) * 32 + box_x + x] = 0;
-            }
-        }
-        gbs_hw_mark_ui_tilemap_dirty();
+        clear_ui_rect(box_x, box_y, box_w, box_h);
         return;
     }
 
@@ -3532,12 +3536,9 @@ void gbs_hw_draw_overlay_rect(int box_x, int box_y, int box_w, int box_h, int vi
     static int previous_h = 0;
     volatile uint16_t* screenblock = shadow_bg_tilemaps[UI_BACKGROUND_LAYER];
 
-    for (int y = 0; y < previous_h; ++y) {
-        for (int x = 0; x < previous_w; ++x) {
-            screenblock[(previous_y + y) * 32 + previous_x + x] = 0;
-        }
+    if (previous_w > 0 && previous_h > 0) {
+        clear_ui_rect(previous_x, previous_y, previous_w, previous_h);
     }
-    gbs_hw_mark_ui_tilemap_dirty();
 
     previous_x = 0;
     previous_y = 0;
