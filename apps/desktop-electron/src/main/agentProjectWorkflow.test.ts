@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { lockedDoorPrefabExample } from "../shared/lockedDoorPrefab.js";
 import { buildProjectFromTemplate } from "../shared/projectTemplates.js";
-import { createRoomInProject } from "../shared/roomsWorkspace.js";
+import { createRoomInProject, roomScaleProfile, updateRoomScaleProfileInProject } from "../shared/roomsWorkspace.js";
 import { openProjectFile } from "./projectPersistence.js";
-import { applyAdventureSceneCopy, applyLockedDoorCopy, findAgentAssets, inspectAgentScene, listAgentScenes, planAdventureScene, planLockedDoor, readAgentProject } from "./agentProjectWorkflow.js";
+import { applyGameplaySceneCopy, listGameplayProfiles, planGameplayScene, applyPlatformerSceneCopy, planPlatformerScene, applyAdventureSceneCopy, applyLockedDoorCopy, findAgentAssets, inspectAgentScene, listAgentScenes, planAdventureScene, planLockedDoor, readAgentProject } from "./agentProjectWorkflow.js";
 
 const request = {
   prefab: lockedDoorPrefabExample,
@@ -150,6 +150,84 @@ describe("agent Adventure scene authoring", () => {
     await expect(applyAdventureSceneCopy(snapshot, altered, outputRoot, "altered")).rejects.toMatchObject({ code: "PLAN_MISMATCH" });
     await writeFile(projectPath, JSON.stringify({ ...snapshot.project.data, name: "Nome alterado" }));
     await expect(applyAdventureSceneCopy(snapshot, plan, outputRoot, "stale")).rejects.toMatchObject({ code: "STALE_REVISION" });
+    expect(await readdir(outputRoot)).toEqual([]);
+  });
+});
+
+describe("agent Platformer scene authoring", () => {
+  const scene = { sceneId: "cliffs", name: "Penedos", width: 48 };
+
+  it("requires the author's choice, returns its native asset brief and persists it on the copied scene", async () => {
+    const original = await readFile(projectPath);
+    const source = await readAgentProject(projectPath);
+    expect(() => planPlatformerScene(source, scene as Parameters<typeof planPlatformerScene>[1])).toThrow(/scaleProfileId/);
+    const request = { ...scene, scaleProfileId: "close" as const };
+    const plan = planPlatformerScene(source, request);
+    expect(plan.preview).toMatchObject({
+      scene: { type: "platformer", width: 48, height: 20 },
+      scaleProfile: { id: "close", height: 40, viewport: { width: 240, height: 160, scale: 1 }, tileSizePx: 8 }
+    });
+    expect(await readdir(outputRoot)).toEqual([]);
+    await expect(applyPlatformerSceneCopy(source, { ...plan, request: { ...plan.request, scaleProfileId: "wide" } },
+      outputRoot, "changed-profile")).rejects.toMatchObject({ code: "PLAN_MISMATCH" });
+
+    const result = await applyPlatformerSceneCopy(source, plan, outputRoot, "platformer");
+    const saved = await readAgentProject(result.projectPath);
+    expect(saved.project.data.scenas).toContainEqual(expect.objectContaining({ id: "cliffs", scaleProfileId: "close" }));
+    expect(roomScaleProfile(saved.project.data, "cliffs")).toBe("close");
+    expect(inspectAgentScene(saved, "cliffs")).toMatchObject({ scaleProfile: plan.preview.scaleProfile });
+    expect(await readFile(projectPath)).toEqual(original);
+  });
+
+  it("keeps previously selected profiles readable and saves subsequent selections on the scene", async () => {
+    const { project } = await readAgentProject(projectPath);
+    const data = createRoomInProject(project.data, { id: "cliffs", name: "Penedos", width: 30, height: 20, sceneType: "platformer" });
+    data.editorState = { sceneScaleProfiles: { cliffs: "wide" } };
+    expect(roomScaleProfile(data, "cliffs")).toBe("wide");
+    const updated = updateRoomScaleProfileInProject(data, "cliffs", "wide");
+    expect(updated.scenas).toContainEqual(expect.objectContaining({ id: "cliffs", scaleProfileId: "wide" }));
+    expect(roomScaleProfile(updated, "cliffs")).toBe("wide");
+  });
+});
+
+describe("authoring profiles for gameplay scenes", () => {
+  it.each([
+    ["racing", "racing", "width", 24],
+    ["luta", "luta", "height", 56],
+    ["battleRpg", "battleRpg", "height", 48],
+    ["dungeonCrawler", "dungeonCrawler", "height", 48],
+    ["shmup", "shmup", "height", 24],
+    ["isometricAdventure", "isometric", "height", 36],
+    ["isometricTactical", "isometric", "height", 32]
+  ] as const)("plans, saves and recovers the %s profile", async (sceneType, runtimeType, axis, pixels) => {
+    const source = await readAgentProject(projectPath);
+    const original = await readFile(projectPath);
+    const request = { sceneId: "test-level", name: "Cena QA", sceneType, scaleProfileId: "adventure" as const };
+    const options = listGameplayProfiles(sceneType).types[0].profiles;
+    expect(options).toHaveLength(3);
+    const plan = planGameplayScene(source, request);
+    expect(plan.preview.scene.type).toBe(runtimeType);
+    expect(plan.preview.scaleProfile).toMatchObject({
+      sceneType, reference: { axis, pixels }, viewport: { width: 240, height: 160, scale: 1 }
+    });
+    expect(plan.preview.scaleProfile).toEqual(options[1]);
+    const copy = await applyGameplaySceneCopy(source, plan, outputRoot, "profile-copy");
+    const reopened = await readAgentProject(copy.projectPath);
+    expect(reopened.project.data.scenas).toContainEqual(expect.objectContaining({
+      id: request.sceneId, sceneType: runtimeType, scaleProfileId: "adventure",
+      width: plan.preview.scene.width, height: plan.preview.scene.height
+    }));
+    expect(inspectAgentScene(reopened, request.sceneId)).toMatchObject({ scaleProfile: options[1] });
+    expect(await readFile(projectPath)).toEqual(original);
+  });
+
+  it("requires an explicit profile and rejects altering it after planning", async () => {
+    const source = await readAgentProject(projectPath);
+    const request = { sceneId: "arena", name: "Arena", sceneType: "luta" as const };
+    expect(() => planGameplayScene(source, request as Parameters<typeof planGameplayScene>[1])).toThrow(/scaleProfileId/);
+    const plan = planGameplayScene(source, { ...request, scaleProfileId: "wide" });
+    await expect(applyGameplaySceneCopy(source, { ...plan, request: { ...plan.request, scaleProfileId: "close" } },
+      outputRoot, "altered")).rejects.toMatchObject({ code: "PLAN_MISMATCH" });
     expect(await readdir(outputRoot)).toEqual([]);
   });
 });

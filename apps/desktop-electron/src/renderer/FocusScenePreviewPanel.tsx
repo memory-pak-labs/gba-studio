@@ -1,11 +1,13 @@
-import { uiText as ui, useStudioUiText } from "./studioUiText";
+import { useStudioUiText } from "./studioUiText";
 import { ChevronDown, ChevronUp, GripHorizontal, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
-/** Editor-only floating panel; never writes project or runtime camera data. */
-export function FocusScenePreviewPanel({ preview, minimap, onClose }: {
+/** Floating panel for the scene editor’s native-size preview and authoring guides. */
+export function FocusScenePreviewPanel({ preview, minimap, scale, cameraFraming, onClose }: {
   preview: ReactNode;
   minimap: ReactNode;
+  scale?: ReactNode;
+  cameraFraming?: boolean;
   onClose(): void;
 }): React.ReactElement {
   const ui = useStudioUiText();
@@ -13,8 +15,13 @@ export function FocusScenePreviewPanel({ preview, minimap, onClose }: {
   const drag = useRef<{ pointerID: number; x: number; y: number; left: number; top: number } | null>(null);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   const [collapsed, setCollapsed] = useState(false);
-  const [tab, setTab] = useState<"gba" | "map">("gba");
-  const activeTab = minimap ? tab : "gba";
+  const tabs = [
+    { id: "gba", label: ui("Prévia GBA"), content: preview },
+    { id: "map", label: ui("Minimapa"), content: minimap },
+    { id: "scale", label: ui(cameraFraming ? "Enquadramento da câmera" : "Escala"), content: scale }
+  ].filter(item => item.id === "gba" || item.content);
+  const [tab, setTab] = useState("gba");
+  const activeTab = tabs.find(item => item.id === tab) ?? tabs[0];
 
   useLayoutEffect(() => {
     const panel = panelRef.current;
@@ -26,9 +33,10 @@ export function FocusScenePreviewPanel({ preview, minimap, onClose }: {
     }));
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(clamp);
     observer?.observe(host);
+    observer?.observe(panel);
     clamp();
     return () => observer?.disconnect();
-  }, [collapsed, activeTab, Boolean(position)]);
+  }, [collapsed, activeTab.id, Boolean(position)]);
 
   return <aside aria-label={ui("Prévia e minimapa da cena")} className={`room-focus-preview-panel${collapsed ? " is-collapsed" : ""}`}
     ref={panelRef} style={position ? { left: position.left, top: position.top, right: "auto", bottom: "auto" } : undefined}>
@@ -73,24 +81,27 @@ export function FocusScenePreviewPanel({ preview, minimap, onClose }: {
         title={ui("Arraste ou use as setas para mover o painel")}><GripHorizontal aria-hidden="true" size={14} /><span>{collapsed ? ui("Prévia GBA") : null}</span></button>
       {!collapsed ? <div className="room-focus-preview-tabs" role="tablist" aria-label={ui("Conteúdo do painel de prévia")}
         onKeyDown={event => {
-          if (!minimap || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+          if (tabs.length < 2 || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
           event.preventDefault(); event.stopPropagation();
-          const next = event.key === "Home" ? "gba" : event.key === "End" ? "map" : activeTab === "gba" ? "map" : "gba";
-          setTab(next);
-          event.currentTarget.querySelectorAll<HTMLButtonElement>('button')[next === "gba" ? 0 : 1]?.focus();
+          const index = tabs.indexOf(activeTab);
+          const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
+            : (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+          setTab(tabs[next].id);
+          event.currentTarget.querySelectorAll<HTMLButtonElement>('button')[next]?.focus();
         }}>
-        <button role="tab" aria-controls="focus-scene-preview-content" tabIndex={activeTab === "gba" ? 0 : -1} aria-selected={activeTab === "gba"} onClick={() => setTab("gba")} type="button">{ui("Prévia GBA")}</button>
-        {minimap ? <button role="tab" aria-controls="focus-scene-preview-content" tabIndex={activeTab === "map" ? 0 : -1} aria-selected={activeTab === "map"} onClick={() => setTab("map")} type="button">{ui("Minimapa")}</button> : null}
+        {tabs.map(item => <button key={item.id} role="tab" aria-controls="focus-scene-preview-content"
+          tabIndex={activeTab.id === item.id ? 0 : -1} aria-selected={activeTab.id === item.id} aria-label={item.label}
+          onClick={() => setTab(item.id)} type="button">{scale && item.id === "gba" ? "GBA" : cameraFraming && item.id === "scale" ? ui("Câmera") : item.label}</button>)}
       </div> : null}
       <button aria-label={collapsed ? ui("Expandir painel de prévia") : ui("Recolher painel de prévia")} aria-expanded={!collapsed}
         onClick={() => setCollapsed(!collapsed)} type="button">{collapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</button>
       <button aria-label={ui("Fechar painel de prévia")} onClick={onClose} type="button"><X size={14} /></button>
     </header>
     {!collapsed ? <>
-      <div id="focus-scene-preview-content" role="tabpanel" aria-label={activeTab === "gba" ? ui("Prévia GBA em tamanho real") : ui("Minimapa")}>
-        {activeTab === "gba" ? preview : minimap}
+      <div id="focus-scene-preview-content" role="tabpanel" aria-label={activeTab.id === "gba" ? ui("Prévia GBA em tamanho real") : activeTab.label}>
+        {activeTab.content}
       </div>
-      {activeTab === "gba" ? <small>{ui("240 × 160 px · 1× · prévia do editor")}</small> : null}
+      {activeTab.id !== "map" ? <small>{ui("240 × 160 px · 1× · prévia do editor")}</small> : null}
     </> : null}
   </aside>;
 }

@@ -120,7 +120,7 @@ import type { AssetPackVideoBudgetReport } from "../shared/assetPackVideoBudget.
 import { SceneVideoBudgetPanel } from "./SceneVideoBudgetPanel.js";
 import { projectEventReferenceOptions, type ProjectReferenceOption } from "../shared/projectReferenceOptions";
 import { normalizeRoomInspectorTab, roomInspectorTabs, type RoomInspectorContextKind, type RoomInspectorTabID } from "../shared/roomInspectorTabs";
-import { gbaActorSpriteRoomPlacementFromFrame, gbaActorSpriteRoomPlacementPercent } from "../shared/gbaRendering";
+import { gbaActorSpriteRoomPlacementFromFrame, gbaActorSpriteRoomPlacementPercent, resolveGbaActorSpriteFrame } from "../shared/gbaRendering";
 import {
   compileIsometricRoomTiles,
   deriveIsometricGeometryContract,
@@ -161,6 +161,12 @@ import { ProjectReferencePicker, WorkspaceEmptyState } from "./studioUi";
 import { HudPreviewSnapshot } from "./hudPreviewSnapshot";
 import { EditorPopover } from "./EditorPopover";
 import { RoomInspectorNavigation } from "./RoomInspectorNavigation";
+import {
+  normalizeRoomScaleProfile, PLATFORMER_SCALE_PROFILES, scaleProfilesForSceneType, type RoomScaleProfileID
+} from "../shared/roomScaleProfiles";
+import { RoomScalePreview } from "./RoomScalePreview";
+import { GameplayScaleField, GameplaySceneFraming } from "./GameplaySceneFraming";
+import { gameplayScaleType, scaleSceneType } from "../shared/gameplayScaleProfiles";
 import { FocusScenePreviewPanel } from "./FocusScenePreviewPanel";
 import { RoomEditorCanvasControls, RoomEditorSecondaryToolbar } from "./RoomEditorSecondaryToolbar";
 import { HudSceneInspector } from "./HudSceneInspector";
@@ -182,6 +188,7 @@ import {
   deriveRoomTileOverlayCells,
   composeVisibleRoomTileCells,
   roomEntitySelectionFootprint,
+  roomScaleProfile,
   selectRoomEntityAtTile,
   roomCellLineIndexes,
   isometricRoomAreaPlacement,
@@ -213,7 +220,7 @@ import {
 } from "../shared/roomEditorShortcuts";
 import { resolveDungeonCrawlerFeatureRuntime } from "../shared/sceneFeatureModules";
 import { buildScenePreflightReport } from "../shared/scenePreflight";
-import { normalizeBattleRpgSceneConfig, normalizeDungeonCrawlerSceneConfig, normalizeIsometricSceneConfig, normalizeRacingSceneConfig, normalizeSceneRuntime, normalizeShmupSceneConfig, resolveSceneRuntime, sceneTypeProfile, type DungeonCrawlerSceneConfig, type IsometricSceneConfig, type RacingSceneConfig, type SceneFeatureRuntimeConfig } from "../shared/sceneTypeProfiles";
+import { normalizeBattleRpgSceneConfig, normalizeDungeonCrawlerSceneConfig, normalizeIsometricSceneConfig, normalizeRacingSceneConfig, normalizeSceneRuntime, normalizeShmupSceneConfig, platformerSceneConfigFromRuntime, resolveSceneRuntime, sceneTypeProfile, type DungeonCrawlerSceneConfig, type IsometricSceneConfig, type RacingSceneConfig, type SceneFeatureRuntimeConfig } from "../shared/sceneTypeProfiles";
 import {
   affineMatrixForScenePresentation,
   isLargeAffineSource,
@@ -394,9 +401,12 @@ interface RoomsWorkspaceProps {
   focusInspectorTab?: RoomInspectorTabID | null;
   focusedEventName?: string | null;
   focusedEventRequestID?: number;
-  onCreateRoom(anchorRoomID?: string, roomName?: string, presetID?: RoomPresetID, sceneType?: string): string | void | Promise<string | void>;
+  onCreateRoom(
+    anchorRoomID?: string, roomName?: string, presetID?: RoomPresetID, sceneType?: string, scaleProfileId?: RoomScaleProfileID
+  ): string | void | Promise<string | void>;
   onSetActiveRoom(roomID: string, currentName: string): void;
   onUpdateRoomFields(roomID: string, fields: UpdateRoomFields, historyGroupID?: string): void;
+  onUpdateRoomScaleProfile?(roomID: string, profile: RoomScaleProfileID): void;
   onUpdateRoomBackgroundTilesetGrid(roomID: string, fields: UpdateRoomBackgroundTilesetGridFields): void;
   onApplyTileBrush(roomID: string, options: RoomTileBrushOptions, historyGroupID?: string): void;
   onSetActiveTileLayerMapping(mapping: string): void;
@@ -4203,7 +4213,7 @@ interface RoomNamePromptState {
 interface RoomNamePromptDialogProps {
   state: RoomNamePromptState;
   onCancel(): void;
-  onConfirm(name: string, sceneType?: string): void;
+  onConfirm(name: string, sceneType?: string, scaleProfileId?: RoomScaleProfileID): void;
 }
 
 interface ExplorerContextMenuState {
@@ -4376,16 +4386,26 @@ function RoomNamePromptDialog({ state, onCancel, onConfirm }: RoomNamePromptDial
   const ui = useStudioUiText();
   const [name, setName] = useState(state.defaultName);
   const [sceneType, setSceneType] = useState("topdown");
+  const [scaleProfileId, setScaleProfileId] = useState<RoomScaleProfileID | null>(null);
   const chooseSceneType = !state.renameRoomID && !state.sceneGroupAction && !state.presetID;
+  const creationSceneType = state.presetID ? ROOM_PRESETS.find(preset => preset.id === state.presetID)?.sceneType
+    : chooseSceneType ? sceneType : undefined;
+  const choosePlatformerProfile = creationSceneType === "platformer";
+  const gameplay = creationSceneType && gameplayScaleType(creationSceneType);
+  const profile = PLATFORMER_SCALE_PROFILES.find(profile => profile.id === scaleProfileId);
+  const canCreate = Boolean(name.trim()) && (!(choosePlatformerProfile || gameplay) || scaleProfileId !== null);
 
   useEffect(() => {
     setName(state.defaultName);
     setSceneType("topdown");
+    setScaleProfileId(null);
   }, [state.defaultName, state.title]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    onConfirm(name.trim(), chooseSceneType && sceneType !== "topdown" ? sceneType : undefined);
+    if (!canCreate) return;
+    onConfirm(name.trim(), chooseSceneType && sceneType !== "topdown" ? sceneType : undefined,
+      choosePlatformerProfile || gameplay ? scaleProfileId ?? undefined : undefined);
   }
 
   return (
@@ -4415,13 +4435,35 @@ function RoomNamePromptDialog({ state, onCancel, onConfirm }: RoomNamePromptDial
         </label>
         {chooseSceneType ? <label className="room-name-prompt-field">
           <span>{ui("Tipo de cena")}</span>
-          <select aria-label={ui("Tipo de cena")} value={sceneType} onChange={(event) => setSceneType(event.currentTarget.value)}>
+          <select aria-label={ui("Tipo de cena")} value={sceneType} onChange={event => {
+            setSceneType(event.currentTarget.value);
+            setScaleProfileId(null);
+          }}>
             {roomInspectorSceneTypeOptions("topdown").map((option) => <option key={option.value} value={option.value}>{ui(option.label)}</option>)}
           </select>
         </label> : null}
+        {choosePlatformerProfile ? <>
+          <label className="room-name-prompt-field">
+            <span>{ui("Perfil de escala")}</span>
+            <select aria-describedby="platformer-profile-help" value={scaleProfileId ?? ""}
+              onChange={event => setScaleProfileId(normalizeRoomScaleProfile(event.currentTarget.value))} required>
+              <option value="" disabled>{ui("Escolha um perfil")}</option>
+              {PLATFORMER_SCALE_PROFILES.map(option => (
+                <option key={option.id} value={option.id}>{ui(option.label)} · {option.height} px</option>
+              ))}
+            </select>
+          </label>
+          <small id="platformer-profile-help" className="muted">
+            {ui("A altura visível do player em repouso orienta o tamanho do cenário, dos NPCs e dos objetos.")}
+            {profile ? <> {ui(profile.composition)}</> : null}
+          </small>
+        </> : null}
+        {gameplay ? <GameplayScaleField
+          sceneType={gameplay} profileId={scaleProfileId} onProfileChange={setScaleProfileId} creating
+        /> : null}
         <div className="room-name-prompt-actions">
           <button onClick={onCancel} type="button">{ui("Cancelar")}</button>
-          <button disabled={!name.trim()} type="submit">{ui(state.confirmLabel)}</button>
+          <button disabled={!canCreate} type="submit">{ui(state.confirmLabel)}</button>
         </div>
       </form>
     </div>
@@ -7240,7 +7282,7 @@ function RoomTilemapEditor({
         {showRacingPseudo3dCamera ? (
           <RacingPseudo3dCameraPreview
             entities={entities}
-            onOpenTechnicalMap={() => setRacingTechnicalMapOpen(true)}
+            onOpenTechnicalMap={readOnlyPreview ? undefined : () => setRacingTechnicalMapOpen(true)}
             projectPath={projectPath}
             room={room}
           />
@@ -7326,6 +7368,7 @@ export function RoomsWorkspace({
   onDistributeRoomEntities,
   onDuplicateRoomEntities,
   onRemoveRoomEntities,
+  onUpdateRoomScaleProfile,
   onUpdateSceneMapPosition,
   onCreateSceneNote,
   onUpdateSceneNote,
@@ -8855,7 +8898,7 @@ export function RoomsWorkspace({
     });
   }
 
-  async function confirmRoomNamePrompt(name: string, sceneType?: string): Promise<void> {
+  async function confirmRoomNamePrompt(name: string, sceneType?: string, scaleProfileId?: RoomScaleProfileID): Promise<void> {
     const promptState = roomNamePrompt;
     setRoomNamePrompt(null);
     if (!name || !promptState) return;
@@ -8885,9 +8928,8 @@ export function RoomsWorkspace({
     }
 
     const anchorRoomID = promptState.anchorRoomID;
-    const newRoomID = sceneType
-      ? await onCreateRoom(anchorRoomID, name, promptState.presetID, sceneType)
-      : await onCreateRoom(anchorRoomID, name, promptState.presetID);
+    const creationOptions = scaleProfileId ? [sceneType, scaleProfileId] as const : sceneType ? [sceneType] as const : [] as const;
+    const newRoomID = await onCreateRoom(anchorRoomID, name, promptState.presetID, ...creationOptions);
     if (typeof newRoomID === "string" && newRoomID.trim()) {
       onSetActiveRoom(newRoomID, name);
       if (focusedSceneEditorRoomID) {
@@ -9495,6 +9537,9 @@ export function RoomsWorkspace({
       eventLink: connection.eventLink
     }];
   });
+  const focusedSceneEntities = focusSceneRoom
+    ? presentation.entities.filter(entity => entity.roomName === focusSceneRoom.name)
+    : [];
   const focusedSceneEditorElement = focusSceneRoom && focusedSceneEditorCardSize ? (
     <RoomTilemapEditor
       key={focusSceneRoom.id}
@@ -9531,7 +9576,7 @@ export function RoomsWorkspace({
       onSelectRacingElement={selection=>{setSelectedRacingElement({roomID:focusSceneRoom.id,selection});setSelectedEntityKeys([]);setInspectorTabByContext(current=>({...current,[selection.kind==="gate"?"trigger":"room"]:selection.kind==="gate"?"area":"scene"}));}}
       onUpdateRacingTrack={topdownTrack=>onUpdateRoomFields(focusSceneRoom.id,{runtime:{type:"racing",config:{...focusSceneRoom.runtime?.config,topdownTrack}}})}
       renderHudOverlay={false}
-      entities={presentation.entities.filter((entity) => entity.roomName === focusSceneRoom.name)}
+      entities={focusedSceneEntities}
       hudBinding={selectedToolPanelMode === "hud" ? focusSceneHudAuthoringBinding : focusSceneHudBinding}
       hudViewportScale={focusViewportGeometry?.scale ?? 1}
       selectedHudComponentID={selectedHudComponentID}
@@ -9609,13 +9654,14 @@ export function RoomsWorkspace({
     />
   ) : null;
   const focusLogicalWorld = focusSceneRoom ? focusSceneWorldLogicalSize(focusSceneRoom) : { width: 240, height: 160 };
-  const focusNativePreview = focusedSceneEditorElement && focusSceneRoom ? (
+  const renderFocusNativePreview = (hidePlayer = false, camera = focusCameraOrigin, showHud = true) => focusedSceneEditorElement && focusSceneRoom ? (
     <div className="room-focus-native-preview" data-logical-width="240" data-logical-height="160"
-      data-camera-x={focusCameraOrigin.left} data-camera-y={focusCameraOrigin.top} aria-hidden="true" ref={node => { node?.setAttribute("inert", ""); }}>
+      data-camera-x={camera.left} data-camera-y={camera.top} aria-hidden="true" ref={node => { node?.setAttribute("inert", ""); }}>
       <div className="room-focus-native-world" style={{ width: focusLogicalWorld.width, height: focusLogicalWorld.height,
-        transform: `translate(${-focusCameraOrigin.left}px, ${-focusCameraOrigin.top}px)` }}>
+        transform: `translate(${-camera.left}px, ${-camera.top}px)` }}>
         {cloneElement(focusedSceneEditorElement, {
           racingMapView: false,
+          entities: hidePlayer ? focusedSceneEntities.filter(entity => !entity.isPlayer) : focusedSceneEntities,
           cardSize: {
             width: isPseudo3dRacingRoom(focusSceneRoom) ? 240 : focusedSceneEditorElement.props.cardSize.width / (focusViewportGeometry?.scale ?? 1),
             height: isPseudo3dRacingRoom(focusSceneRoom) ? 160 : focusedSceneEditorElement.props.cardSize.height / (focusViewportGeometry?.scale ?? 1),
@@ -9623,7 +9669,7 @@ export function RoomsWorkspace({
             canvasDisplayHeight: isPseudo3dRacingRoom(focusSceneRoom) ? 160 : focusedSceneEditorElement.props.cardSize.canvasDisplayHeight / (focusViewportGeometry?.scale ?? 1)
           },
           readOnlyPreview: true, canvasGridVisible: false, ghostPreviewEnabled: false, collisionHoverPreviewEnabled: false,
-          canvasLayerVisibility: { ...defaultCanvasLayerVisibility, background: true, actors: true, hud: true, grid: false,
+          canvasLayerVisibility: { ...defaultCanvasLayerVisibility, background: true, actors: true, hud: showHud, grid: false,
             composition: false, collision: false, hitboxes: false, triggers: false, cameraBounds: false, worldBounds: false },
           selectedToolPanelMode: "select", selectedEditMode: "select", selectedEntityKeys: [], racingSelection:null,
           selectedCanvasCellIndex: null, selectedCameraZoneID: null, selectedConnectionIndex: null,
@@ -9632,16 +9678,24 @@ export function RoomsWorkspace({
           hudViewportScale: 1
         })}
       </div>
-      {focusSceneHudBinding ? <RoomHudOverlay binding={focusSceneHudBinding} guides={false} labelPrefix="HUD na prévia GBA"
-        entities={presentation.entities.filter(entity => entity.roomName === focusSceneRoom.name)}
+      {showHud && focusSceneHudBinding ? <RoomHudOverlay binding={focusSceneHudBinding} guides={false} labelPrefix="HUD na prévia GBA"
+        entities={focusedSceneEntities}
         projectData={projectData} projectPath={projectPath} room={focusSceneRoom} viewportScale={1} viewportAnchored /> : null}
-      {focusSceneNativeHudVisible && focusSceneLutaHudAssetURL ? <img className="room-focus-native-runtime-hud" alt="" src={focusSceneLutaHudAssetURL} /> : null}
-      {projectData && activeInspectorTab === "dialogues" && dialoguePreviewKey ? <DialogueScenePreview
+      {showHud && focusSceneNativeHudVisible && focusSceneLutaHudAssetURL ? <img className="room-focus-native-runtime-hud" alt="" src={focusSceneLutaHudAssetURL} /> : null}
+      {showHud && projectData && activeInspectorTab === "dialogues" && dialoguePreviewKey ? <DialogueScenePreview
         roomId={focusSceneRoom.id} projectData={projectData} projectPath={projectPath}
         dialogue={contextualDialogues?.dialogues.find(dialogue => dialogue.key === dialoguePreviewKey) ?? dialogueCatalog.find(dialogue => dialogue.key === dialoguePreviewKey)}
         scale={1} ariaLabel={ui("Diálogo na prévia GBA em tamanho real")} /> : null}
     </div>
   ) : null;
+  const gameplayFramingType = focusSceneRoom && gameplayScaleType(scaleSceneType(focusSceneRoom.sceneType, focusSceneRoom.runtime));
+  const framingProfileId = focusSceneRoom && projectData ? roomScaleProfile(projectData, focusSceneRoom.id) : null;
+  const changeFramingProfile = onUpdateRoomScaleProfile && focusSceneRoom
+    ? (id: RoomScaleProfileID) => onUpdateRoomScaleProfile(focusSceneRoom.id, id) : undefined;
+  const scalePreviewPlayer = focusedSceneEntities.find(entity => entity.isPlayer);
+  const scalePreviewPlatformerConfig = focusSceneRoom?.sceneType === "platformer"
+    ? platformerSceneConfigFromRuntime(focusSceneRoom.runtime, projectData?.settings)
+    : null;
   return (
     <section className="rooms-workspace" aria-label={ui("Workspace Rooms")}>
       {roomNamePrompt ? (
@@ -10330,6 +10384,7 @@ export function RoomsWorkspace({
                 room={focusSceneRoom} entities={presentation.entities.filter(e => e.roomName === focusSceneRoom.name)}
                 projectData={projectData} projectPath={projectPath} assetRefreshToken={assetRefreshToken}
                 viewMode={focusViewMode} previewVisible={focusMinimapVisible} onClosePreview={() => setFocusMinimapVisible(false)}
+                scaleProfileId={framingProfileId} onScaleProfileChange={changeFramingProfile}
                 mapZoom={focusSceneZoom} onMapZoom={setFocusSceneZoom} mapScrollRef={canvasScrollRef}
                 placementMode={collisionPlacementMode} mode={selectedToolPanelMode} tool={selectedTool} collision={selectedCollisionType}
                 actorsLocked={canvasLayerLocks.actors} triggersLocked={canvasLayerLocks.triggers}
@@ -10634,9 +10689,46 @@ export function RoomsWorkspace({
                 </div>
               ) : null}
               {focusMinimapVisible && focusSceneRoom ? <FocusScenePreviewPanel onClose={() => setFocusMinimapVisible(false)}
-                preview={focusNativePreview}
+                preview={renderFocusNativePreview()}
+                cameraFraming={focusSceneRoom.sceneType === "platformer" || Boolean(gameplayFramingType)}
+                scale={gameplayFramingType && changeFramingProfile
+                  ? <GameplaySceneFraming sceneType={gameplayFramingType} profileId={framingProfileId}
+                      onProfileChange={changeFramingProfile} preview={renderFocusNativePreview()} />
+                  : scaleProfilesForSceneType(focusSceneRoom.sceneType).length > 0 && projectData && changeFramingProfile
+                  ? <RoomScalePreview
+                      key={`${focusSceneRoom.id}:${focusSceneRoom.sceneType}`}
+                      camera={focusCameraOrigin}
+                      onProfileChange={changeFramingProfile}
+                      palette={focusSceneRoom.objectPalette}
+                      platformer={scalePreviewPlatformerConfig ? {
+                        config: scalePreviewPlatformerConfig,
+                        map: {
+                          width: focusSceneRoom.width,
+                          height: focusSceneRoom.height,
+                          collisionTypes: focusSceneRoom.collisionTypes ?? []
+                        },
+                        resolveFrame: phase => {
+                          if (!scalePreviewPlayer?.spriteSheet) return null;
+                          const animationName = resolveActorAnimationName(presentation.options.actorAnimationVariants, {
+                            spriteSheet: scalePreviewPlayer.spriteSheet,
+                            state: phase === "rest" ? "idle" : phase === "landing" ? "land" : "jump",
+                            direction: "right"
+                          });
+                          return animationName
+                            ? resolveGbaActorSpriteFrame(projectData, { ...scalePreviewPlayer, animationName }, phase === "double" ? 1 : 0)?.frame ?? null
+                            : null;
+                        }
+                      } : undefined}
+                      player={scalePreviewPlayer}
+                      sceneType={focusSceneRoom.sceneType}
+                      profileID={framingProfileId}
+                      renderScene={(hidePlayer, camera) => renderFocusNativePreview(hidePlayer, camera, false)}
+                      spriteURL={resolveRoomAssetURL(projectPath, scalePreviewPlayer?.spriteSource ?? null, scalePreviewPlayer?.spriteBundledDefaultAsset)}
+                      world={focusLogicalWorld}
+                    />
+                  : null}
                 minimap={focusMinimapAvailable ? <div className="room-focus-minimap-dock"><RoomFocusMinimap
-                  entities={presentation.entities.filter((entity) => entity.roomName === focusSceneRoom.name)} onNavigate={navigateFocusMinimap}
+                  entities={focusedSceneEntities} onNavigate={navigateFocusMinimap}
                   projectData={projectData} projectPath={projectPath} room={focusSceneRoom}
                   viewport={focusMinimapViewport} worldHeight={canvasWorldHeight} worldWidth={canvasWorldWidth}
                 /></div> : null} /> : null}
