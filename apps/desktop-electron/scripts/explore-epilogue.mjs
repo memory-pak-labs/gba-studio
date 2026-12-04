@@ -46,10 +46,10 @@ async function epilogueProbes(rom, elf, templateDir, romSha256) {
 async function verifyCompletedSave(output, id, core, data, councilChoice, probe, battery, room) {
   const directory = join(output, id + '-save');
   await mkdir(directory, { mode: 0o700 });
-  const { campaignFinished, phase, councilPath, title, options, slots } = data;
+  const { campaignFinished, phase, councilPath, title, options, slots, languageSelector } = data;
   const replay = { schema: 1, identity: core.identity, initialSaveSha256: sha256(battery),
-    campaignFinished, phase, councilPath, probe, inputs: epilogueLoadInputs,
-    expected: { room, title, options, slots, councilChoice } };
+    campaignFinished, phase, councilPath, probe, inputs: epilogueLoadInputs(languageSelector),
+    expected: { room, title, options, slots, councilChoice, languageSelector } };
   await writeFile(join(directory, 'initial.save'), battery, exclusive);
   // Keep the input and battery available even if the cold load throws.
   await writeJson(join(directory, 'replay.json'), replay);

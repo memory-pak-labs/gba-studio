@@ -17,6 +17,9 @@ export function epilogueContract(contract) {
   const title = screen('title');
   const options = screen('title_options');
   const slots = screen('carregar_jogo');
+  const languageScreen = screen('idioma_inicial');
+  const startsAtLogo = contract.runtime_dispatch?.initial_scene === 'logo';
+  const languageSelector = startsAtLogo && languageScreen >= 0 ? languageScreen : undefined;
   const port = room('porto_lumen');
   const lighthouse = room('farol_interior');
   const continueItem = screens[results]?.items[2];
@@ -33,7 +36,7 @@ export function epilogueContract(contract) {
     || !screens[slots].items[0]?.on_select?.some(step => step.op === 'load_game' && step.slot === 0)) {
     throw Error('O contrato exportado do epílogo não corresponde ao caminho dos resultados ao save final.');
   }
-  return { results, title, options, slots, port, lighthouse, campaignFinished, phase, councilPath,
+  return { results, title, options, slots, languageSelector, port, lighthouse, campaignFinished, phase, councilPath,
     councilLines: epilogueLines.slice(0, 2) };
 }
 

@@ -34,7 +34,9 @@ export const EXEMPLO_GB_STUDIO_SCENE_TYPES = Object.freeze({
   sala_mare_vazante: "topdown",
   corrida_preparacao: "menu",
   corrida_resultados: "menu",
-  inventario_ferramentas: "menu"
+  inventario_ferramentas: "menu",
+  idioma_inicial: "menu",
+  seletor_testes: "menu"
 });
 
 const LEGACY_DIALOGUE_ASSET_NAMES = new Set([

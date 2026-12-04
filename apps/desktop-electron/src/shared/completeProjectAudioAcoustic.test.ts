@@ -41,15 +41,15 @@ describe("gate acústico do projeto completo", () => {
     ].map(name => expect.objectContaining({ name, wav: `${name}.wav` }))));
     expect(tracker.length + sfx.filter(item => !item.pcm).length + pcm.length).toBe(audioItems.length);
     expect(rooms).toHaveLength(scenes.length);
-    const quietInitialScenes = [
-      "logo", "abertura", "titulo", "escolha_genero", "nome_jogador",
-      "carregar_jogo", "configuracoes", "creditos"
+    const scenesWithoutMusic = [
+      "logo", "idioma_inicial", "abertura", "titulo", "escolha_genero", "nome_jogador",
+      "carregar_jogo", "configuracoes", "creditos", "seletor_testes"
     ];
     for (const collection of [rooms, scenes]) {
       expect(collection.filter((scene) => scene.music === "").map((scene) => scene.name).sort())
-        .toEqual([...quietInitialScenes].sort());
+        .toEqual([...scenesWithoutMusic].sort());
       expect(collection.filter((scene) => typeof scene.music === "string" && scene.music.length > 0))
-        .toHaveLength(scenes.length - quietInitialScenes.length);
+        .toHaveLength(scenes.length - scenesWithoutMusic.length);
     }
 
     const eventCommands = events.flatMap((event) => (

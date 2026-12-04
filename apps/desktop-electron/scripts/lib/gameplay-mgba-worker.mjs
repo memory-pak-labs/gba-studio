@@ -101,8 +101,20 @@ try {
   }
   const adapter={
     snapshot:()=>snapshotMGBA(core),
-    restore:initial=>{recording=false;const p=core._malloc(initial.state.length);try{core.HEAPU8.set(initial.state,p);if(core._gba_load_state(p,initial.state.length)!==1)throw Error('restore-state');}finally{core._free(p);}
-      if(initial.savedata.length&&!restoreModuleSavedata(core,initial.savedata))throw Error('restore-save');core._gba_set_keys(0);},
+    restore(initial) {
+      recording = false;
+      // Clear the bridge's telemetry address cache before loading another runtime's state.
+      core._gba_reset();
+      const pointer = core._malloc(initial.state.length);
+      try {
+        core.HEAPU8.set(initial.state, pointer);
+        if (core._gba_load_state(pointer, initial.state.length) !== 1) throw Error('restore-state');
+      } finally {
+        core._free(pointer);
+      }
+      if (initial.savedata.length && !restoreModuleSavedata(core, initial.savedata)) throw Error('restore-save');
+      core._gba_set_keys(0);
+    },
     read:readState,keys:mask=>{currentMask=mask;core._gba_set_keys(mask);},step:()=>{
       if(recording)parentPort.postMessage({type:'progress',mask:currentMask,before:readRuntimeTelemetry(core)});
       core._gba_run_frame();

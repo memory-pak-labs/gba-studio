@@ -7,6 +7,7 @@
 #include "gbs/assets.hpp"
 #include "gbs/dialogue.hpp"
 #include "gbs/event.hpp"
+#include "gbs/input.hpp"
 #include "gbs/render.hpp"
 #include "gbs/resource_manager.hpp"
 
@@ -483,6 +484,7 @@ struct MenuProjectData {
     size_t tracker_asset_count = 0;
     const PaletteAsset* obj_palettes = nullptr;
     size_t obj_palette_count = 0;
+    int scene_test_screen = -1;
 };
 
 constexpr bool is_valid_menu_audio_cue(const MenuProjectData& project, const MenuAudioCue& cue) {
@@ -650,6 +652,18 @@ constexpr const MenuScreenData* menu_screen_for(const MenuProjectData& project, 
     return is_valid_menu_screen_index(project, screen_index)
         ? &project.screens[screen_index]
         : nullptr;
+}
+
+constexpr int menu_scene_test_shortcut(const MenuProjectData& project, int current_screen, const InputState& input) {
+    const MenuScreenData* screen = menu_screen_for(project, current_screen);
+    if (screen == nullptr || current_screen == project.scene_test_screen ||
+        !is_valid_menu_screen_index(project, project.scene_test_screen) ||
+        !input.is_held(ButtonSelect) || !input.was_pressed(ButtonA)) {
+        return -1;
+    }
+    return screen->screen_type == MenuScreenType::Title || screen->profile == MenuSceneProfile::InGame
+        ? project.scene_test_screen
+        : -1;
 }
 
 constexpr const char* menu_screen_name(const MenuProjectData& project, int screen_index) {

@@ -25,6 +25,13 @@ Sequência nativa: 56 quadros.
 | logo_ao_entrar | 0 |
 | logo_concluir | 1 |
 
+## idioma_inicial · menu
+
+A seleção de idioma e a apresentação compartilham a cena após a logo.
+O direcional desloca o cursor na coluna esquerda e troca o texto à direita.
+A confirma o idioma, atualiza `var_language` e abre a animação `abertura`.
+O texto aparece sobre o fundo em sprites vinculados ao item destacado.
+
 ## abertura · cutscene
 
 Em Eventos > Ao iniciar, abra os quadros da sequência: fundo, poses, movimento, duração e avanço. O evento inicial pode ficar vazio; os quadros já executam a encenação nativa.
@@ -613,6 +620,17 @@ Sequência nativa: 0 quadros.
 | Selection save | Lógica específica da cena | Apresentação ou controle nativo |
 | Selection settings | Lógica específica da cena | Apresentação ou controle nativo |
 | Selection back | Lógica específica da cena | Apresentação ou controle nativo |
+
+## seletor_testes · menu
+
+Com o modo desenvolvedor ligado, segure Select e pressione A na tela de
+título ou no menu de pausa. Use cima e baixo para escolher, L/R para trocar
+a lista, A para abrir a cena e B para voltar. No Play com os controles
+originais do Exemplo, Select + A corresponde a Shift + Z.
+O seletor reúne 23 cenas em cinco páginas. A miniatura e o tipo à direita
+acompanham o foco. Cada salto usa o ponto de entrada autorado da cena e
+segue pelo fluxo normal do jogo a partir dali. O mapa da campanha continua
+no Start.
 
 ## arena_tatica · isometric
 

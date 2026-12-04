@@ -51,7 +51,9 @@ function canonicalVerticeSceneCount() {
     "sala_mare_vazante",
     "corrida_preparacao",
     "corrida_resultados",
-    "inventario_ferramentas"
+    "inventario_ferramentas",
+    "idioma_inicial",
+    "seletor_testes"
   ].filter((name) => name !== "menu_inicial");
   return new Set(sceneNames).size;
 }
@@ -273,7 +275,7 @@ describe("materialização canônica de Vértice", () => {
       }
     });
     expect(project.editorState.scenaConnections.slice(0, 5).map(({ from, to }) => ({ from, to }))).toEqual([
-      { from: "logo", to: "abertura" },
+      { from: "logo", to: "idioma_inicial" },
       { from: "abertura", to: "titulo" },
       { from: "titulo", to: "escolha_genero" },
       { from: "escolha_genero", to: "nome_jogador" },
@@ -558,7 +560,7 @@ describe("materialização canônica de Vértice", () => {
     });
   });
 
-  it("encadeia Logo, Abertura e Menu Título antes da campanha", () => {
+  it("encadeia Logo, idioma, apresentação, Abertura e Menu Título", () => {
     const project = verticeProject();
     const logo = project.scenas.find((scene) => scene.name === "logo");
     const abertura = project.scenas.find((scene) => scene.name === "abertura");
@@ -571,11 +573,11 @@ describe("materialização canônica de Vértice", () => {
         config: {
           stepDurationFrames: 216,
           autoAdvance: true,
-          steps: startupFadeManifest.timeline.map((step, index) => expect.objectContaining({
+          steps: [...startupFadeManifest.timeline.map(step => expect.objectContaining({
             id: step.id, durationFrames: step.durationFrames, backgroundAssetName: step.file,
-            targetSceneIndex: index === startupFadeManifest.timeline.length - 1 ? 1 : -1,
+            targetSceneIndex: -1,
             onSkipEventName: 'logo_concluir'
-          }))
+          })), expect.objectContaining({ eventName: 'logo_concluir', skippable: false })]
         }
       }
     });
@@ -740,7 +742,7 @@ describe("materialização canônica de Vértice", () => {
     expect(title).toMatchObject({ backgroundAssetName: "title-porto-lumen-240x160-4bpp.png" });
   });
 
-  it("exporta a Logo como primeira tela nativa e aponta para a Abertura", () => {
+  it("exporta a Logo como primeira tela nativa e aponta para a seleção de idioma", () => {
     const exported = buildEngineExportProjectContract(verticeProject());
     const scenes = exported.cutscene_project?.scenes ?? [];
     const logoIndex = scenes.findIndex((scene) => scene.name === "logo");
@@ -757,10 +759,11 @@ describe("materialização canônica de Vértice", () => {
       name: "logo",
       background: expect.any(Number),
       next_scene: aberturaIndex,
-      steps: startupFadeManifest.timeline.map((step,index)=>expect.objectContaining({
-        duration_frames:step.durationFrames,auto_advance:true,skippable:true,
-        target_scene:index===startupFadeManifest.timeline.length-1?aberturaIndex:-1
-      }))
+      steps: [...startupFadeManifest.timeline.map(step => expect.objectContaining({
+        duration_frames: step.durationFrames, auto_advance: true, skippable: true, target_scene: -1
+      })), expect.objectContaining({ skippable: false, script: expect.arrayContaining([
+        expect.objectContaining({ op: "warp_runtime", runtime: "menu", room: exported.menu_project.screens.findIndex(screen => screen.name === "idioma_inicial") })
+      ]) })]
     });
     expect(logoBackground).toMatchObject({
       name: startupFadeManifest.posterAsset.replace('.png','').replaceAll('-','_'),
@@ -2073,6 +2076,10 @@ describe("materialização canônica de Vértice", () => {
     for (const name of ['porto-nara-animations48.png', 'toolcase-commands-128x8.png']) allowedAssets.delete(name);
     const canonical = JSON.parse(readFileSync(templateURL, "utf8"));
     for (const asset of canonical.assets.filter(asset => asset.metadata?.coastalBank === "coastal-v1")) allowedAssets.add(asset.name);
+    const startupManifest = JSON.parse(readFileSync(new URL("../fixtures/asset-provenance/startup-language-approved.json", import.meta.url)));
+    for (const asset of startupManifest.assets) allowedAssets.add(asset.file.split("/").at(-1));
+    const selectorManifest = JSON.parse(readFileSync(new URL("../fixtures/asset-provenance/scene-selector-approved.json", import.meta.url)));
+    for (const asset of selectorManifest.assets) allowedAssets.add(asset.file.split("/").at(-1));
     expect(new Set(project.assets.map((asset) => asset.name))).toEqual(allowedAssets);
     expect(project.audioItems).toHaveLength(74);
     expect(project.audioItems.filter(item => item.id.startsWith('initial-menu-'))).toEqual(canonical.audioItems.filter(item => item.id.startsWith('initial-menu-')));

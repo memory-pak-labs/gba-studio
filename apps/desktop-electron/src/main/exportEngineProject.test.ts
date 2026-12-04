@@ -120,7 +120,7 @@ describe("prepareEngineProjectExport", () => {
     expect(contract.requires.features.length).toBe(new Set(contract.requires.features).size);
   });
 
-  it("exports an edited example after removing abertura and redirecting the logo to titulo", async () => {
+  it("exports an edited example after removing abertura and redirecting language selection to titulo", async () => {
     const source = await readFile(path.join(process.cwd(), "default-assets/templates/exemplo-gba/exemplo-gba.gba-project"), "utf8");
     const { data } = parseGBAProjectFile(source);
     const rooms = data.scenas as Record<string, unknown>[];
@@ -129,18 +129,32 @@ describe("prepareEngineProjectExport", () => {
     const next = removeRoomFromProject(data, String(opening.id), String(title.id));
 
     expect(next.scenas).toHaveLength(rooms.length - 1);
-    const logo = (next.events as Record<string, unknown>[]).find(event => event.name === "logo_concluir");
+    const events = next.events as Record<string, unknown>[];
+    const logo = events.find(event => event.name === "logo_concluir");
     expect(logo).toMatchObject({
-      steps: expect.arrayContaining([expect.objectContaining({ command: "change_scene titulo 0 0 down" })])
+      steps: expect.arrayContaining([expect.objectContaining({ command: "change_scene idioma_inicial 0 0 down" })])
     });
+    const selections = events.filter(event => event.roomName === "idioma_inicial" && event.name !== "idioma_inicial_ao_entrar");
+    expect(selections).toHaveLength(3);
+    for (const event of selections) {
+      expect(event).toMatchObject({
+        steps: expect.arrayContaining([expect.objectContaining({ command: "change_scene titulo 0 0 down" })])
+      });
+    }
     expect((next.actors as Record<string, unknown>[]).some(actor => actor.roomName === "abertura")).toBe(false);
     expect(data.scenas).toContain(opening);
     const contract = buildEngineExportProjectContract(next);
+    const screens = contract.menu_project!.screens;
+    const languageIndex = screens.findIndex(screen => screen.name === "idioma_inicial");
+    const titleIndex = screens.findIndex(screen => screen.name === "title");
+    expect(languageIndex).toBeGreaterThanOrEqual(0);
+    expect(titleIndex).toBeGreaterThanOrEqual(0);
     const steps = contract.cutscene_project!.scenes.find(scene => scene.name === "logo")!.steps!;
     expect(steps.at(-2)).toMatchObject({ duration_frames: 10, target_scene: -1 });
     expect(steps.at(-1)?.script).toContainEqual(expect.objectContaining({
-      op: "warp_runtime", runtime: "menu", room: 0
+      op: "warp_runtime", runtime: "menu", room: languageIndex
     }));
+    expect(screens[languageIndex]!.items.map(item => item.target_screen)).toEqual([titleIndex, titleIndex, titleIndex]);
   });
 
   it.each(["inventario", "inventario_ferramentas", "farol_interior"])(
@@ -150,7 +164,7 @@ describe("prepareEngineProjectExport", () => {
       const { data } = parseGBAProjectFile(source);
       const room = (data.scenas as Record<string, unknown>[]).find(scene => scene.name === name)!;
       const edited = removeRoomFromProject(data, String(room.id));
-      expect(edited.scenas).toHaveLength(35);
+      expect(edited.scenas).toHaveLength((data.scenas as unknown[]).length - 1);
       expect(() => buildEngineExportProjectContract(edited)).not.toThrow();
     }
   );
@@ -5106,6 +5120,78 @@ describe("prepareEngineProjectExport", () => {
     expect(menuHeader).toContain("MenuTextInputKeyboardLayout::Grid");
     expect(menuHeader).toContain("MenuTextInputKeyboardSurface::Background");
     expect(hardwareSource).toContain('const char* control_labels[3] = { "BACK", lowercase ? "LOWR" : "UPPR", "DONE" };');
+  });
+
+  it("exports the scene test shortcut only for an enabled developer menu", () => {
+    const base = project({
+      scenas: [
+        {
+          id: "room-title", name: "title", sceneType: "menu", width: 30, height: 20,
+          runtime: { type: "menu", config: { screenType: "title" } }
+        },
+        {
+          id: "room-test-menu", name: "test_menu", sceneType: "menu", width: 30, height: 20,
+          runtime: { type: "menu", config: { screenType: "menu" } }
+        }
+      ]
+    });
+    const settings = base.settings as { general: Record<string, unknown>; debug: Record<string, unknown> };
+    const contract = (developerMode: boolean, sceneTestMenu: string) => buildEngineExportProjectContract({
+      ...base,
+      settings: {
+        ...settings,
+        general: { ...settings.general, startScene: "title", startSceneType: "menu" },
+        debug: { ...settings.debug, developerMode, sceneTestMenu }
+      }
+    });
+    const enabled = contract(true, "test_menu");
+    expect(enabled.menu_project?.scene_test_screen).toBe(1);
+    expect(enabled.requires.features).toContain("menu_scene_test_shortcut");
+    for (const disabled of [contract(false, "test_menu"), contract(true, "missing"), contract(true, "title")]) {
+      expect(disabled.menu_project).not.toHaveProperty("scene_test_screen");
+      expect(disabled.requires.features).not.toContain("menu_scene_test_shortcut");
+    }
+  });
+
+  it("streams preview sprites and the shared background per scene-test menu page", () => {
+    const base = project({});
+    const settings = base.settings as { general: Record<string, unknown>; debug: Record<string, unknown> };
+    const contract = buildEngineExportProjectContract({
+      ...base,
+      settings: {
+        ...settings,
+        general: { ...settings.general, startScene: "test_menu", startSceneType: "menu" },
+        debug: { ...settings.debug, developerMode: true, sceneTestMenu: "page_a" }
+      },
+      scenas: [{
+        id: "room-test", name: "test_menu", sceneType: "menu", width: 30, height: 20,
+        backgroundAssetName: "menu-background.png",
+        runtime: { type: "menu", config: { screenType: "menu", screens: [
+          { id: "page_a", screenType: "menu" }, { id: "page_b", screenType: "menu" }
+        ] } }
+      }],
+      assets: [
+        { id: "background", name: "menu-background.png", kind: "Background", metadata: { source: "Assets/backgrounds/menu-background.png" } },
+        ...["first", "second", "shared"].map(name => ({
+          id: name, name: `${name}.png`, kind: "Sprite", metadata: { source: `Assets/sprites/${name}.png` }
+        }))
+      ],
+      actors: ["first", "second", "shared"].map((name, index) => ({
+        id: name, name, roomName: "test_menu", x: 1, y: 1, spriteSheet: `${name}.png`, animationName: name,
+        ...(index < 2 ? { menuScreenIDs: [index === 0 ? "page_a" : "page_b"] } : {})
+      })),
+      animations: ["first", "second", "shared"].map(name => ({
+        id: name, name, spriteSheet: `${name}.png`, frameWidth: 8, frameHeight: 8, frameCount: 1
+      }))
+    });
+    const groups = contract.menu_project!.screens.map(screen => screen.resource_bank_group);
+    expect(groups).toEqual(["scene_test_menu", "scene_test_menu_menu_1"]);
+    for (const [index, name] of ["first", "second"].entries()) {
+      expect(contract.asset_pack!.assets.find(asset => asset.name === name)).toMatchObject({ bank_groups: [groups[index]] });
+    }
+    for (const name of ["shared", "menu_background"]) {
+      expect(contract.asset_pack!.assets.find(asset => asset.name === name)).toMatchObject({ bank_groups: groups });
+    }
   });
 
   it("wires the approved Start Menu scene into topdown runtime export", () => {

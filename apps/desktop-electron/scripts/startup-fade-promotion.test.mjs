@@ -12,7 +12,7 @@ it('distributes the approved A fade as a 216-frame logo timeline instead of the 
   const logo = source.rooms.find(scene => scene.name === 'logo');
   expect(logo.runtime.config.steps.reduce((sum, step) => sum + step.durationFrames, 0)).toBe(216);
   expect(logo.runtime.config.steps[0].backgroundAssetName).toMatch(/^startup-fade-a-/);
-  expect(logo.runtime.config.steps.at(-1).targetSceneIndex).toBe(1);
+  expect(logo.runtime.config.steps.at(-1)).toMatchObject({ eventName: "logo_concluir", targetSceneIndex: -1 });
 });
 
 it('preserves every non-logo scene, actor, dialogue, setting and existing event without mutating input', () => {
@@ -48,12 +48,14 @@ it('preserves approved native pixels, RGB555 colors and the original startup PNG
 
 it('exports the whole fade with exact one-bank backgrounds, automatic completion and a skip action at every step', () => {
   const exported = buildEngineExportProjectContract(source), scene = exported.cutscene_project.scenes.find(item => item.name === 'logo');
-  expect(scene.steps).toHaveLength(56);
+  expect(scene.steps).toHaveLength(57);
   expect(scene.steps.reduce((sum,step)=>sum+step.duration_frames,0)).toBe(216);
-  expect(scene.steps.at(-1).target_scene).toBe(1);
-  for(const step of scene.steps) {
+  const selector = exported.menu_project.screens.findIndex(screen => screen.name === "idioma_inicial");
+  const destination = expect.objectContaining({ op: "warp_runtime", runtime: "menu", room: selector });
+  expect(scene.steps.at(-1)).toMatchObject({ target_scene: -1, skippable: false, script: expect.arrayContaining([destination]) });
+  for(const step of scene.steps.slice(0, -1)) {
     expect(step.skippable).toBe(true);
-    expect(step.on_skip).toEqual(expect.arrayContaining([expect.objectContaining({op:'warp_runtime',runtime:'cutscene',room:1})]));
+    expect(step.on_skip).toEqual(expect.arrayContaining([destination]));
   }
   for(const asset of startupFadeManifest.assets) expect(exported.asset_pack.assets.find(item=>item.id===asset.file.replace('.png','').replaceAll('-','_'))).toMatchObject({background_bpp:4,background_palette_banks:1,background_tile_budget:600});
 });

@@ -329,7 +329,8 @@ describe("contrato de playtest de Vértice", () => {
       "logo", "abertura", "escolha_genero", "nome_jogador", "carregar_jogo",
       "configuracoes",
       "creditos", "missoes", "inventario", "mapa_menu",
-      "salvar", "menu_start", "corrida_preparacao", "corrida_resultados", "inventario_ferramentas"
+      "salvar", "menu_start", "corrida_preparacao", "corrida_resultados", "inventario_ferramentas",
+      "idioma_inicial", "seletor_testes"
     ]);
     expect(selectExemploScenePlaytestPlan(project, "logo")).toEqual([
       expect.objectContaining({ name: "logo", runtime: "cutscene" })

@@ -149,6 +149,29 @@ constexpr gbs::MenuProjectData project = {
     1
 };
 
+constexpr bool test_scene_selector_shortcut() {
+    auto title = screens[0];
+    title.screen_type = gbs::MenuScreenType::Title;
+    auto pause = screens[0];
+    pause.profile = gbs::MenuSceneProfile::InGame;
+    const gbs::MenuScreenData source_screens[] { title, pause, screens[0], screens[1] };
+    auto configured = project;
+    configured.screens = source_screens;
+    configured.screen_count = 4;
+    configured.scene_test_screen = 3;
+    constexpr uint16_t chord = gbs::ButtonSelect | gbs::ButtonA;
+    return gbs::menu_scene_test_shortcut(configured, 0, { chord, gbs::ButtonA, 0 }) == 3
+        && gbs::menu_scene_test_shortcut(configured, 1, { chord, chord, 0 }) == 3
+        && gbs::menu_scene_test_shortcut(configured, 0, { chord, gbs::ButtonSelect, 0 }) == -1
+        && gbs::menu_scene_test_shortcut(configured, 0, { chord, 0, 0 }) == -1
+        && gbs::menu_scene_test_shortcut(configured, 0, { gbs::ButtonA, gbs::ButtonA, 0 }) == -1
+        && gbs::menu_scene_test_shortcut(configured, 0, { gbs::ButtonSelect, gbs::ButtonSelect, 0 }) == -1
+        && gbs::menu_scene_test_shortcut(configured, 2, { chord, chord, 0 }) == -1
+        && gbs::menu_scene_test_shortcut(configured, 3, { chord, chord, 0 }) == -1
+        && gbs::menu_scene_test_shortcut(project, 0, { chord, chord, 0 }) == -1;
+}
+
+static_assert(test_scene_selector_shortcut(), "Select held plus a new A press opens the test selector from title or pause");
 static_assert(gbs::is_valid_menu_project_data(project), "menu project should be valid");
 static_assert(gbs::menu_next_enabled_item_index(screens[0], 0, 1) == 1, "down moves to options");
 static_assert(gbs::menu_next_enabled_item_index(screens[0], 1, 1) == 0, "down wraps");

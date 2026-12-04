@@ -134,6 +134,26 @@ export function engineSceneResourceBankGroupName(room: Record<string, unknown>, 
   return `scene_${normalizeIdentifier(roomName, `room_${index + 1}`)}`;
 }
 
+export function engineSceneTestMenuBankGroups(
+  data: GBAProjectData,
+  room: Record<string, unknown>,
+  roomIndex: number
+): ReadonlyMap<string, string> {
+  const runtime = child(room, "runtime");
+  const testScreen = nullableStringField(child(settings(data), "debug"), "sceneTestMenu");
+  const screens = nullableStringField(runtime, "type") === "menu"
+    ? recordArray(child(runtime, "config") ?? {}, "screens")
+    : [];
+  const ids = screens.map(screen => nullableStringField(screen, "id")).filter(Boolean);
+  // The selector displays one page at a time, so its authored screenshots
+  // can share VRAM across pages. Other menus keep their existing residency.
+  if (!testScreen || ids.length < 2 || !ids.includes(testScreen)) return new Map();
+  const sceneGroup = engineSceneResourceBankGroupName(room, roomIndex);
+  return new Map(ids.map((id, index) => [
+    id, index === 0 ? sceneGroup : `${sceneGroup}_menu_${index}`
+  ]));
+}
+
 export function engineCutsceneStepResourceBankGroupName(
   room: Record<string, unknown>,
   roomIndex: number,
@@ -161,7 +181,10 @@ function eventBackgroundAssetNamesUncached(data: GBAProjectData): string[] {
 }
 
 export function engineSceneResourceBankGroups(data: GBAProjectData): string[] {
-  return projectRooms(data).map(engineSceneResourceBankGroupName);
+  return projectRooms(data).flatMap((room, index) => {
+    const pages = engineSceneTestMenuBankGroups(data, room, index);
+    return pages.size ? [...pages.values()] : [engineSceneResourceBankGroupName(room, index)];
+  });
 }
 
 interface AssetcSceneBankFields {
@@ -442,7 +465,8 @@ function sceneBankFieldsForAsset(
     id: stringField(room, "id", stringField(room, "name", `room_${index + 1}`)),
     name: stringField(room, "name", `room_${index + 1}`),
     sceneType: nullableStringField(room, "sceneType").toLowerCase(),
-    group: engineSceneResourceBankGroupName(room, index)
+    group: engineSceneResourceBankGroupName(room, index),
+    menuGroups: engineSceneTestMenuBankGroups(data, room, index)
   }));
   const groups = new Set<string>();
 
@@ -517,7 +541,9 @@ function sceneBankFieldsForAsset(
         lutaHudName === assetName ||
         tacticalReferences.includes(assetName)
       ) {
-        groups.add(roomEntries[index]?.group ?? engineSceneResourceBankGroupName(room, index));
+        const { group, menuGroups } = roomEntries[index]!;
+        if (menuGroups.size) menuGroups.forEach(menuGroup => groups.add(menuGroup));
+        else groups.add(group);
       }
       cutsceneSteps.forEach((step, stepIndex) => {
         if (nullableStringField(step, "backgroundAssetName") === assetName) {
@@ -557,6 +583,13 @@ function sceneBankFieldsForAsset(
       const actorRoomEntry = actorRoom
         ? roomEntries.find((entry) => entry.name === actorRoom || entry.id === actorRoom)
         : undefined;
+      if (actorRoomEntry?.menuGroups.size) {
+        const screenIDs = actor.menuScreenIDs;
+        actorRoomEntry.menuGroups.forEach((menuGroup, screenID) => {
+          if (!Array.isArray(screenIDs) || screenIDs.includes(screenID)) groups.add(menuGroup);
+        });
+        return;
+      }
       const actorRoomIsConfiguredPlayer = Boolean(
         actorRoomEntry && configuredPlayerEntries.some((entry) => entry === actorRoomEntry)
       );
@@ -662,7 +695,7 @@ function sceneBankFieldsForAsset(
   }
   return {
     bank_group: "global",
-    bank_groups: ["global", ...roomEntries.map((entry) => entry.group)]
+    bank_groups: ["global", ...engineSceneResourceBankGroups(data)]
   };
 }
 

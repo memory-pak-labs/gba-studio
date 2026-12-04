@@ -13,6 +13,8 @@ import { preserveExampleEncore } from './encore-project.mjs';
 import { preserveTideAnnex } from './tide-annex-project.mjs';
 import { pruneObsoleteExampleScripts } from './prune-obsolete-example-scripts.mjs';
 import { promoteApprovedStartupFade } from './startup-fade-promotion.mjs';
+import { addStartupLanguageSelection } from './startup-language.mjs';
+import { addExampleSceneSelector, EXAMPLE_SCENE_SELECTOR } from './example-scene-selector.mjs';
 import { promoteApprovedDungeon } from './dungeon-approved-promotion.mjs';
 import { promoteApprovedRelay } from "./relay-approved-promotion.mjs";
 import { promoteApprovedTempestade } from "./tempestade-approved-promotion.mjs";
@@ -8790,7 +8792,7 @@ export function isVerticeShowcaseProject(data) {
     && sceneNames[0] === "logo"
     && requiredCampaignNames.every((name) => sceneNames.includes(name))
     && new Set(sceneNames).size === sceneNames.length
-    && sceneNames.every((name) => expectedSceneNameSet.has(name) || legacySupportSceneNames.has(name) || name === "oficina" || name === "circuito_perspectiva" || name === "galeria_das_mares" || name === "sala_mare_vazante" || APPROVED_EXTRA_MENU_SCENES.has(name));
+    && sceneNames.every((name) => expectedSceneNameSet.has(name) || legacySupportSceneNames.has(name) || name === "oficina" || name === "circuito_perspectiva" || name === "galeria_das_mares" || name === "sala_mare_vazante" || APPROVED_EXTRA_MENU_SCENES.has(name) || name === "idioma_inicial" || name === EXAMPLE_SCENE_SELECTOR);
 }
 
 // Regenerating campaign logic must retain the approved illustrated opening,
@@ -9041,7 +9043,7 @@ export function promoteExemploGBAVerticeCampaign(data) {
   const generated = silenceInitialMenuMusic(preserveExampleEncore(data, preserveCoastDepthCampaign(data, integrateApprovedPlayerWalk(refineExampleTopdownMovement(preserveApprovedCampaignEvolutions(data, reviewExemploLocalization(promoteFarolRelay(pruneUnusedExampleAssets(promoteApprovedCouncilV13(promoteShowcaseSystems(promoteLostSignalMission(materializeExampleAuthoring(buildExemploGBAVerticeCampaign(data))))))))))))));
   const result = preserveExemploCoastalAudio(data, preserveApprovedInitialMenuAudio(data, preserveTideAnnex(data, generated)));
   const extraScenes = (data.scenas ?? []).filter(scene => APPROVED_EXTRA_MENU_SCENES.has(scene?.name));
-  if (!extraScenes.length) return result;
+  if (!extraScenes.length) return addExampleSceneSelector(addStartupLanguageSelection(result));
   const merge = (rows, additions, key) => {
     const output = [...(rows ?? [])];
     for (const item of additions ?? []) {
@@ -9099,6 +9101,9 @@ export function promoteExemploGBAVerticeCampaign(data) {
   for (const scene of result.scenas ?? []) {
     if (sourcePositions[scene.name]) result.editorState.sceneMapPositions[scene.name] = structuredClone(sourcePositions[scene.name]);
   }
+  for (const sceneName of ["idioma_inicial", EXAMPLE_SCENE_SELECTOR]) {
+    if (sourcePositions[sceneName]) result.editorState.sceneMapPositions[sceneName] = structuredClone(sourcePositions[sceneName]);
+  }
   if (data.editorState?.sceneExplorer) result.editorState.sceneExplorer = structuredClone(data.editorState.sceneExplorer);
   const raceSources = new Set(["arena_arrancada", "mapa_rota", "circuito_final", "circuito_perspectiva"]);
   const preservesConnection = connection => raceSources.has(connection?.from) || APPROVED_EXTRA_MENU_SCENES.has(connection?.from) || APPROVED_EXTRA_MENU_SCENES.has(connection?.to);
@@ -9107,7 +9112,7 @@ export function promoteExemploGBAVerticeCampaign(data) {
     ...(data.editorState?.scenaConnections ?? []).filter(preservesConnection).map(connection => structuredClone(connection))
   ];
   // Restore authored campaign routes first, then enforce the reviewed arena presentation.
-  return pruneUnusedExampleAssets(preserveExemploCoastalAudio(data, promoteApprovedArena(result)));
+  return addExampleSceneSelector(addStartupLanguageSelection(pruneUnusedExampleAssets(preserveExemploCoastalAudio(data, promoteApprovedArena(result)))));
 }
 
 const invokedPath = process.argv[1] ? fileURLToPath(import.meta.url) === process.argv[1] : false;

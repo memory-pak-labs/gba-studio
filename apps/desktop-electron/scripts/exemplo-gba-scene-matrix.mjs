@@ -16,6 +16,7 @@ export const EXEMPLO_SCENE_BATCHES = Object.freeze([
     priority: "P0",
     scenes: Object.freeze([
       "logo",
+      "idioma_inicial",
       "abertura",
       "titulo",
       "escolha_genero",
@@ -38,6 +39,7 @@ export const EXEMPLO_SCENE_BATCHES = Object.freeze([
       "corrida_resultados",
       "mapa_menu",
       "salvar",
+      "seletor_testes",
       "menu_start"
     ]),
     focus: "navegação comum, HUD, diálogos e persistência"
@@ -201,7 +203,9 @@ export function combineExemploScenePlaytestEvidence(sceneEvidence, interfaceEvid
 }
 
 function nextActionForScene(sceneName, sceneType) {
-  if (sceneName === "logo") return "confirmar boot e avanço para a Title Screen";
+  if (sceneName === "logo") return "confirmar boot e avanço para seleção de idioma";
+  if (sceneName === "idioma_inicial") return "validar os três idiomas, o texto de apresentação e a confirmação";
+  if (sceneName === "seletor_testes") return "validar atalho, miniaturas, paginação e retorno";
   if (sceneName === "titulo") return "confirmar Play, troca de frames e entrada no menu";
   if (sceneName === "escolha_genero") return "confirmar seleção e transição para nome";
   if (sceneName === "nome_jogador") return "confirmar entrada textual e persistência";

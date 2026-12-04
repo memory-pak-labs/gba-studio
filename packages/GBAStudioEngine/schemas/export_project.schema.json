@@ -1934,6 +1934,11 @@
           "type": "integer",
           "minimum": 0
         },
+        "scene_test_screen": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Optional screen opened by holding Select and pressing A on the title or an in-game menu."
+        },
         "start_menu_screen": {
           "type": "integer",
           "minimum": 0

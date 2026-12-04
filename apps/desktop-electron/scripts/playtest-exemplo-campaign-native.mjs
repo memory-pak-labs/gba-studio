@@ -38,6 +38,10 @@ if (process.argv.includes("--replay-native")) {
 }
 const compact = process.argv.includes("--compact");
 mkdirSync(output, compact ? { mode: 0o700 } : { recursive: true });
+const startupLanguage = process.argv.find(argument => argument.startsWith("--startup-language="))?.split("=")[1] ?? "pt-BR";
+const startupLanguageIndex = ["pt-BR", "en", "es"].indexOf(startupLanguage);
+assert.notEqual(startupLanguageIndex, -1, "startup language must be pt-BR, en or es");
+const checkStartupLanguage = process.argv.some(argument => argument.startsWith("--startup-language="));
 const skipPrologue = process.argv.includes("--skip-prologue");
 const female = process.argv.includes("--female");
 const finale = process.argv.includes("--finale");
@@ -90,6 +94,19 @@ function press(keys, settle = 90) { run(keys, 4); run(0, settle); }
 function boot(savedata, checkpoint = "new-game") {
   recorder?.boot(savedata, checkpoint);
   bootNativeRom(core, rom, savedata);
+  if (checkStartupLanguage && process.argv.includes("--skip-logo")) {
+    for (let frame = 0; frame < 180 && readRuntimeTelemetry(core)?.runtimeKind !== 8; frame++) run(0, 1);
+    press(2, 60);
+  }
+  run(0, 1500);
+  const selector = exported.menu_project.screens.findIndex(screen => screen.name === "idioma_inicial");
+  if (selector < 0) return;
+  expectRoom("startup-language-selection", 3, selector);
+  for (let index = 0; index < startupLanguageIndex; index++) press(128, 20);
+  press(1, 120);
+  const opening = exported.cutscene_project.scenes.findIndex(scene => scene.name === "abertura");
+  const state = expectRoom("startup-opening-after-confirmation", 8, opening);
+  assert.equal(state.variables[15], startupLanguageIndex);
   run(0, 1500);
 }
 function capture(label) {
@@ -713,6 +730,12 @@ try {
   for (let row = 0; row < 4; row++) press(128, 20);
   press(16, 20); press(16, 20); press(1, 180); // DEL -> Aa -> OK.
   const prologue = expectRoom("prologue-first-frame", 8, 2);
+  if (checkStartupLanguage) {
+    const expected = JSON.parse(readFileSync(templateFile, "utf8")).dialogues.find(line => line.key === "prologo_frame_1");
+    const displayed = nativeUI().dialogue;
+    assert.equal(displayed?.key, expected.key);
+    assert.equal(Buffer.from(displayed.text, "latin1").toString("utf8"), expected.translations[startupLanguage] ?? expected.text);
+  }
   const introSave = copyModuleSavedata(core);
   const introInspected = inspectSavedataBytes(introSave);
   assert.equal(introInspected.slot?.status, "ok", "name confirmation creates a valid checkpoint");

@@ -633,6 +633,7 @@
       "menu_hud_bindings",
       "topdown_run_profile",
       "menu_page_navigation",
+      "menu_scene_test_shortcut",
       "menu_actor_visibility_conditions"
     ],
     "cutscene_runtime": [
@@ -1111,6 +1112,7 @@
     "menu_runtime_conditions": true,
     "menu_hud_bindings": true,
     "menu_page_navigation": true,
+    "menu_scene_test_shortcut": true,
     "menu_actor_visibility_conditions": true,
     "topdown_run_profile": true,
     "battle_rpg_runtime": [

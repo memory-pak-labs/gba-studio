@@ -44,6 +44,7 @@ import {
   buildAssetcEmotePackGeneration,
   applySceneResourceCompressionPolicies,
   engineSceneResourceBankGroupName,
+  engineSceneTestMenuBankGroups,
   engineCutsceneStepResourceBankGroupName,
   buildDialoguePortraitAssetsExport,
   buildDialogueEmoteAssetsExport,
@@ -2054,6 +2055,7 @@ export interface EngineExportMenuScreen {
 }
 
 export interface EngineExportMenuProject {
+  scene_test_screen?: number;
   start_menu_screen?: number;
   start_menu_presentation?: "scene" | "hud" | "both";
   initial_screen: number;
@@ -9656,6 +9658,11 @@ function menuScreenSources(rooms: Record<string, unknown>[]): MenuScreenSource[]
   });
 }
 
+function sceneTestMenuName(data: GBAProjectData): string | null {
+  const debug = child(settings(data), "debug");
+  return debug?.developerMode === true ? nullableStringField(debug, "sceneTestMenu") : null;
+}
+
 function startMenuScreenIndex(data: GBAProjectData): number {
   return menuScreenSources(exportRoomsForKind(data, "menu"))
     .findIndex((source) => source.role === "start");
@@ -9862,7 +9869,8 @@ function buildMenuScreens(
     const screen: EngineExportMenuScreen = {
       name: source.name,
       video: buildRoomVideoComposition(data, room, tilesetPack),
-      resource_bank_group: engineSceneResourceBankGroupName(room, roomIndex),
+      resource_bank_group: engineSceneTestMenuBankGroups(data, room, roomIndex).get(source.name)
+        ?? engineSceneResourceBankGroupName(room, roomIndex),
       background: -1,
       title_line: titleLine,
       items,
@@ -10209,7 +10217,13 @@ function buildMenuProject(
     }];
   });
 
+  const testScreenName = sceneTestMenuName(data);
+  const testScreenIndex = testScreenName
+    ? menuScreens.screens.findIndex(screen => screen.name === testScreenName && screen.screen_type === "menu")
+    : -1;
+
   return {
+    ...(testScreenIndex >= 0 ? { scene_test_screen: testScreenIndex } : {}),
     ...(startMenuScreenIndex(data) >= 0 ? { start_menu_screen: startMenuScreenIndex(data) } : {}),
     ...(startMenuSource ? { start_menu_presentation: startMenuSource.presentationMode } : {}),
     initial_screen: menuScreens.initialScreen,
@@ -11429,7 +11443,9 @@ function buildEngineExportProjectContractUncached(
     const config = normalizeMenuSceneConfig(child(child(room, "runtime"), "config"));
     return config.actionSounds || config.screens?.some(screen => screen.actionSounds);
   })) features.push("menu_audio_feedback");
+  const testScreenName = sceneTestMenuName(data);
   for(const source of menuScreenSources(exportRoomsForKind(data,"menu"))) {
+    if(source.name === testScreenName && source.config?.screenType === "menu")features.push("menu_scene_test_shortcut");
     if(source.config?.hudBindings?.length)features.push("menu_hud_bindings");
     if(source.config?.pageNavigation)features.push("menu_page_navigation");
   }
