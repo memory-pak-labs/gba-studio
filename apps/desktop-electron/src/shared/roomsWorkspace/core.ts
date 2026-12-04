@@ -647,6 +647,7 @@ export interface CreateRoomOptions {
   sceneType: string;
   anchorRoomID?: string;
   presetID?: RoomPresetID;
+  scaleProfileId?: RoomScaleProfileID;
 }
 
 export type RoomPresetID = "interior" | "exterior" | "isometricAdventure" | "isometricTactical" | "battle" | "luta" | "dialogue" | "transition" | "logo" | "title" | "menu" | "startMenu";
@@ -3028,21 +3029,39 @@ function sceneMapPosition(value: unknown): SceneMapPosition | null {
   };
 }
 
-export function roomScaleProfile(data: GBAProjectData, roomID: string): RoomScaleProfileID | null {
+export function roomScaleProfile(data: GBAProjectData, id: string): RoomScaleProfileID | null {
+  const room = projectRooms(data).find((room, index) => roomID(room, index) === id);
+  const authored = room && normalizeSceneTypeId(nullableString(room.sceneType)) === "platformer"
+    ? normalizeRoomScaleProfile(room.scaleProfileId)
+    : null;
+  if (authored) return authored;
+
   const profiles = projectEditorState(data)?.sceneScaleProfiles;
-  return isRecord(profiles) && Object.hasOwn(profiles, roomID)
-    ? normalizeRoomScaleProfile(profiles[roomID])
+  return isRecord(profiles) && Object.hasOwn(profiles, id)
+    ? normalizeRoomScaleProfile(profiles[id])
     : null;
 }
 
 export function updateRoomScaleProfileInProject(data: GBAProjectData, roomIDToUpdate: string, profile: RoomScaleProfileID): GBAProjectData {
-  if (!normalizeRoomScaleProfile(profile) || roomScaleProfile(data, roomIDToUpdate) === profile) return data;
+  if (!normalizeRoomScaleProfile(profile)) return data;
   const rooms = projectRooms(data);
   const roomIndex = rooms.findIndex((room, index) => roomID(room, index) === roomIDToUpdate);
   if (roomIndex < 0) return data;
   const sceneType = normalizeSceneTypeId(normalizeGBASceneDocument(rooms[roomIndex], roomIndex).sceneType, "topdown");
   if (!scaleProfilesForSceneType(sceneType).length) return data;
 
+  if (sceneType === "platformer") {
+    if (rooms[roomIndex].scaleProfileId === profile) return data;
+    const next = cloneProjectData(data);
+    const nextRooms = projectRooms(next);
+    const room = nextRooms[roomIndex];
+    room.scaleProfileId = profile;
+    setProjectRooms(next, nextRooms);
+    if (roomMatchesKnownRoom(next.scena, room, roomIndex)) next.scena.scaleProfileId = profile;
+    return next;
+  }
+
+  if (roomScaleProfile(data, roomIDToUpdate) === profile) return data;
   const next = cloneProjectData(data);
   const editor = ensureEditorState(next);
   const profiles = isRecord(editor.sceneScaleProfiles) ? editor.sceneScaleProfiles : {};
@@ -3686,6 +3705,9 @@ function makeRoom(options: CreateRoomOptions, neutralPlayers = false): Record<st
     collisionTypes,
     referenceImages: []
   };
+  if (sceneType === "platformer" && normalizeRoomScaleProfile(options.scaleProfileId)) {
+    room.scaleProfileId = options.scaleProfileId;
+  }
   if (preset?.menuScreenType) {
     room.runtime = { type: "menu", config: defaultMenuSceneConfig(preset.menuScreenType, preset.menuRole) };
   }

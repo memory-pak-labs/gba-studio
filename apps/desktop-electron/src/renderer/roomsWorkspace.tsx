@@ -161,7 +161,9 @@ import { ProjectReferencePicker, WorkspaceEmptyState } from "./studioUi";
 import { HudPreviewSnapshot } from "./hudPreviewSnapshot";
 import { EditorPopover } from "./EditorPopover";
 import { RoomInspectorNavigation } from "./RoomInspectorNavigation";
-import { scaleProfilesForSceneType, type RoomScaleProfileID } from "../shared/roomScaleProfiles";
+import {
+  normalizeRoomScaleProfile, PLATFORMER_SCALE_PROFILES, scaleProfilesForSceneType, type RoomScaleProfileID
+} from "../shared/roomScaleProfiles";
 import { RoomScalePreview } from "./RoomScalePreview";
 import { FocusScenePreviewPanel } from "./FocusScenePreviewPanel";
 import { RoomEditorCanvasControls, RoomEditorSecondaryToolbar } from "./RoomEditorSecondaryToolbar";
@@ -397,7 +399,9 @@ interface RoomsWorkspaceProps {
   focusInspectorTab?: RoomInspectorTabID | null;
   focusedEventName?: string | null;
   focusedEventRequestID?: number;
-  onCreateRoom(anchorRoomID?: string, roomName?: string, presetID?: RoomPresetID, sceneType?: string): string | void | Promise<string | void>;
+  onCreateRoom(
+    anchorRoomID?: string, roomName?: string, presetID?: RoomPresetID, sceneType?: string, scaleProfileId?: RoomScaleProfileID
+  ): string | void | Promise<string | void>;
   onSetActiveRoom(roomID: string, currentName: string): void;
   onUpdateRoomFields(roomID: string, fields: UpdateRoomFields, historyGroupID?: string): void;
   onUpdateRoomScaleProfile?(roomID: string, profile: RoomScaleProfileID): void;
@@ -4207,7 +4211,7 @@ interface RoomNamePromptState {
 interface RoomNamePromptDialogProps {
   state: RoomNamePromptState;
   onCancel(): void;
-  onConfirm(name: string, sceneType?: string): void;
+  onConfirm(name: string, sceneType?: string, scaleProfileId?: RoomScaleProfileID): void;
 }
 
 interface ExplorerContextMenuState {
@@ -4380,16 +4384,23 @@ function RoomNamePromptDialog({ state, onCancel, onConfirm }: RoomNamePromptDial
   const ui = useStudioUiText();
   const [name, setName] = useState(state.defaultName);
   const [sceneType, setSceneType] = useState("topdown");
+  const [scaleProfileId, setScaleProfileId] = useState<RoomScaleProfileID | null>(null);
   const chooseSceneType = !state.renameRoomID && !state.sceneGroupAction && !state.presetID;
+  const choosePlatformerProfile = chooseSceneType && sceneType === "platformer";
+  const profile = PLATFORMER_SCALE_PROFILES.find(profile => profile.id === scaleProfileId);
+  const canCreate = Boolean(name.trim()) && (!choosePlatformerProfile || Boolean(profile));
 
   useEffect(() => {
     setName(state.defaultName);
     setSceneType("topdown");
+    setScaleProfileId(null);
   }, [state.defaultName, state.title]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    onConfirm(name.trim(), chooseSceneType && sceneType !== "topdown" ? sceneType : undefined);
+    if (!canCreate) return;
+    onConfirm(name.trim(), chooseSceneType && sceneType !== "topdown" ? sceneType : undefined,
+      choosePlatformerProfile ? profile?.id : undefined);
   }
 
   return (
@@ -4423,9 +4434,25 @@ function RoomNamePromptDialog({ state, onCancel, onConfirm }: RoomNamePromptDial
             {roomInspectorSceneTypeOptions("topdown").map((option) => <option key={option.value} value={option.value}>{ui(option.label)}</option>)}
           </select>
         </label> : null}
+        {choosePlatformerProfile ? <>
+          <label className="room-name-prompt-field">
+            <span>{ui("Perfil de escala")}</span>
+            <select aria-describedby="platformer-profile-help" value={scaleProfileId ?? ""}
+              onChange={event => setScaleProfileId(normalizeRoomScaleProfile(event.currentTarget.value))} required>
+              <option value="" disabled>{ui("Escolha um perfil")}</option>
+              {PLATFORMER_SCALE_PROFILES.map(option => (
+                <option key={option.id} value={option.id}>{ui(option.label)} · {option.height} px</option>
+              ))}
+            </select>
+          </label>
+          <small id="platformer-profile-help" className="muted">
+            {ui("A altura visível do player em repouso orienta o tamanho do cenário, dos NPCs e dos objetos.")}
+            {profile ? <> {ui(profile.composition)}</> : null}
+          </small>
+        </> : null}
         <div className="room-name-prompt-actions">
           <button onClick={onCancel} type="button">{ui("Cancelar")}</button>
-          <button disabled={!name.trim()} type="submit">{ui(state.confirmLabel)}</button>
+          <button disabled={!canCreate} type="submit">{ui(state.confirmLabel)}</button>
         </div>
       </form>
     </div>
@@ -8860,7 +8887,7 @@ export function RoomsWorkspace({
     });
   }
 
-  async function confirmRoomNamePrompt(name: string, sceneType?: string): Promise<void> {
+  async function confirmRoomNamePrompt(name: string, sceneType?: string, scaleProfileId?: RoomScaleProfileID): Promise<void> {
     const promptState = roomNamePrompt;
     setRoomNamePrompt(null);
     if (!name || !promptState) return;
@@ -8890,9 +8917,8 @@ export function RoomsWorkspace({
     }
 
     const anchorRoomID = promptState.anchorRoomID;
-    const newRoomID = sceneType
-      ? await onCreateRoom(anchorRoomID, name, promptState.presetID, sceneType)
-      : await onCreateRoom(anchorRoomID, name, promptState.presetID);
+    const creationOptions = scaleProfileId ? [sceneType, scaleProfileId] as const : sceneType ? [sceneType] as const : [] as const;
+    const newRoomID = await onCreateRoom(anchorRoomID, name, promptState.presetID, ...creationOptions);
     if (typeof newRoomID === "string" && newRoomID.trim()) {
       onSetActiveRoom(newRoomID, name);
       if (focusedSceneEditorRoomID) {
@@ -10648,6 +10674,7 @@ export function RoomsWorkspace({
               ) : null}
               {focusMinimapVisible && focusSceneRoom ? <FocusScenePreviewPanel onClose={() => setFocusMinimapVisible(false)}
                 preview={renderFocusNativePreview()}
+                cameraFraming={focusSceneRoom.sceneType === "platformer"}
                 scale={scaleProfilesForSceneType(focusSceneRoom.sceneType).length > 0 && projectData && onUpdateRoomScaleProfile
                   ? <RoomScalePreview
                       key={`${focusSceneRoom.id}:${focusSceneRoom.sceneType}`}

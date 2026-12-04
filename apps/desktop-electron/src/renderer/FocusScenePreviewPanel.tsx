@@ -3,10 +3,11 @@ import { ChevronDown, ChevronUp, GripHorizontal, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 /** Floating panel for the scene editor’s native-size preview and authoring guides. */
-export function FocusScenePreviewPanel({ preview, minimap, scale, onClose }: {
+export function FocusScenePreviewPanel({ preview, minimap, scale, cameraFraming, onClose }: {
   preview: ReactNode;
   minimap: ReactNode;
   scale?: ReactNode;
+  cameraFraming?: boolean;
   onClose(): void;
 }): React.ReactElement {
   const ui = useStudioUiText();
@@ -17,7 +18,7 @@ export function FocusScenePreviewPanel({ preview, minimap, scale, onClose }: {
   const tabs = [
     { id: "gba", label: ui("Prévia GBA"), content: preview },
     { id: "map", label: ui("Minimapa"), content: minimap },
-    { id: "scale", label: ui("Escala"), content: scale }
+    { id: "scale", label: ui(cameraFraming ? "Enquadramento da câmera" : "Escala"), content: scale }
   ].filter(item => item.id === "gba" || item.content);
   const [tab, setTab] = useState("gba");
   const activeTab = tabs.find(item => item.id === tab) ?? tabs[0];
@@ -90,7 +91,7 @@ export function FocusScenePreviewPanel({ preview, minimap, scale, onClose }: {
         }}>
         {tabs.map(item => <button key={item.id} role="tab" aria-controls="focus-scene-preview-content"
           tabIndex={activeTab.id === item.id ? 0 : -1} aria-selected={activeTab.id === item.id} aria-label={item.label}
-          onClick={() => setTab(item.id)} type="button">{scale && item.id === "gba" ? "GBA" : item.label}</button>)}
+          onClick={() => setTab(item.id)} type="button">{scale && item.id === "gba" ? "GBA" : cameraFraming && item.id === "scale" ? ui("Câmera") : item.label}</button>)}
       </div> : null}
       <button aria-label={collapsed ? ui("Expandir painel de prévia") : ui("Recolher painel de prévia")} aria-expanded={!collapsed}
         onClick={() => setCollapsed(!collapsed)} type="button">{collapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</button>

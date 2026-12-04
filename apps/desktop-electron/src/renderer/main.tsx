@@ -1662,7 +1662,9 @@ function App(): React.ReactElement {
     setStatus(result.ok ? `Revelando asset: ${resolvedPath}` : result.error ?? "Falha ao revelar asset.");
   }
 
-  async function createRoom(anchorRoomID?: string, roomName?: string, presetID?: RoomPresetID, sceneType?: string): Promise<string | void> {
+  async function createRoom(
+    anchorRoomID?: string, roomName?: string, presetID?: RoomPresetID, sceneType?: string, scaleProfileId?: RoomScaleProfileID
+  ): Promise<string | void> {
     if (!session) return;
     const currentRooms = roomsPresentation?.rooms ?? [];
     const anchorRoom = anchorRoomID
@@ -1687,6 +1689,7 @@ function App(): React.ReactElement {
       width: 30,
       height: 20,
       sceneType: sceneType ?? "topdown",
+      scaleProfileId,
       anchorRoomID,
       presetID
     });

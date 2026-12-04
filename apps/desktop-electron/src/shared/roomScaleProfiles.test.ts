@@ -33,7 +33,7 @@ describe("perfis de escala por tipo de cena", () => {
     expect(normalizeRoomScaleProfile("toString")).toBeNull();
   });
 
-  it("salva por cena em metadados do editor e mantém os dados de jogo intactos", () => {
+  it("salva os perfis por cena e mantém a geometria e a câmera intactas", () => {
     const data = project();
     const next = updateRoomScaleProfileInProject(data, "porto", "close");
     expect(next.editorState).toMatchObject({ sceneScaleProfiles: { porto: "close" } });
@@ -47,7 +47,9 @@ describe("perfis de escala por tipo de cena", () => {
     const platformer = updateRoomScaleProfileInProject(next, "plataforma", "wide");
     expect(roomScaleProfile(parseGBAProjectFile(JSON.stringify(platformer)).data, "plataforma")).toBe("wide");
     expect(roomScaleProfile(platformer, "porto")).toBe("close");
-    expect(platformer.scenas).toEqual(next.scenas);
+    expect(platformer.scenas).toEqual((next.scenas as Record<string, unknown>[]).map(room =>
+      room.id === "plataforma" ? { ...room, scaleProfileId: "wide" } : room
+    ));
     expect(updateRoomScaleProfileInProject(platformer, "menu", "wide")).toBe(platformer);
     expect(roomScaleProfile(removeRoomFromProject(next, "porto"), "porto")).toBeNull();
   });

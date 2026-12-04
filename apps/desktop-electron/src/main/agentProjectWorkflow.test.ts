@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { lockedDoorPrefabExample } from "../shared/lockedDoorPrefab.js";
 import { buildProjectFromTemplate } from "../shared/projectTemplates.js";
-import { createRoomInProject } from "../shared/roomsWorkspace.js";
+import { createRoomInProject, roomScaleProfile, updateRoomScaleProfileInProject } from "../shared/roomsWorkspace.js";
 import { openProjectFile } from "./projectPersistence.js";
-import { applyAdventureSceneCopy, applyLockedDoorCopy, findAgentAssets, inspectAgentScene, listAgentScenes, planAdventureScene, planLockedDoor, readAgentProject } from "./agentProjectWorkflow.js";
+import { applyPlatformerSceneCopy, planPlatformerScene, applyAdventureSceneCopy, applyLockedDoorCopy, findAgentAssets, inspectAgentScene, listAgentScenes, planAdventureScene, planLockedDoor, readAgentProject } from "./agentProjectWorkflow.js";
 
 const request = {
   prefab: lockedDoorPrefabExample,
@@ -151,5 +151,41 @@ describe("agent Adventure scene authoring", () => {
     await writeFile(projectPath, JSON.stringify({ ...snapshot.project.data, name: "Nome alterado" }));
     await expect(applyAdventureSceneCopy(snapshot, plan, outputRoot, "stale")).rejects.toMatchObject({ code: "STALE_REVISION" });
     expect(await readdir(outputRoot)).toEqual([]);
+  });
+});
+
+describe("agent Platformer scene authoring", () => {
+  const scene = { sceneId: "cliffs", name: "Penedos", width: 48 };
+
+  it("requires the author's choice, returns its native asset brief and persists it on the copied scene", async () => {
+    const original = await readFile(projectPath);
+    const source = await readAgentProject(projectPath);
+    expect(() => planPlatformerScene(source, scene as Parameters<typeof planPlatformerScene>[1])).toThrow(/scaleProfileId/);
+    const request = { ...scene, scaleProfileId: "close" as const };
+    const plan = planPlatformerScene(source, request);
+    expect(plan.preview).toMatchObject({
+      scene: { type: "platformer", width: 48, height: 20 },
+      scaleProfile: { id: "close", height: 40, viewport: { width: 240, height: 160, scale: 1 }, tileSizePx: 8 }
+    });
+    expect(await readdir(outputRoot)).toEqual([]);
+    await expect(applyPlatformerSceneCopy(source, { ...plan, request: { ...plan.request, scaleProfileId: "wide" } },
+      outputRoot, "changed-profile")).rejects.toMatchObject({ code: "PLAN_MISMATCH" });
+
+    const result = await applyPlatformerSceneCopy(source, plan, outputRoot, "platformer");
+    const saved = await readAgentProject(result.projectPath);
+    expect(saved.project.data.scenas).toContainEqual(expect.objectContaining({ id: "cliffs", scaleProfileId: "close" }));
+    expect(roomScaleProfile(saved.project.data, "cliffs")).toBe("close");
+    expect(inspectAgentScene(saved, "cliffs")).toMatchObject({ scaleProfile: plan.preview.scaleProfile });
+    expect(await readFile(projectPath)).toEqual(original);
+  });
+
+  it("keeps previously selected profiles readable and saves subsequent selections on the scene", async () => {
+    const { project } = await readAgentProject(projectPath);
+    const data = createRoomInProject(project.data, { id: "cliffs", name: "Penedos", width: 30, height: 20, sceneType: "platformer" });
+    data.editorState = { sceneScaleProfiles: { cliffs: "wide" } };
+    expect(roomScaleProfile(data, "cliffs")).toBe("wide");
+    const updated = updateRoomScaleProfileInProject(data, "cliffs", "wide");
+    expect(updated.scenas).toContainEqual(expect.objectContaining({ id: "cliffs", scaleProfileId: "wide" }));
+    expect(roomScaleProfile(updated, "cliffs")).toBe("wide");
   });
 });

@@ -3,6 +3,8 @@ import {
   GBA_MIN_SCENE_HEIGHT_TILES, GBA_MIN_SCENE_WIDTH_TILES
 } from "../../../../packages/project-contract/src/index.js";
 
+import { PLATFORMER_SCALE_PROFILES } from "./roomScaleProfiles.js";
+
 const id = z.string().min(1).max(256);
 const coord = z.number().int().nonnegative();
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
@@ -67,15 +69,47 @@ export const adventureSceneRequest = z.strictObject({
   height: z.number().int().min(GBA_MIN_SCENE_HEIGHT_TILES).max(maxRegularMapTiles).default(GBA_MIN_SCENE_HEIGHT_TILES)
 });
 
+const platformerScaleProfileId = z.enum(PLATFORMER_SCALE_PROFILES.map(profile => profile.id));
+const platformerScaleBriefSchema = z.strictObject({
+  id: platformerScaleProfileId,
+  label: z.string(),
+  height: z.number().int().positive().describe("Altura visível do player em repouso (px), sem margens transparentes."),
+  composition: z.string(),
+  perspective: z.literal("side-view"),
+  viewport: z.strictObject({ width: coord, height: coord, scale: z.literal(1) }),
+  tileSizePx: z.number().int().positive(),
+  guidance: z.string()
+});
+export const platformerProfilesResult = z.strictObject({ profiles: z.array(platformerScaleBriefSchema) });
+
+export const platformerSceneRequest = adventureSceneRequest.extend({
+  scaleProfileId: platformerScaleProfileId.describe("Perfil escolhido pelo autor. Consulte o catálogo de perfis antes de gerar os assets.")
+});
+
+const scenePreview = {
+  isStartScene: z.boolean(),
+  background: z.string().nullable(),
+  player: entity.pick({ id: true, name: true, x: true, y: true }).nullable()
+};
+
 export const adventureScenePlan = z.strictObject({
   ...planMetadata,
   operation: z.literal("create-adventure-scene"),
   request: adventureSceneRequest,
   preview: z.strictObject({
     scene: scene.extend({ type: z.literal("topdown") }),
-    isStartScene: z.boolean(),
-    background: z.string().nullable(),
-    player: entity.pick({ id: true, name: true, x: true, y: true }).nullable()
+    ...scenePreview
+  })
+});
+
+export const platformerScenePlan = z.strictObject({
+  ...planMetadata,
+  operation: z.literal("create-platformer-scene"),
+  request: platformerSceneRequest,
+  preview: z.strictObject({
+    scene: scene.extend({ type: z.literal("platformer") }),
+    ...scenePreview,
+    scaleProfile: platformerScaleBriefSchema
   })
 });
 
@@ -83,7 +117,7 @@ const page = { revision: hash, nextOffset: coord.nullable() };
 export const assetSearchResult = z.object({ ...page, total: coord, assets: z.array(z.object({ id, name: z.string(), kind: z.string() })) });
 export const sceneListResult = z.object({ ...page, total: coord, scenes: z.array(scene) });
 export const sceneInspectResult = z.object({
-  ...page, scene, actors: z.array(entity), triggers: z.array(entity)
+  ...page, scene, scaleProfile: platformerScaleBriefSchema.optional(), actors: z.array(entity), triggers: z.array(entity)
 });
 
 export const agentProjectCopyResult = z.object({
@@ -99,6 +133,9 @@ export type LockedDoorRequest = z.infer<typeof lockedDoorRequest>;
 export type LockedDoorPlan = z.infer<typeof lockedDoorPlan>;
 export type SceneListInput = z.infer<typeof sceneListInput>;
 export type AssetSearchInput = z.infer<typeof assetSearchInput>;
+
+export type PlatformerScenePlan = z.infer<typeof platformerScenePlan>;
+export type PlatformerSceneRequest = z.input<typeof platformerSceneRequest>;
 
 export type AdventureScenePlan = z.infer<typeof adventureScenePlan>;
 export type AdventureSceneRequest = z.input<typeof adventureSceneRequest>;

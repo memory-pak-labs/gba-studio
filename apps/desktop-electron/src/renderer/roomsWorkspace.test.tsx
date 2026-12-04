@@ -4011,6 +4011,23 @@ describe("RoomsWorkspace React smoke", () => {
     expect(onCreateRoom).toHaveBeenCalledWith(undefined, expect.any(String), undefined, "menu");
   });
 
+  it("requires a scale profile when creating a platformer scene", async () => {
+    const user = userEvent.setup();
+    const project = createBlankProjectData({ name: "Plataforma" });
+    const onCreateRoom = vi.fn(() => "room-platformer");
+    render(<RoomsWorkspace presentation={deriveRoomsWorkspacePresentation(project)} projectData={project}
+      {...roomsWorkspaceHandlers({ onCreateRoom })} />);
+    await user.click(screen.getAllByRole("button", { name: "Nova cena" })[0]!);
+    const dialog = screen.getByRole("dialog", { name: "Nova cena" });
+    await user.selectOptions(within(dialog).getByRole("combobox", { name: "Tipo de cena" }), "platformer");
+    const create = within(dialog).getByRole("button", { name: "Criar cena" });
+    expect(create).toBeDisabled();
+    await user.selectOptions(within(dialog).getByRole("combobox", { name: "Perfil de escala" }), "wide");
+    expect(create).toBeEnabled();
+    await user.click(create);
+    expect(onCreateRoom).toHaveBeenCalledWith(undefined, expect.any(String), undefined, "platformer", "wide");
+  });
+
   it("escolhe o evento de uma conexao pelo nome do projeto", async () => {
     const user = userEvent.setup();
     const withSecondRoom = createRoomInProject(createBlankProjectData({ name: "Eventos referenciais" }), {

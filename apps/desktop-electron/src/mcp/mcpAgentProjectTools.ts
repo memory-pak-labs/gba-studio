@@ -2,14 +2,14 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { realpath } from "node:fs/promises";
 import { z } from "zod";
 import {
-  AgentProjectError, agentProjectFailure, applyAdventureSceneCopy, applyLockedDoorCopy, findAgentAssets, inspectAgentScene,
-  listAgentScenes, planAdventureScene, planLockedDoor, readAgentProject, resolveAgentOutputRoot,
+  AgentProjectError, agentProjectFailure, applyAdventureSceneCopy, applyPlatformerSceneCopy, applyLockedDoorCopy, findAgentAssets, inspectAgentScene,
+  listAgentScenes, listPlatformerProfiles, planAdventureScene, planPlatformerScene, planLockedDoor, readAgentProject, resolveAgentOutputRoot,
   type AgentProjectSnapshot
 } from "../main/agentProjectWorkflow.js";
 import { buildAgentRom } from "../main/agentRomBuild.js";
 import {
   adventureScenePlan, adventureSceneRequest, agentProjectCopyResult, agentRomResult, assetSearchInput,
-  assetSearchResult, lockedDoorPlan, lockedDoorRequest,
+  assetSearchResult, lockedDoorPlan, lockedDoorRequest, platformerProfilesResult, platformerScenePlan, platformerSceneRequest,
   projectOutputName, sceneInspectInput, sceneInspectResult, sceneListInput, sceneListResult
 } from "../shared/agentProjectContract.js";
 import { isMcpEnabled } from "../shared/mcpSettings.js";
@@ -69,7 +69,7 @@ export async function registerMcpAgentProjectTools(server: McpServer, options: M
   }, ({ copyId, ...search }) => agentResult(async () => findAgentAssets(await openAuthorizedProject(copyId), search)));
 
   server.registerTool("gbs_inspect_scene", {
-    description: "Inspeciona uma cena por ID. Inclui atores e gatilhos paginados, coordenadas em tiles e eventos vinculados.",
+    description: "Inspeciona uma cena por ID. Inclui atores e gatilhos paginados, coordenadas em tiles, eventos vinculados e o perfil de assets de Plataforma quando escolhido.",
     inputSchema: sceneInspectInput.extend({ copyId }),
     outputSchema: successSchema(sceneInspectResult),
     annotations: readOnly
@@ -81,6 +81,23 @@ export async function registerMcpAgentProjectTools(server: McpServer, options: M
     outputSchema: successSchema(adventureScenePlan),
     annotations: readOnly
   }, ({ copyId, ...request }) => agentResult(async () => planAdventureScene(await openAuthorizedProject(copyId), request)));
+
+  server.registerTool("gbs_list_platformer_profiles", {
+    description: "Lista as opções de escala e a direção de arte para cenas de Plataforma. Apresente as opções ao autor antes de planejar a cena ou gerar os assets.",
+    inputSchema: z.strictObject({}),
+    outputSchema: successSchema(platformerProfilesResult),
+    annotations: readOnly
+  }, () => agentResult(async () => {
+    await openAuthorizedProject();
+    return listPlatformerProfiles();
+  }));
+
+  server.registerTool("gbs_plan_platformer_scene", {
+    description: "Planeja uma cena de Plataforma e retorna a referência para gerar sua arte a 1×. Informe o scaleProfileId escolhido pelo autor em gbs_list_platformer_profiles e um ID único em minúsculas. Use copyId para planejar sobre uma cópia da sessão.",
+    inputSchema: platformerSceneRequest.extend({ copyId }),
+    outputSchema: successSchema(platformerScenePlan),
+    annotations: readOnly
+  }, ({ copyId, ...request }) => agentResult(async () => planPlatformerScene(await openAuthorizedProject(copyId), request)));
 
   server.registerTool("gbs_plan_locked_door", {
     description: "Valida o prefab de porta com chave entre duas cenas de Aventura e retorna uma prévia. Todos os pontos da placement são coordenadas em tiles. Use copyId para planejar sobre uma cópia da sessão.",
@@ -113,6 +130,14 @@ export async function registerMcpAgentProjectTools(server: McpServer, options: M
     annotations: writesCopy
   }, ({ plan, name, copyId }) => agentResult(async () =>
     applyToNewCopy((source, root) => applyAdventureSceneCopy(source, plan, root, name), copyId)));
+
+  server.registerTool("gbs_apply_platformer_scene", {
+    description: "Cria a cena de Plataforma e grava seu perfil numa nova cópia. Informe o campo data de gbs_plan_platformer_scene, um nome de saída disponível e o mesmo copyId de origem, se houver.",
+    inputSchema: z.strictObject({ plan: platformerScenePlan, name: projectOutputName, copyId }),
+    outputSchema: successSchema(agentProjectCopyResult),
+    annotations: writesCopy
+  }, ({ plan, name, copyId }) => agentResult(async () =>
+    applyToNewCopy((source, root) => applyPlatformerSceneCopy(source, plan, root, name), copyId)));
 
   server.registerTool("gbs_apply_locked_door", {
     description: "Aplica o plano aprovado a uma nova cópia. Informe o campo data de gbs_plan_locked_door, um nome de saída disponível e o mesmo copyId de origem, se houver.",

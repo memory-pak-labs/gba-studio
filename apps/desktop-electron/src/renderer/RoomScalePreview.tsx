@@ -131,17 +131,16 @@ export function RoomScalePreview({
   const visible = GBA_VIEWPORT_PIXELS;
   const restHeight = restImage && Math.max(1, Math.round(restImage.height * Math.abs(restFrame?.scaleY ?? 1)));
   const height = image && Math.max(1, Math.round(image.height * Math.abs(scaleY)));
+  const isPlatformer = sceneType === "platformer";
   const profiles = scaleProfilesForSceneType(sceneType);
-  const profile = profiles.find(candidate => candidate.id === profileID) ?? profiles[1];
+  const profile = profiles.find(candidate => candidate.id === profileID) ?? (isPlatformer ? undefined : profiles[1]);
   const feet = pose ? { x: Math.floor(pose.x + pose.width / 2), y: Math.round(pose.y + pose.height) }
     : reference ?? (player && image ? {
       x: Math.round(player.x * gbaTileSizePx + (image.x + image.width / 2 - originX) * scaleX),
       y: Math.round(player.y * gbaTileSizePx + Math.max((image.y - originY) * scaleY, (image.y + image.height - originY) * scaleY))
     } : null);
-  // Apply the idle size ratio to each platformer pose, preserving the original squash and stretch.
-  const targetHeight = height && compare
-    ? Math.max(1, Math.round(platformer && restHeight ? height * profile.height / restHeight : profile.height))
-    : undefined;
+  const compareHeight = !isPlatformer && compare;
+  const targetHeight = compareHeight ? profile?.height : undefined;
   const dimensions = image && height ? roomScalePreviewDimensions(
     Math.max(1, Math.round(image.width * Math.abs(scaleX))), height, targetHeight
   ) : null;
@@ -156,7 +155,7 @@ export function RoomScalePreview({
     || placement.left + placement.width > visible.width || placement.top + placement.height > visible.height);
   const frameStatus = offscreen ? "Pose de {0} px · Fora do quadro"
     : clipped ? "Pose de {0} px · Cortada pelo quadro" : "Pose de {0} px · Inteira no quadro";
-  const placed = !!placement && (Boolean(platformer) || compare || reference !== null);
+  const placed = !!placement && (activePhase !== "rest" || compareHeight || reference !== null);
   const placementLabel = ui("Posicionar player na prévia");
   const placementHelp = ui("Clique na prévia ou use as setas para posicionar os pés.");
   const percentage = (height: number) => (height / visible.height * 100).toLocaleString(locale, { maximumFractionDigits: 1 });
@@ -169,6 +168,7 @@ export function RoomScalePreview({
   }
 
   return <div className="room-scale-preview">
+    {isPlatformer ? <strong>{ui("Enquadramento da câmera")}</strong> : null}
     <div className="room-scale-preview-stage">
       {renderScene(placed || activePhase !== "rest", viewport)}
       {placed && placement && image ? <img
@@ -207,19 +207,20 @@ export function RoomScalePreview({
     </div>
     <label className="room-scale-profile-select">
       <span>{ui("Perfil de escala")}</span>
-      <select value={profile.id} onChange={event => {
+      <select value={profile?.id ?? ""} onChange={event => {
         const next = normalizeRoomScaleProfile(event.currentTarget.value);
         if (!next) return;
         onProfileChange(next);
-        setCompare(true);
+        if (!isPlatformer) setCompare(true);
       }}>
+        {isPlatformer ? <option value="" disabled>{ui("Escolha um perfil")}</option> : null}
         {profiles.map(item => <option key={item.id} value={item.id}>{ui(item.label)} · {item.height} px</option>)}
       </select>
     </label>
-    <label className="room-scale-preview-toggle">
+    {!isPlatformer ? <label className="room-scale-preview-toggle">
       <input type="checkbox" checked={compare} disabled={!restHeight} onChange={event => setCompare(event.currentTarget.checked)} />
       {ui("Simular altura do perfil")}
-    </label>
+    </label> : null}
     {platformer ? <label className="room-scale-profile-select">
       <span>{ui("Quadro do salto")}</span>
       <select value={activePhase} onChange={event => {
@@ -233,9 +234,11 @@ export function RoomScalePreview({
     </label> : null}
     <div aria-live="polite" className="room-scale-preview-metrics">
       {restHeight
-        ? ui(platformer ? "Repouso {0} px ({1}%) · Meta {2} px ({3}%)" : "Player {0} px ({1}%) · Meta {2} px ({3}%)", {
-          0: restHeight, 1: percentage(restHeight), 2: profile.height, 3: percentage(profile.height)
-        })
+        ? profile
+          ? ui(isPlatformer ? "Repouso {0} px · Referência {1} px" : "Player {0} px ({1}%) · Meta {2} px ({3}%)",
+            isPlatformer ? { 0: restHeight, 1: profile.height }
+              : { 0: restHeight, 1: percentage(restHeight), 2: profile.height, 3: percentage(profile.height) })
+          : ui("Repouso {0} px", { 0: restHeight })
         : restImage === undefined ? ui("Carregando sprite do player…") : ui("Vincule um sprite visível ao player da cena.")}
       {platformer && activePhase !== "rest" && placement
         ? <div>{ui(frameStatus, { 0: placement.height })}</div>

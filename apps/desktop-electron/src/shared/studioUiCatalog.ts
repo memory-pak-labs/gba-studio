@@ -16366,6 +16366,26 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
     "GBA preview",
     "Vista previa GBA"
   ],
+  "Enquadramento da câmera": ["Enquadramento da câmera", "Camera framing", "Encuadre de cámara"],
+  "Escolha um perfil": ["Escolha um perfil", "Choose a profile", "Elige un perfil"],
+  "A altura visível do player em repouso orienta o tamanho do cenário, dos NPCs e dos objetos.": [
+    "A altura visível do player em repouso orienta o tamanho do cenário, dos NPCs e dos objetos.",
+    "The player's visible idle height guides the size of the environment, NPCs, and objects.",
+    "La altura visible del jugador en reposo orienta el tamaño del escenario, los PNJ y los objetos."
+  ],
+  "Mostre mais terreno e use silhuetas simples.": [
+    "Mostre mais terreno e use silhuetas simples.", "Show more terrain and use simple silhouettes.", "Muestra más terreno y usa siluetas sencillas."
+  ],
+  "Equilibre a leitura do terreno com o detalhe dos personagens.": [
+    "Equilibre a leitura do terreno com o detalhe dos personagens.", "Balance readable terrain with character detail.", "Equilibra la legibilidad del terreno con el detalle de los personajes."
+  ],
+  "Dê mais espaço aos personagens e confira o salto e a área de pouso no quadro.": [
+    "Dê mais espaço aos personagens e confira o salto e a área de pouso no quadro.",
+    "Give characters more room and check the jump and landing area in frame.",
+    "Da más espacio a los personajes y comprueba el salto y la zona de aterrizaje en el encuadre."
+  ],
+  "Repouso {0} px · Referência {1} px": ["Repouso {0} px · Referência {1} px", "Idle {0} px · Reference {1} px", "Reposo {0} px · Referencia {1} px"],
+  "Repouso {0} px": ["Repouso {0} px", "Idle {0} px", "Reposo {0} px"],
   "Percurso amplo": ["Percurso amplo", "Wide traversal", "Recorrido amplio"],
   "Aventura lateral": ["Aventura lateral", "Side-scrolling adventure", "Aventura lateral"],
   "Ação próxima": ["Ação próxima", "Close action", "Acción cercana"],
@@ -16374,7 +16394,6 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
   "Salto duplo": ["Salto duplo", "Double jump", "Salto doble"],
   "Pouso": ["Pouso", "Landing", "Aterrizaje"],
   "Quadro do salto": ["Quadro do salto", "Jump phase", "Fase del salto"],
-  "Repouso {0} px ({1}%) · Meta {2} px ({3}%)": ["Repouso {0} px ({1}%) · Meta {2} px ({3}%)", "Idle {0} px ({1}%) · Target {2} px ({3}%)", "Reposo {0} px ({1}%) · Objetivo {2} px ({3}%)"],
   "Pose de {0} px · Fora do quadro": ["Pose de {0} px · Fora do quadro", "{0} px pose · Out of view", "Pose de {0} px · Fuera del encuadre"],
   "Pose de {0} px · Cortada pelo quadro": ["Pose de {0} px · Cortada pelo quadro", "{0} px pose · Clipped by the viewport", "Pose de {0} px · Recortada por el encuadre"],
   "Pose de {0} px · Inteira no quadro": ["Pose de {0} px · Inteira no quadro", "{0} px pose · Fully in view", "Pose de {0} px · Visible por completo"],

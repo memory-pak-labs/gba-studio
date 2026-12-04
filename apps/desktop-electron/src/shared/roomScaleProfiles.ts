@@ -1,3 +1,6 @@
+import { GBA_VIEWPORT_PIXELS } from "./focusSceneViewport.js";
+import { gbaTileSizePx } from "./gbaRendering.js";
+
 export const ROOM_SCALE_PROFILES = [
   { id: "wide", label: "Exploração ampla", height: 20 },
   { id: "adventure", label: "Aventura", height: 32 },
@@ -6,11 +9,24 @@ export const ROOM_SCALE_PROFILES = [
 
 export type RoomScaleProfileID = typeof ROOM_SCALE_PROFILES[number]["id"];
 
-const PLATFORMER_SCALE_PROFILES = [
-  { id: "wide", label: "Percurso amplo", height: 24 },
-  { id: "adventure", label: "Aventura lateral", height: 32 },
-  { id: "close", label: "Ação próxima", height: 40 }
+export const PLATFORMER_SCALE_PROFILES = [
+  { id: "wide", label: "Percurso amplo", height: 24, composition: "Mostre mais terreno e use silhuetas simples." },
+  { id: "adventure", label: "Aventura lateral", height: 32, composition: "Equilibre a leitura do terreno com o detalhe dos personagens." },
+  { id: "close", label: "Ação próxima", height: 40, composition: "Dê mais espaço aos personagens e confira o salto e a área de pouso no quadro." }
 ] as const;
+
+export const PLATFORMER_ASSET_GUIDANCE = "Use a altura visível do player em repouso, excluindo margens transparentes. Desenhe os NPCs, portas e plataformas em relação a ele e planeje o fundo na grade de tiles. Produza a arte em tamanho nativo para o recorte da câmera a 1×.";
+
+export function platformerScaleBrief(id: RoomScaleProfileID) {
+  const profile = PLATFORMER_SCALE_PROFILES.find(profile => profile.id === id)!;
+  return {
+    ...profile,
+    perspective: "side-view" as const,
+    viewport: { ...GBA_VIEWPORT_PIXELS, scale: 1 as const },
+    tileSizePx: gbaTileSizePx,
+    guidance: PLATFORMER_ASSET_GUIDANCE
+  };
+}
 
 export function scaleProfilesForSceneType(sceneType: string): readonly { id: RoomScaleProfileID; label: string; height: number }[] {
   if (sceneType === "platformer") return PLATFORMER_SCALE_PROFILES;
