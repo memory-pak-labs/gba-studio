@@ -46,6 +46,8 @@ export default defineConfig({
           pool: "threads",
           maxWorkers: 1,
           fileParallelism: false,
+          // The canonical project export is prepared in beforeAll hooks.
+          hookTimeout: 90_000,
           // Full-project fixtures need a quiet CPU and heap after parallel unit work.
           sequence: { groupOrder: 1 }
         }
