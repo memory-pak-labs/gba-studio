@@ -123,6 +123,73 @@ describe("asset import filesystem integration", () => {
     await expect(readFile(path.join(projectRoot, "Assets", "sprites", "hero 2.png"), "utf8")).resolves.toBe("new");
   });
 
+  it("preserves distinct file contents when simultaneous imports share a name", async () => {
+    const root = await makeTemporaryRoot("gbastudio-concurrent-import-");
+    const projectPath = path.join(root, "project", "Demo.gba-project");
+    const sources = await Promise.all(["red", "blue", "green"].map(async (color) => {
+      const directory = path.join(root, color);
+      await mkdir(directory);
+      const source = path.join(directory, "hero.png");
+      await writeFile(source, color);
+      return { color, source };
+    }));
+
+    const copies = await Promise.all(sources.map(async ({ color, source }) => {
+      const [asset] = await copyFilesIntoProjectAssets(projectPath, [source], () => color);
+      await expect(readFile(path.resolve(path.dirname(projectPath), asset!.relativePath), "utf8")).resolves.toBe(color);
+      return asset!.name;
+    }));
+    expect(copies.sort()).toEqual(["hero 2.png", "hero 3.png", "hero.png"]);
+  });
+
+  it("rolls back copied assets and converted instruments when a later file fails", async () => {
+    const { soundFontFixture } = await import("../testFixtures/soundFont.js");
+    const root = await makeTemporaryRoot("gbastudio-failed-import-");
+    const projectDirectory = path.join(root, "project");
+    const sprites = path.join(projectDirectory, "Assets", "sprites");
+    await mkdir(sprites, { recursive: true });
+    await writeFile(path.join(sprites, "hero.png"), testPng(40));
+    const sprite = path.join(root, "hero.png");
+    const soundFont = path.join(root, "instrument.sf2");
+    const invalid = path.join(root, "invalid.sf2");
+    await writeFile(sprite, testPng(80));
+    await writeFile(soundFont, soundFontFixture());
+    await writeFile(invalid, "not a SoundFont");
+
+    await expect(copyFilesIntoProjectAssets(path.join(projectDirectory, "Demo.gba-project"), [sprite, soundFont, invalid], () => "new"))
+      .rejects.toThrow(/SoundFont/);
+    expect(await readdir(sprites)).toEqual(["hero.png"]);
+    expect(await readFile(path.join(sprites, "hero.png"))).toEqual(testPng(40));
+    expect(await readdir(path.join(projectDirectory, "Assets", "audio"))).toEqual([]);
+  });
+
+  it("uses the file extension to distinguish images and documents from audio", async () => {
+    const root = await makeTemporaryRoot("gbastudio-import-kind-");
+    const music = path.join(root, "Músicas");
+    await mkdir(music);
+    const sources = ["cover.png", "notes.txt", "song.wav"].map(name => path.join(music, name));
+    await writeFile(sources[0]!, testPng(80));
+    await writeFile(sources[1]!, "notes");
+    await writeFile(sources[2]!, "samples");
+
+    const assets = await copyFilesIntoProjectAssets(path.join(root, "project", "Demo.gba-project"), sources, () => "asset");
+    expect(assets.map(asset => asset.kind)).toEqual(["Sprite", "Arquivo", "Musica"]);
+  });
+
+  it.each([
+    { scope: "audio" as const, file: "hero.png", message: "Selecione um arquivo de áudio" },
+    { scope: "sprite" as const, file: "intro.gif", message: "Selecione uma imagem PNG" },
+    { scope: "tileset" as const, file: "bank.sf2", message: "Selecione uma imagem PNG" }
+  ])("rejects $file from the $scope picker before copying it", async ({ scope, file, message }) => {
+    const root = await makeTemporaryRoot("gbastudio-import-scope-");
+    const source = path.join(root, file);
+    const projectDirectory = path.join(root, "project");
+    await writeFile(source, testPng(100));
+    await expect(copyFilesIntoProjectAssets(path.join(projectDirectory, "Demo.gba-project"), [source], () => "asset", { scope }))
+      .rejects.toThrow(message);
+    await expect(readdir(projectDirectory)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
   it("keeps both physical versions and follows undo, redo, save, reopen and Save As", async () => {
     const projectRoot = await makeTemporaryRoot("gbastudio-electron-project-");
     const sourceRoot = await makeTemporaryRoot("gbastudio-electron-source-");

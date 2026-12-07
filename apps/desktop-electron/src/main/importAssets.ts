@@ -1,6 +1,7 @@
-import { access, copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { ImportedAssetFile } from "../shared/ipc.js";
+import type { ImportAssetsRequest, ImportedAssetFile } from "../shared/ipc.js";
 import { assetKindForFileName, systemImageForAssetKind } from "../shared/filesWorkspace.js";
 import { convertSoundFont } from "./soundFont.js";
 import { validateAssetReplacement } from "./assetReplacementFormat.js";
@@ -10,6 +11,7 @@ const ASSETS_FOLDER_NAME = "Assets";
 const IMAGE_EXTENSIONS = ["apng", "bmp", "gif", "jpg", "jpeg", "png", "webp"];
 const MUSIC_EXTENSIONS = ["it", "mod", "s3m", "xm"];
 const SFX_EXTENSIONS = ["flac", "mp3", "ogg", "wav"];
+export const AUDIO_IMPORT_EXTENSIONS = ["sf2", ...MUSIC_EXTENSIONS, ...SFX_EXTENSIONS];
 
 export type AssetIDFactory = () => string;
 
@@ -24,26 +26,18 @@ export interface CopiedReferenceImageAsset {
   relativePath: string;
 }
 
-async function fileExists(filePath: string): Promise<boolean> {
-  try {
-    await access(filePath);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function uniqueDestinationPath(assetsDirectory: string, fileName: string): Promise<string> {
+async function copyToAvailablePath(sourcePath: string, assetsDirectory: string, fileName: string): Promise<string> {
   const parsed = path.parse(fileName);
-  let candidate = path.join(assetsDirectory, fileName);
-  let index = 2;
-
-  while (await fileExists(candidate)) {
-    candidate = path.join(assetsDirectory, `${parsed.name} ${index}${parsed.ext}`);
-    index += 1;
+  for (let index = 1; ; index += 1) {
+    const name = index === 1 ? fileName : `${parsed.name} ${index}${parsed.ext}`;
+    const destination = path.join(assetsDirectory, name);
+    try {
+      await copyFile(sourcePath, destination, constants.COPYFILE_EXCL);
+      return destination;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
   }
-
-  return candidate;
 }
 
 function fileExtension(fileName: string): string {
@@ -68,12 +62,9 @@ function tokenMatches(sourcePath: string, candidates: string[]): boolean {
 function importedAssetKindForSourcePath(sourcePath: string): string {
   const extension = fileExtension(sourcePath);
 
-  if (MUSIC_EXTENSIONS.includes(extension) || tokenMatches(sourcePath, ["music", "musica", "musicas", "song", "songs", "bgm"])) {
-    return "Musica";
-  }
-
-  if (SFX_EXTENSIONS.includes(extension) || tokenMatches(sourcePath, ["sfx", "sound", "sounds", "som", "sons"])) {
-    return "SFX";
+  if (MUSIC_EXTENSIONS.includes(extension)) return "Musica";
+  if (SFX_EXTENSIONS.includes(extension)) {
+    return tokenMatches(sourcePath, ["music", "musica", "musicas", "song", "songs", "bgm"]) ? "Musica" : "SFX";
   }
 
   if (IMAGE_EXTENSIONS.includes(extension)) {
@@ -135,6 +126,41 @@ function projectRelativeSourcePath(projectPath: string, source: string): string 
 
 export interface CopyFilesIntoProjectAssetsOptions {
   forcedKind?: string;
+  scope?: ImportAssetsRequest["scope"];
+}
+
+async function copySoundFont(
+  sourcePath: string,
+  projectDirectory: string,
+  makeAssetID: AssetIDFactory,
+  createdPaths: string[]
+): Promise<ImportedAssetFile[]> {
+  if ((await stat(sourcePath)).size > 128 * 1024 * 1024) throw new Error("SoundFont: banco maior que 128 MiB.");
+  const converted = convertSoundFont(await readFile(sourcePath), path.basename(sourcePath));
+  const audioDirectory = path.join(projectDirectory, ASSETS_FOLDER_NAME, "audio");
+  await mkdir(audioDirectory, { recursive: true });
+  const directory = await mkdtemp(path.join(audioDirectory, "sf2-"));
+  createdPaths.push(directory);
+  const folder = path.basename(directory);
+  const generated: ImportedAssetFile[] = [];
+  for (const [index, instrument] of converted.instruments.entries()) {
+    const fileName = `zone-${index + 1}.wav`;
+    await writeFile(path.join(directory, fileName), instrument.wav, { flag: "wx" });
+    generated.push({
+      id: makeAssetID(),
+      name: `${folder}-${fileName}`,
+      relativePath: `${ASSETS_FOLDER_NAME}/audio/${folder}/${fileName}`,
+      kind: "Audio",
+      systemImage: "music.note",
+      metadata: {
+        soundFontInstrument: { name: instrument.name, sampleRootNote: instrument.rootNote, sampleLoop: instrument.loop, envelope: "Soft ADSR" },
+        soundFont: { sourceName: path.basename(sourcePath), sourceSha256: converted.sourceSha256, copyright: converted.copyright,
+          preset: instrument.preset, bank: instrument.bank, keyRange: instrument.keyRange, velocityRange: instrument.velocityRange,
+          warnings: converted.warnings }
+      }
+    });
+  }
+  return generated;
 }
 
 export async function copyFilesIntoProjectAssets(
@@ -143,51 +169,43 @@ export async function copyFilesIntoProjectAssets(
   makeAssetID: AssetIDFactory,
   options: CopyFilesIntoProjectAssetsOptions = {}
 ): Promise<ImportedAssetFile[]> {
+  const { scope } = options;
+  if (scope === "audio" && sourcePaths.some(source => !AUDIO_IMPORT_EXTENSIONS.includes(fileExtension(source)))) {
+    throw new Error("Selecione um arquivo de áudio compatível.");
+  }
+  if ((scope === "sprite" || scope === "tileset") && sourcePaths.some(source => fileExtension(source) !== "png")) {
+    throw new Error("Selecione uma imagem PNG.");
+  }
+
   const projectDirectory = path.dirname(projectPath);
-
+  const forcedKind = options.forcedKind ?? (scope === "tileset" ? "Tileset" : scope === "sprite" ? "Sprite" : undefined);
   const importedAssets: ImportedAssetFile[] = [];
-  for (const sourcePath of sourcePaths) {
-    if (fileExtension(sourcePath) === "sf2") {
-      if ((await stat(sourcePath)).size > 128 * 1024 * 1024) throw new Error("SoundFont: banco maior que 128 MiB.");
-      const converted = convertSoundFont(await readFile(sourcePath), path.basename(sourcePath));
-      const audioDirectory = path.join(projectDirectory, ASSETS_FOLDER_NAME, "audio");
-      await mkdir(audioDirectory, { recursive: true });
-      const directory = await mkdtemp(path.join(audioDirectory, "sf2-"));
-      const generated: ImportedAssetFile[] = [];
-      try {
-        for (const [index, instrument] of converted.instruments.entries()) {
-          const fileName = `zone-${index + 1}.wav`;
-          await writeFile(path.join(directory, fileName), instrument.wav, { flag: "wx" });
-          generated.push({ id: makeAssetID(), name: `${path.basename(directory)}-${fileName}`,
-            relativePath: `${ASSETS_FOLDER_NAME}/audio/${path.basename(directory)}/${fileName}`, kind: "Audio", systemImage: "music.note",
-            metadata: { soundFontInstrument: { name: instrument.name, sampleRootNote: instrument.rootNote, sampleLoop: instrument.loop, envelope: "Soft ADSR" },
-              soundFont: { sourceName: path.basename(sourcePath), sourceSha256: converted.sourceSha256, copyright: converted.copyright,
-                preset: instrument.preset, bank: instrument.bank, keyRange: instrument.keyRange, velocityRange: instrument.velocityRange,
-                warnings: converted.warnings } } });
-        }
-      } catch (error) {
-        await rm(directory, { recursive: true, force: true });
-        throw error;
+  const createdPaths: string[] = [];
+  try {
+    for (const sourcePath of sourcePaths) {
+      if (fileExtension(sourcePath) === "sf2") {
+        importedAssets.push(...await copySoundFont(sourcePath, projectDirectory, makeAssetID, createdPaths));
+        continue;
       }
-      importedAssets.push(...generated);
-      continue;
+      const kind = forcedKind ?? importedAssetKindForSourcePath(sourcePath);
+      const assetFolder = assetFolderForKind(kind);
+      const assetsDirectory = path.join(projectDirectory, ASSETS_FOLDER_NAME, assetFolder);
+      await mkdir(assetsDirectory, { recursive: true });
+      const destination = await copyToAvailablePath(sourcePath, assetsDirectory, path.basename(sourcePath));
+      createdPaths.push(destination);
+
+      const name = path.basename(destination);
+      importedAssets.push({
+        id: makeAssetID(),
+        name,
+        relativePath: assetsRelativePath(assetFolder, name),
+        kind,
+        systemImage: systemImageForAssetKind(kind)
+      });
     }
-    const kind = options.forcedKind ?? importedAssetKindForSourcePath(sourcePath);
-    const assetFolder = assetFolderForKind(kind);
-    const assetsDirectory = path.join(projectDirectory, ASSETS_FOLDER_NAME, assetFolder);
-    await mkdir(assetsDirectory, { recursive: true });
-
-    const destination = await uniqueDestinationPath(assetsDirectory, path.basename(sourcePath));
-    await copyFile(sourcePath, destination);
-
-    const name = path.basename(destination);
-    importedAssets.push({
-      id: makeAssetID(),
-      name,
-      relativePath: assetsRelativePath(assetFolder, name),
-      kind,
-      systemImage: systemImageForAssetKind(kind)
-    });
+  } catch (error) {
+    await Promise.allSettled(createdPaths.map(created => rm(created, { recursive: true, force: true })));
+    throw error;
   }
 
   return importedAssets;
@@ -238,8 +256,7 @@ export async function copyReferenceImageIntoProjectAssets(
   await mkdir(assetsDirectory, { recursive: true });
 
   const sourcePath = projectRelativeSourcePath(options.projectPath, options.referenceAssetName);
-  const destination = await uniqueDestinationPath(assetsDirectory, path.basename(options.spriteSheetName));
-  await copyFile(sourcePath, destination);
+  const destination = await copyToAvailablePath(sourcePath, assetsDirectory, path.basename(options.spriteSheetName));
 
   const name = path.basename(destination);
   return {
