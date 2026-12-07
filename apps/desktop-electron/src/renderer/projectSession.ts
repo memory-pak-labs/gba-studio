@@ -1,4 +1,4 @@
-import { assetFileSourceInProject, replaceAssetFileInProject } from "../shared/filesWorkspace.js";
+import { appendImportedAssetsToProject, assetFileSourceInProject, replaceAssetFileInProject } from "../shared/filesWorkspace.js";
 import type { ImportedAssetFile } from "../shared/ipc.js";
 import { summarizeGBAProject, type ParsedGBAProject } from "../shared/projectFile.js";
 import { setActiveRoomInProject } from "../shared/roomsWorkspace.js";
@@ -66,6 +66,33 @@ export function restoreProjectSessionHistory(session: ProjectSession, direction:
   return { ...session, dirty: hasUnsavedProjectData(history.present, session.savedData),
     project: { data: history.present, summary: summarizeGBAProject(history.present) },
     undoStack: history.undoStack, redoStack: history.redoStack };
+}
+
+export type ApplyImportedAssetUsage = (data: ParsedGBAProject["data"]) => ParsedGBAProject["data"] | null;
+
+/** Complete an asynchronous import against the newest data in the project that requested it. */
+export function commitProjectAssetImport(
+  current: ProjectSession | null,
+  requested: ProjectSession,
+  projectPath: string,
+  assets: ImportedAssetFile[],
+  applyUsage?: ApplyImportedAssetUsage
+): ProjectSession | null {
+  if (!current || !requested.identity || current.identity !== requested.identity) return current;
+  if (current.path !== projectPath && (current.path || requested.path)) return current;
+
+  const withAssets = appendImportedAssetsToProject(current.project.data, assets);
+  const data = applyUsage ? applyUsage(withAssets) : withAssets;
+  if (!data || data === current.project.data) return current;
+  const history = pushProjectHistory({ present: current.project.data, undoStack: current.undoStack, redoStack: current.redoStack }, data);
+  return {
+    ...current,
+    path: projectPath,
+    project: { data: history.present, summary: summarizeGBAProject(history.present) },
+    dirty: hasUnsavedProjectData(history.present, current.savedData),
+    undoStack: history.undoStack,
+    redoStack: history.redoStack
+  };
 }
 
 /** Apply a completed file selection only if its project and asset version are still current. */

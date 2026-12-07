@@ -124,6 +124,7 @@ import {
 } from "../shared/hudPresets";
 import type {
   AppCommand,
+  ImportedAssetFile,
   OpenProjectResult,
   SaveProjectResult,
   ValidateSettingsPathsResult
@@ -285,7 +286,7 @@ import {
 import { PluginCatalogModal } from "./PluginCatalogModal";
 import { saveNewProjectSession } from "./newProjectCreationFlow";
 import { saveExistingProjectSession } from "./projectSaveFlow";
-import { commitEditableTrackerImport, commitProjectAssetReplacement, markProjectSessionSaved, reconcileProjectSessionSaved, restoreProjectSessionHistory, selectProjectSessionRoom, type ProjectSession } from "./projectSession";
+import { commitEditableTrackerImport, commitProjectAssetImport, commitProjectAssetReplacement, markProjectSessionSaved, reconcileProjectSessionSaved, restoreProjectSessionHistory, selectProjectSessionRoom, type ApplyImportedAssetUsage, type ProjectSession } from "./projectSession";
 import { editTrackerModuleInProject, type TrackerModuleEdit } from "../shared/trackerModuleEditing.js";
 import { copyName, uniqueDefaultRoomName, droppedFiles, statusText } from "./rendererHelpers";
 import { RoomsWorkspace } from "./roomsWorkspace";
@@ -1354,6 +1355,21 @@ function App(): React.ReactElement {
     notifySuccess(ui("Arquivo de {0} substituído sem quebrar referências.", { 0: currentName }));
   }
 
+  function applyProjectAssetImport(
+    requested: ProjectSession,
+    projectPath: string,
+    assets: ImportedAssetFile[],
+    applyUsage?: ApplyImportedAssetUsage
+  ): boolean {
+    const current = dialogueSessionRef.current;
+    const next = commitProjectAssetImport(current, requested, projectPath, assets, applyUsage);
+    if (!next || next === current) return false;
+    projectHistoryGroupRef.current = null;
+    dialogueSessionRef.current = next;
+    setSession(next);
+    return true;
+  }
+
   async function importAssets(): Promise<void> {
     if (!session) return;
     const savedData = structuredClone(session.project.data);
@@ -1388,7 +1404,7 @@ function App(): React.ReactElement {
       return;
     }
 
-    commitProjectData(appendImportedAssetsToProject(session.project.data, importedAssets), { path: projectPath });
+    if (!applyProjectAssetImport(session, projectPath, importedAssets)) return;
     const plural = importedAssets.length === 1 ? "" : "s";
     notifySuccess(ui("{0} asset{1} importado{2}.", { 0: importedAssets.length, 1: plural, 2: plural }));
   }
@@ -1437,19 +1453,21 @@ function App(): React.ReactElement {
       notifyError(result.error);
       return;
     }
-    if (!result.animation || !result.assets?.length) {
+    const animation = result.animation;
+    if (!animation || !result.assets?.length) {
       notifyError(ui("Nenhuma animação GIF foi importada."));
       return;
     }
 
-    const withAssets = appendImportedAssetsToProject(session.project.data, result.assets);
-    const nextData = applyImportedAnimationToCutscene(withAssets, targetRoomID, result.animation);
-    if (nextData === withAssets) {
+    const applied = applyProjectAssetImport(session, projectPath, result.assets, (withAssets) => {
+      const withAnimation = applyImportedAnimationToCutscene(withAssets, targetRoomID, animation);
+      return withAnimation === withAssets ? null : withAnimation;
+    });
+    if (!applied) {
       notifyError(ui("Não foi possível aplicar a animação à Cutscene ativa."));
       return;
     }
-    commitProjectData(nextData, { path: projectPath });
-    notifySuccess(ui("GIF convertido: {0} frames em {1} frames GBA.", { 0: result.animation.frameCount, 1: result.animation.totalDurationFrames }));
+    notifySuccess(ui("GIF convertido: {0} frames em {1} frames GBA.", { 0: animation.frameCount, 1: animation.totalDurationFrames }));
   }
 
   async function importAudio(): Promise<void> {
@@ -1465,7 +1483,7 @@ function App(): React.ReactElement {
     }
 
     if (result.error) {
-      setStatus(result.error);
+      notifyError(ui(result.error));
       return;
     }
 
@@ -1475,7 +1493,7 @@ function App(): React.ReactElement {
       return;
     }
 
-    updateProjectData(appendImportedAssetsToProject(session.project.data, importedAssets));
+    if (!applyProjectAssetImport(session, session.path, importedAssets)) return;
     const plural = importedAssets.length === 1 ? "" : "s";
     const instrumentCount = importedAssets.filter(asset => asset.metadata?.soundFontInstrument).length;
     notifySuccess(instrumentCount === importedAssets.length
@@ -1518,8 +1536,7 @@ function App(): React.ReactElement {
       return;
     }
 
-    const nextData = appendImportedAssetsToProject(session.project.data, importedAssets);
-    commitProjectData(nextData, { path: projectPath });
+    if (!applyProjectAssetImport(session, projectPath, importedAssets)) return;
     const spriteAssets = importedAssets.filter((asset) => asset.kind === "Sprite");
     const lastImported = spriteAssets[spriteAssets.length - 1] ?? importedAssets[importedAssets.length - 1];
     setFocusedAssetRequest({
@@ -1595,9 +1612,11 @@ function App(): React.ReactElement {
     }
 
     const imported = importedAssets[0];
-    let nextData = appendImportedAssetsToProject(session.project.data, importedAssets);
-    nextData = updateRoomFieldsInProject(nextData, roomID, { backgroundAssetName: imported.name });
-    commitProjectData(nextData, { path: resolvedPath.path });
+    const applied = applyProjectAssetImport(session, resolvedPath.path, importedAssets, (withAssets) => {
+      const withBackground = updateRoomFieldsInProject(withAssets, roomID, { backgroundAssetName: imported.name });
+      return withBackground === withAssets ? null : withBackground;
+    });
+    if (!applied) return;
     const plural = importedAssets.length === 1 ? "" : "s";
     notifySuccess(ui("{0} tileset{1} importado{2} e aplicado{3} na room.", { 0: importedAssets.length, 1: plural, 2: plural, 3: plural }));
   }

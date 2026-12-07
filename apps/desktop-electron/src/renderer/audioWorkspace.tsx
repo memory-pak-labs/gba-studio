@@ -552,6 +552,19 @@ export function AudioWorkspace({
     }),
     [filterStatus, presentation?.items, searchQuery, selectedFormat, selectedKind, selectedOrigin, sortOption]
   );
+  const activeItem = visibleItems.find((item) => item.id === selectedAudioID)
+    ?? presentation?.items.find((item) => item.id === selectedAudioID)
+    ?? visibleItems[0]
+    ?? presentation?.items[0]
+    ?? null;
+  const activeTrackerID = activeItem?.trackerModule ? activeItem.id : null;
+  useEffect(() => {
+    if (activeTrackerID && pendingEditingAudioID.current === activeTrackerID) {
+      songTitleRef.current?.focus();
+      pendingEditingAudioID.current = null;
+    }
+  }, [activeTrackerID]);
+
   const filterChips = useMemo(
     () => presentation ? deriveAudioWorkspaceFilterChips(presentation, {
       kind: selectedKind,
@@ -737,12 +750,6 @@ export function AudioWorkspace({
     );
   }
 
-  const activeItem = visibleItems.find((item) => item.id === selectedAudioID)
-    ?? presentation.items.find((item) => item.id === selectedAudioID)
-    ?? visibleItems[0]
-    ?? presentation.items[0]
-    ?? null;
-
   function openAudioContextMenu(event: React.MouseEvent<HTMLElement>, item: AudioWorkspaceItem): void {
     event.preventDefault();
     event.stopPropagation();
@@ -770,12 +777,6 @@ export function AudioWorkspace({
     </div>
     {wavEditor}
   </div> : null;
-  useEffect(() => {
-    if (activeItem?.trackerModule && pendingEditingAudioID.current === activeItem.id) {
-      songTitleRef.current?.focus();
-      pendingEditingAudioID.current = null;
-    }
-  }, [activeItem?.id, Boolean(activeItem?.trackerModule)]);
   const canEditTempo = activeItem?.origin === "Composto" || Boolean(activeItem?.trackerModule);
   const moduleTempoLocked = activeItem?.trackerModule?.format === "MOD";
   const minTempo = activeItem?.trackerModule ? 32 : 40;

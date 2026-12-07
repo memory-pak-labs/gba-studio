@@ -24,7 +24,7 @@ import { writeProjectMemoryReport } from "./projectMemoryReport.js";
 import { writeRomOccupancyArtifact } from "./romOccupancyArtifact.js";
 import { readProjectEnginePackPath } from "../shared/engineRomPipeline.js";
 import { inspectEnginePack, readEnginePackVersion, runSelectedEnginePackBuild, runSelectedEnginePackBuildDryRun, runSelectedEnginePackDoctor } from "./enginePack.js";
-import { copyFilesIntoProjectAssets, copyReferenceImageIntoProjectAssets, reimportFileIntoProjectAsset } from "./importAssets.js";
+import { AUDIO_IMPORT_EXTENSIONS, copyFilesIntoProjectAssets, copyReferenceImageIntoProjectAssets, reimportFileIntoProjectAsset } from "./importAssets.js";
 import { importTransitionMask } from "./transitionMaskImport.js";
 import { importGifAnimationIntoProjectAssets } from "./gifAnimationImport.js";
 import { inspectAssetFile } from "./inspectAssetFile.js";
@@ -588,9 +588,9 @@ ipcMain.handle(ipcChannels.getCodexMcpServerRegistration, (_event, request: McpS
   }));
 });
 
-function smokeImportAssetPaths(): string[] {
+function smokeImportAssetPaths(): string[] | null {
   const rawValue = process.env.GBA_STUDIO_SMOKE_IMPORT_ASSETS?.trim();
-  if (!rawValue) return [];
+  if (!rawValue) return null;
 
   try {
     const parsed = JSON.parse(rawValue);
@@ -613,28 +613,14 @@ ipcMain.handle(ipcChannels.importAssets, async (_event, request: ImportAssetsReq
   }
 
   const maskScope = request.scope === "transition-mask";
-  const smokeAssetPaths = smokeImportAssetPaths();
-  if (smokeAssetPaths.length > 0 && !request.replaceRelativePath) {
-    try {
-      const assets = maskScope
-        ? [await importTransitionMask(request.projectPath, smokeAssetPaths[0]!, randomUUID())]
-        : await copyFilesIntoProjectAssets(request.projectPath, smokeAssetPaths, randomUUID);
-      return { canceled: false, assets };
-    } catch (error) {
-      return {
-        canceled: false,
-        error: error instanceof Error ? error.message : String(error)
-      };
-    }
-  }
-
   const audioScope = request.scope === "audio";
   const animationScope = request.scope === "animation";
   const tilesetScope = request.scope === "tileset";
   const spriteScope = request.scope === "sprite";
-  const result = await showLocalizedOpenDialog({
+  const smokeAssetPaths = request.replaceRelativePath ? null : smokeImportAssetPaths();
+  const result = smokeAssetPaths ? { canceled: smokeAssetPaths.length === 0, filePaths: smokeAssetPaths } : await showLocalizedOpenDialog({
     title: request.replaceRelativePath ? "Substituir arquivo" : maskScope ? "Importar máscara GIF" : animationScope ? "Importar animação GIF" : audioScope ? "Importar áudio MOD/WAV/SF2" : tilesetScope ? "Importar tileset PNG" : spriteScope ? "Importar sprite PNG" : "Importar assets",
-    properties: request.replaceRelativePath || maskScope ? ["openFile"] : ["openFile", "multiSelections"],
+    properties: request.replaceRelativePath || maskScope || animationScope ? ["openFile"] : ["openFile", "multiSelections"],
     filters: animationScope || maskScope
       ? [
         { name: "Animação GIF", extensions: ["gif"] },
@@ -642,7 +628,7 @@ ipcMain.handle(ipcChannels.importAssets, async (_event, request: ImportAssetsReq
       ]
       : audioScope
       ? [
-        { name: "Áudio MOD/WAV/SF2", extensions: ["sf2", "mod", "xm", "s3m", "it", "wav", "mp3", "ogg"] },
+        { name: "Áudio MOD/WAV/SF2", extensions: AUDIO_IMPORT_EXTENSIONS },
         { name: "Todos os arquivos", extensions: ["*"] }
       ]
       : tilesetScope || spriteScope
@@ -653,7 +639,7 @@ ipcMain.handle(ipcChannels.importAssets, async (_event, request: ImportAssetsReq
       : [
         {
           name: "Assets comuns",
-          extensions: ["png", "jpg", "jpeg", "webp", "bmp", "gif", "sf2", "mod", "xm", "s3m", "it", "wav", "mp3", "ogg"]
+          extensions: ["png", "jpg", "jpeg", "webp", "bmp", "gif", ...AUDIO_IMPORT_EXTENSIONS]
         },
         { name: "Todos os arquivos", extensions: ["*"] }
       ]
@@ -682,7 +668,7 @@ ipcMain.handle(ipcChannels.importAssets, async (_event, request: ImportAssetsReq
         request.projectPath,
         result.filePaths,
         randomUUID,
-        tilesetScope ? { forcedKind: "Tileset" } : spriteScope ? { forcedKind: "Sprite" } : {}
+        { scope: request.scope }
       );
     return { canceled: false, assets };
   } catch (error) {
