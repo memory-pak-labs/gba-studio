@@ -3,6 +3,8 @@ import react from "@vitejs/plugin-react";
 import { availableParallelism } from "node:os";
 
 const projectFixtureTests = [
+  "src/main/galleryAnnexIsolation.test.ts",
+  "src/main/tideAnnexExport.test.ts",
   "src/renderer/roomsWorkspace.test.tsx",
   "src/shared/sceneAnalysis.test.ts",
   "src/shared/projectCompactOpen.test.ts",
