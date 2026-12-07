@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import { createBlankProjectData } from "../shared/newProject.js";
 import { summarizeGBAProject } from "../shared/projectFile.js";
 import { createRoomInProject, setActiveRoomInProject } from "../shared/roomsWorkspace.js";
-import { commitProjectAssetReplacement, markProjectSessionSaved, reconcileProjectSessionSaved, restoreProjectSessionHistory, selectProjectSessionRoom, type ProjectSession } from "./projectSession.js";
+import { commitProjectAssetImport, commitProjectAssetReplacement, markProjectSessionSaved, reconcileProjectSessionSaved, restoreProjectSessionHistory, selectProjectSessionRoom, type ProjectSession } from "./projectSession.js";
+
+function importedSprite(id: string, name: string) {
+  return { id, name, kind: "Sprite", relativePath: `Assets/sprites/${name}`, systemImage: "photo" };
+}
 
 function saved(): ProjectSession {
   const data = setActiveRoomInProject(createRoomInProject(createBlankProjectData({ name: "Saved" }), {
@@ -53,6 +57,30 @@ describe("saved project history", () => {
     expect(restoreProjectSessionHistory(reconciled!, "undo").dirty).toBe(false);
     const other = saved();
     expect(reconcileProjectSessionSaved(other, start, "/new.gba-project", savedData)).toBe(other);
+  });
+  it("applies simultaneous imports to the latest edit and keeps independent undo entries", () => {
+    const requested = saved();
+    const later = edit(requested, "Edited during import");
+    const projectPath = requested.path!;
+    const first = commitProjectAssetImport(later, requested, projectPath, [importedSprite("first", "Plaque.png")])!;
+    const second = commitProjectAssetImport(first, requested, projectPath, [importedSprite("second", "Plaque 2.png")])!;
+
+    expect(second.project.data.name).toBe(later.project.data.name);
+    expect(second.project.data.assets).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "first", name: "Plaque.png" }),
+      expect.objectContaining({ id: "second", name: "Plaque 2.png" })
+    ]));
+    expect(restoreProjectSessionHistory(second, "undo").project.data).toEqual(first.project.data);
+    expect(restoreProjectSessionHistory(first, "undo").project.data).toEqual(later.project.data);
+  });
+  it("ignores a pending import after a project switch or Save As", () => {
+    const requested = saved();
+    const other = saved();
+    const moved = { ...requested, path: "/moved.gba-project" };
+    const assets = [importedSprite("file", "Plaque.png")];
+
+    expect(commitProjectAssetImport(other, requested, requested.path!, assets)).toBe(other);
+    expect(commitProjectAssetImport(moved, requested, requested.path!, assets)).toBe(moved);
   });
   it("applies a finished replacement to the current session without dropping edits or a newer asset version", () => {
     const initial = saved();
