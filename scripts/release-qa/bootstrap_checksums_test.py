@@ -1,10 +1,13 @@
 import hashlib
+import io
 import json
 from pathlib import Path
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
-from bootstrap_checksums import build_checksums, expected_packages, normalized, verify_packaging_run_source
+import zipfile
+from bootstrap_checksums import build_checksums, expected_packages, normalized, verify_packaging_run_source, verify_portable_archives
 
 
 class BootstrapChecksumsTests(unittest.TestCase):
@@ -50,6 +53,23 @@ class BootstrapChecksumsTests(unittest.TestCase):
     def test_rejects_unexpected_or_missing_package(self):
         (self.root/'GBA-Studio-linux-x64'/'unrelated.zip').write_bytes(b'x')
         with self.assertRaises(AssertionError): self.check()
+
+    def test_verifies_portable_archive_layout_and_integrity(self):
+        windows = self.root / 'GBA-Studio-windows-x64' / f'GBA Studio-{self.version}-win.zip'
+        linux = self.root / 'GBA-Studio-linux-x64' / f'GBA-Studio-{self.version}-linux-x64.tar.gz'
+        with zipfile.ZipFile(windows, 'w') as archive:
+            archive.writestr('gba-studio.exe', b'executable')
+            archive.writestr('resources/app.asar', b'application')
+        with tarfile.open(linux, 'w:gz') as archive:
+            for name in ('portable/gba-studio', 'portable/resources/app.asar'):
+                member = tarfile.TarInfo(name)
+                member.size = 4
+                archive.addfile(member, io.BytesIO(b'test'))
+        (self.root / 'GBA-Studio-windows-x64' / f'GBA.Studio-{self.version}-win.zip').unlink()
+        verify_portable_archives(self.root, self.version)
+        linux.write_bytes(linux.read_bytes()[:-4])
+        with self.assertRaises(EOFError):
+            verify_portable_archives(self.root, self.version)
 
     @patch('bootstrap_checksums.gh')
     def test_accepts_packaging_with_only_release_qa_changes(self, gh):

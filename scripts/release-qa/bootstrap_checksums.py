@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Build checksums for an existing draft from its immutable CI artifacts."""
+import gzip
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import tarfile
 import tempfile
+import zipfile
 
 
 def gh(*args):
@@ -61,6 +64,24 @@ def normalized(name, version):
         if name == f'GBA-Studio-{platform}-licenses-and-sources.zip':
             name = f'GBA-Studio-{version}-{platform}-licenses-and-sources.zip'
     return name
+
+
+def verify_portable_archives(stage, version):
+    windows, = (stage / 'GBA-Studio-windows-x64').glob(f'*{version}-win.zip')
+    with zipfile.ZipFile(windows) as archive:
+        names = {name.removeprefix('./') for name in archive.namelist()}
+        assert {'gba-studio.exe', 'resources/app.asar'} <= names, 'Incomplete portable Windows layout'
+        assert archive.testzip() is None, 'Corrupt portable Windows ZIP'
+
+    linux = stage / 'GBA-Studio-linux-x64' / f'GBA-Studio-{version}-linux-x64.tar.gz'
+    with gzip.open(linux, 'rb') as compressed:
+        with tarfile.open(fileobj=compressed, mode='r|') as archive:
+            names = {'/' + member.name for member in archive if member.isfile()}
+        # Reach gzip's trailer to validate the complete compressed stream.
+        while compressed.read(1024 * 1024):
+            pass
+    assert any(name.endswith('/gba-studio') for name in names), 'Missing portable Linux executable'
+    assert any(name.endswith('/resources/app.asar') for name in names), 'Missing portable Linux app data'
 
 
 def build_checksums(stage, manifest, version, tag, sha, assets):
@@ -120,6 +141,8 @@ def main():
             manifest = json.loads(manifest_path.read_text())
         for name in ['GBA-Studio-windows-x64','GBA-Studio-linux-x64']:
             gh('run','download',run_id,'--repo',repo,'--name',name,'--dir',str(stage/name))
+        verify_portable_archives(stage, version)
+        print('Verified the archive integrity and layout of the Windows ZIP and Linux TAR.GZ.')
         extras = stage/'extras'; extras.mkdir()
         for name in ['BUILD_INFO.json','VALIDATION.md','RELEASE_NOTES.md'] + [f'GBA-Studio-{version}-macos-{arch}-licenses-and-sources.zip' for arch in ['arm64','x64']]:
             gh('release','download',tag,'--repo',repo,'--pattern',name,'--dir',str(extras))
