@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
+import { appendImportedAssetsToProject } from "../shared/filesWorkspace.js";
 import { createBlankProjectData } from "../shared/newProject.js";
 import { createAudioItemInProject, deriveAudioWorkspacePresentation } from "../shared/audioWorkspace.js";
 import { AudioWorkspace } from "./audioWorkspace.js";
@@ -113,6 +114,37 @@ describe("visual PCM composer", () => {
     expect(onImportAudio).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
+  it.each([
+    { button: "Criar música", choice: "Música PCM", name: "Primeira música" },
+    { button: "Criar SFX", choice: "Efeito PCM", name: "Primeiro efeito" },
+    { button: "Importar MOD/WAV/SF2", choice: null, name: "Faixa externa.wav" }
+  ])("renders the first audio item after $button in the same workspace", async ({ button, choice, name }) => {
+    const user = userEvent.setup();
+    const empty = blank();
+    const props = handlers({
+      onCreateAudio: (kind: "Musica" | "SFX", synthesis: "PCM" | "PSG") => {
+        publish(createAudioItemInProject(empty, { id: "first", name, kind, synthesis }));
+      },
+      onImportAudio: () => publish(appendImportedAssetsToProject(empty, [{
+        id: "track", name, relativePath: `Assets/sfx/${name}`, kind: "SFX", systemImage: "waveform"
+      }]))
+    });
+    const view = render(<AudioWorkspace presentation={null} {...props} />);
+    function publish(data: ReturnType<typeof blank>) {
+      view.rerender(<AudioWorkspace presentation={deriveAudioWorkspacePresentation(data)} {...props} />);
+    }
+
+    publish(empty);
+    await user.click(screen.getByRole("button", { name: button }));
+    if (choice) await user.click(screen.getByRole("button", { name: choice }));
+    expect(screen.getByRole("heading", { name })).toBeVisible();
+    expect(screen.queryByText("A biblioteca de áudio está vazia.")).not.toBeInTheDocument();
+
+    publish(empty);
+    expect(screen.getByText("A biblioteca de áudio está vazia.")).toBeVisible();
+    expect(screen.getByRole("button", { name: button })).toBeEnabled();
+  });
+
   it("keeps sixteen lanes reachable while editing one full piano at a time", async () => {
     const data = createAudioItemInProject(blank(), { id: "song", name: "Tema", kind: "Musica", synthesis: "PCM" });
     const audio = (data.audioItems as any[])[0];
