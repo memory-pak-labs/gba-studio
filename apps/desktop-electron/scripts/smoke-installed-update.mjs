@@ -19,6 +19,7 @@ if (!process.env.GBA_UPDATER_QA_ROOT) throw new Error('QA root is required');
 const fixture = JSON.parse(await readFile(path.join(root, 'fixture.json'), 'utf8'));
 const projectDir = path.join(root, 'project');
 const project = path.join(projectDir, 'exemplo-gba.gba-project');
+const dialogueTestText = 'Nova fala.';
 const evidence = path.join(root, 'evidence');
 await mkdir(evidence, { recursive: true });
 await copySmokeProject(path.join(appRoot, 'default-assets/templates/exemplo-gba'), projectDir);
@@ -133,8 +134,22 @@ try {
   await evaluate("document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',metaKey:true,ctrlKey:true,bubbles:true}))");
   await waitFor("Boolean(document.querySelector('.studio-command-palette'))", 'command palette');
   await evaluate("[...document.querySelectorAll('.studio-command-results button')].find(b=>b.textContent.includes('Criar diálogo')).click()");
-  await waitFor("Boolean(document.querySelector('.studio-dialog-card input'))", 'dialogue creation');
-  await click('OK', "document.querySelector('.studio-dialog-card')");
+  const dialogueDialog = await waitFor(`(() => {
+    if (document.querySelector('.dialogue-composer-dialog textarea')) return 'composer';
+    if (document.querySelector('.studio-dialog-card input')) return 'prompt';
+    return null;
+  })()`, 'dialogue creation');
+  if (dialogueDialog === 'composer') {
+    await evaluate(`(() => {
+      const field = document.querySelector('.dialogue-composer-dialog textarea[aria-label="Texto do diálogo"]');
+      const { set } = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+      set.call(field, ${JSON.stringify(dialogueTestText)});
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await click('Criar fala', "document.querySelector('.dialogue-composer-dialog')");
+  } else {
+    await click('OK', "document.querySelector('.studio-dialog-card')");
+  }
   await waitFor("Boolean(document.querySelector('.topbar-project em.dirty'))", 'dirty project');
   await wait(300);
   const blocked = await evaluate('window.gbaStudio.installAppUpdate()');
@@ -148,7 +163,7 @@ try {
   await poll(() => exited, 'source application exits', 180_000);
   const savedText = await readFile(project, 'utf8');
   const saved = JSON.parse(savedText);
-  assert(saved.dialogues.some((item) => !dialogueKeys.has(item.key) && item.text === 'Nova fala.'), 'New dialogue is saved before the update completes');
+  assert(saved.dialogues.some((item) => !dialogueKeys.has(item.key) && item.text === dialogueTestText), 'New dialogue is saved before the update completes');
   cdp.close();
   if (fixture.platform === 'win32') {
     // NSIS uses ExecShellAsUser; the restarted process does not inherit the QA CDP environment.
@@ -247,6 +262,11 @@ try {
         notices: [...document.querySelectorAll('.app-update-notice')].map(item => item.innerText),
         buttons: [...document.querySelectorAll('.app-update-notice button')].map(item => ({
           label: item.textContent.trim(), disabled: item.disabled, visible: item.getClientRects().length > 0
+        })),
+        dialogs: [...document.querySelectorAll('.studio-dialog-card')].map(item => ({
+          title: item.querySelector('h2')?.textContent,
+          buttons: [...item.querySelectorAll('button')].map(button => button.textContent.trim()),
+          error: item.querySelector('[role="alert"]')?.textContent
         }))
       })`));
       await screenshot('update-failure.png');
