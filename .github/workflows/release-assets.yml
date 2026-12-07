@@ -47,8 +47,10 @@ jobs:
           SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           python3 - <<'PY'
-          import base64, concurrent.futures, hashlib, json, os, re, subprocess
+          import base64, concurrent.futures, hashlib, json, os, re, subprocess, sys
           from pathlib import Path
+          sys.path.insert(0, 'scripts/release-qa')
+          from bootstrap_checksums import verify_packaging_run_source
 
           repo = os.environ['GITHUB_REPOSITORY']
           tag = os.environ['RELEASE_TAG']
@@ -70,9 +72,7 @@ jobs:
               return result
 
           release_created = release()['createdAt']
-          run = json.loads(gh('api', f'repos/{repo}/actions/runs/{run_id}'))
-          assert run['head_sha'] == sha and run['conclusion'] == 'success'
-          assert run['path'] == '.github/workflows/desktop-packages.yml'
+          verify_packaging_run_source(repo, run_id, sha)
           stage = Path('release-staging')
           stage.mkdir()
           gh('release', 'download', tag, '--repo', repo, '--pattern', 'SHA256SUMS.txt', '--dir', str(stage))

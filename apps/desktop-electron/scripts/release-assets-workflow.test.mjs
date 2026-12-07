@@ -2,9 +2,11 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const workflow = readFileSync(new URL('../../../.github/workflows/release-assets.yml', import.meta.url), 'utf8');
+const releaseQaPath = fileURLToPath(new URL('../../../scripts/release-qa/', import.meta.url));
 const body = workflow.split("python3 - <<'PY'\n")[1].split('\n          PY')[0]
   .split('\n').map(line => line.slice(10)).join('\n');
 const fixture = String.raw`
@@ -104,7 +106,7 @@ describe('montagem dos instaladores separados na release draft', () => {
     try {
       const output = execFileSync(process.env.GBA_STUDIO_TEST_PYTHON ?? 'python3', ['-c', fixture], {
         cwd: directory,
-        env: { ...process.env, RELEASE_WORKFLOW_PYTHON: body, RELEASE_FIXTURE_SCENARIO: scenario },
+        env: { ...process.env, PYTHONPATH: releaseQaPath, RELEASE_WORKFLOW_PYTHON: body, RELEASE_FIXTURE_SCENARIO: scenario },
         encoding: 'utf8'
       });
       expect(output).toContain('fixture OK');

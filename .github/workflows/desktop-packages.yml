@@ -7,6 +7,10 @@ on:
         description: 'Optional prior run with an identical engine source tree and ARM-Engine-Pack artifact'
         type: string
         default: ''
+      release_source_sha:
+        description: 'Optional approved source revision for the release source supplement'
+        type: string
+        default: ''
       updater_qa_source_run_id:
         description: 'Optional successful package run to test installed updates without rebuilding production packages'
         type: string
@@ -116,6 +120,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
@@ -160,7 +165,18 @@ jobs:
       - name: Check installer files
         run: npm run smoke:ci-artifacts -- --platform ${{ matrix.platform }}
       - name: Export exact source and bundled license supplement
-        run: python scripts/build-release-supplement.py --runtime build/embedded-runtime --platform ${{ matrix.platform }}-x64 --output release/GBA-Studio-${{ matrix.platform }}-x64-licenses-and-sources.zip --allow-generated-icons
+        shell: bash
+        env:
+          RELEASE_SOURCE_SHA: ${{ inputs.release_source_sha }}
+        run: |
+          source_repo="$GITHUB_WORKSPACE"
+          if [ -n "$RELEASE_SOURCE_SHA" ]; then
+            [[ "$RELEASE_SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+            git merge-base --is-ancestor "$RELEASE_SOURCE_SHA" HEAD
+            source_repo="$RUNNER_TEMP/approved-release-source"
+            git worktree add --detach "$source_repo" "$RELEASE_SOURCE_SHA"
+          fi
+          python scripts/build-release-supplement.py --repo "$source_repo" --runtime build/embedded-runtime --platform ${{ matrix.platform }}-x64 --output release/GBA-Studio-${{ matrix.platform }}-x64-licenses-and-sources.zip --allow-generated-icons
       - name: Smoke Linux packaged editor and complete project
         if: matrix.platform == 'linux'
         run: |
@@ -395,7 +411,7 @@ jobs:
           fi
           printf '%s' "$source_sha" | grep -Eq '^[0-9a-f]{40}$'
           git merge-base --is-ancestor "$source_sha" HEAD
-          unexpected=$(git -C "$GITHUB_WORKSPACE" diff --name-only "$source_sha" HEAD -- . ':!.github/workflows/desktop-packages.yml' ':!apps/desktop-electron/scripts/prepare-published-updater-qa.mjs' ':!apps/desktop-electron/scripts/smoke-installed-update.mjs' ':!apps/desktop-electron/scripts/updater-qa-workflow.test.mjs' ':!.github/workflows/release-assets.yml' ':!apps/desktop-electron/scripts/release-assets-workflow.test.mjs' ':!scripts/release-qa/bootstrap_checksums.py' ':!scripts/release-qa/bootstrap_checksums_test.py')
+          unexpected=$(git -C "$GITHUB_WORKSPACE" diff --name-only "$source_sha" HEAD -- . ':!.github/workflows/desktop-packages.yml' ':!apps/desktop-electron/scripts/prepare-published-updater-qa.mjs' ':!apps/desktop-electron/scripts/smoke-installed-update.mjs' ':!apps/desktop-electron/scripts/updater-qa-workflow.test.mjs' ':!.github/workflows/release-assets.yml' ':!apps/desktop-electron/scripts/release-assets-workflow.test.mjs' ':!scripts/release-qa/bootstrap_checksums.py' ':!scripts/release-qa/bootstrap_checksums_test.py' ':!apps/desktop-electron/scripts/smoke-electron-welcome.mjs' ':!apps/desktop-electron/scripts/smoke-electron-exemplo-template.mjs')
           if [ -n "$unexpected" ]; then
             printf 'Unexpected changes since packaging:\n%s\n' "$unexpected"
             exit 1

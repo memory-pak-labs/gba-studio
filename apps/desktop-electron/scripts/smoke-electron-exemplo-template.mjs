@@ -2412,7 +2412,7 @@ async function main() {
     if (process.env.GBA_STUDIO_KEEP_SMOKE_TEMP === "1") {
       console.error(`Diretório temporário preservado: ${tempRoot}`);
     } else {
-      await rm(tempRoot, { recursive: true, force: true });
+      await rm(tempRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 });
     }
     if (stdout.includes("Unhandled") || stderr.includes("Unhandled")) {
       throw new Error(`Electron emitiu erro não tratado.\nstdout:\n${stdout}\nstderr:\n${stderr}`);

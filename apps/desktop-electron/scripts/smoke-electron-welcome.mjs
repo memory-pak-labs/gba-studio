@@ -417,7 +417,7 @@ async function main() {
         writeFile(join(outputDir, "electron-stdout.log"), stdout),
         writeFile(join(outputDir, "electron-stderr.log"), stderr)
       ]);
-    } finally { await rm(tempRoot, { force: true, recursive: true }); }
+    } finally { await rm(tempRoot, { force: true, recursive: true, maxRetries: 10, retryDelay: 150 }); }
     if (stdout.includes("Unhandled") || stderr.includes("Unhandled")) {
       throw new Error(`Electron emitted an unhandled error.\nstdout:\n${stdout}\nstderr:\n${stderr}`);
     }

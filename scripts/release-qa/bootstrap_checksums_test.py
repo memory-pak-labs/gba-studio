@@ -1,8 +1,10 @@
 import hashlib
+import json
 from pathlib import Path
 import tempfile
 import unittest
-from bootstrap_checksums import build_checksums, expected_packages, normalized
+from unittest.mock import patch
+from bootstrap_checksums import build_checksums, expected_packages, normalized, verify_packaging_run_source
 
 
 class BootstrapChecksumsTests(unittest.TestCase):
@@ -48,5 +50,34 @@ class BootstrapChecksumsTests(unittest.TestCase):
     def test_rejects_unexpected_or_missing_package(self):
         (self.root/'GBA-Studio-linux-x64'/'unrelated.zip').write_bytes(b'x')
         with self.assertRaises(AssertionError): self.check()
+
+    @patch('bootstrap_checksums.gh')
+    def test_accepts_packaging_with_only_release_qa_changes(self, gh):
+        gh.side_effect = [
+            json.dumps({
+                'head_sha': 'b' * 40, 'conclusion': 'success',
+                'path': '.github/workflows/desktop-packages.yml',
+            }),
+            json.dumps({
+                'status': 'ahead', 'merge_base_commit': {'sha': self.sha},
+                'files': [{'filename': 'apps/desktop-electron/scripts/smoke-electron-welcome.mjs'}],
+            }),
+        ]
+        verify_packaging_run_source('owner/repo', 123, self.sha)
+
+    @patch('bootstrap_checksums.gh')
+    def test_rejects_packaging_with_product_changes(self, gh):
+        gh.side_effect = [
+            json.dumps({
+                'head_sha': 'b' * 40, 'conclusion': 'success',
+                'path': '.github/workflows/desktop-packages.yml',
+            }),
+            json.dumps({
+                'status': 'ahead', 'merge_base_commit': {'sha': self.sha},
+                'files': [{'filename': 'apps/desktop-electron/package.json'}],
+            }),
+        ]
+        with self.assertRaisesRegex(AssertionError, 'Unexpected packaged source changes'):
+            verify_packaging_run_source('owner/repo', 123, self.sha)
 
 if __name__ == '__main__': unittest.main()

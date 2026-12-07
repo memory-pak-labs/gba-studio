@@ -13,6 +13,33 @@ def gh(*args):
     return subprocess.check_output(['gh', *args], text=True)
 
 
+RELEASE_QA_FILES = {
+    '.github/workflows/desktop-packages.yml',
+    '.github/workflows/release-assets.yml',
+    'apps/desktop-electron/scripts/prepare-published-updater-qa.mjs',
+    'apps/desktop-electron/scripts/release-assets-workflow.test.mjs',
+    'apps/desktop-electron/scripts/smoke-electron-welcome.mjs',
+    'apps/desktop-electron/scripts/smoke-electron-exemplo-template.mjs',
+    'apps/desktop-electron/scripts/smoke-installed-update.mjs',
+    'apps/desktop-electron/scripts/updater-qa-workflow.test.mjs',
+    'scripts/release-qa/bootstrap_checksums.py',
+    'scripts/release-qa/bootstrap_checksums_test.py',
+}
+
+
+def verify_packaging_run_source(repo, run_id, source_sha):
+    run = json.loads(gh('api', f'repos/{repo}/actions/runs/{run_id}'))
+    assert run['conclusion'] == 'success' and run['path'] == '.github/workflows/desktop-packages.yml'
+    packaged_sha = run['head_sha']
+    if packaged_sha == source_sha:
+        return
+    assert re.fullmatch(r'[0-9a-f]{40}', packaged_sha)
+    comparison = json.loads(gh('api', f'repos/{repo}/compare/{source_sha}...{packaged_sha}'))
+    assert comparison['status'] == 'ahead' and comparison['merge_base_commit']['sha'] == source_sha
+    changed = {entry['filename'] for entry in comparison['files']}
+    assert changed and changed <= RELEASE_QA_FILES, f'Unexpected packaged source changes: {sorted(changed - RELEASE_QA_FILES)}'
+
+
 def digest(path):
     sha = hashlib.sha256()
     with path.open('rb') as stream:
@@ -80,8 +107,7 @@ def main():
     version = tag.removeprefix('v')
     release = json.loads(gh('release','view',tag,'--repo',repo,'--json','assets,isDraft,tagName,targetCommitish'))
     assert release['isDraft'] and release['tagName'] == tag and release['targetCommitish'] == sha
-    run = json.loads(gh('api',f'repos/{repo}/actions/runs/{run_id}'))
-    assert run['head_sha'] == sha and run['conclusion'] == 'success' and run['path'] == '.github/workflows/desktop-packages.yml'
+    verify_packaging_run_source(repo, run_id, sha)
     assets = {item['name']: item for item in release['assets']}
     with tempfile.TemporaryDirectory(prefix='rc5-checksums-') as temporary:
         stage = Path(temporary)
