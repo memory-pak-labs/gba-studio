@@ -1,6 +1,7 @@
 import base64
 from io import BytesIO
 import json
+import sqlite3
 from pathlib import Path
 import tempfile
 import unittest
@@ -13,7 +14,8 @@ class ReceiverTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.app = make_application(Path(directory.name) / "reports.sqlite", "team-password")
+        self.database = Path(directory.name) / "reports.sqlite"
+        self.app = make_application(self.database, "team-password")
         self.report = dict(schema=1, id=str(uuid4()), stage="assetc", cause="INVALID_IMAGE",
                            editor="0.1.0-rc.8", platform="win32", arch="x64")
 
@@ -37,6 +39,14 @@ class ReceiverTests(unittest.TestCase):
         self.assertIn("INVALID_IMAGE", page)
         self.assertIn("<td>2</td>", page)
         self.assertNotIn(self.report["id"], page)
+
+    def test_receiver_discards_expired_occurrences_on_next_write(self):
+        self.assertEqual(self.request()[0], 204)
+        with sqlite3.connect(self.database) as db:
+            db.execute("UPDATE reports SET day='2000-01-01'")
+        self.assertEqual(self.request(report={**self.report, "id": str(uuid4())})[0], 204)
+        with sqlite3.connect(self.database) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM reports").fetchone()[0], 1)
 
     def test_dashboard_is_private_and_input_is_allowlisted(self):
         self.assertEqual(self.request("/admin", method="GET")[0], 401)

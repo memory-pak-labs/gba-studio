@@ -377,6 +377,12 @@ resultado e causa provável. O relatório usa uma lista explícita de campos e
 exclui caminhos, comandos e logs brutos. A causa provável depende da evidência
 disponível; versões não obtidas permanecem nulas.
 
+Com o receptor configurado, uma falha em Play, compilação de ROM ou exportação
+Engine Pack/Web abre a opção de compartilhar o diagnóstico. A pessoa pode
+revisar o conteúdo, enviar uma vez ou ativar envios futuros em **Ajustes →
+Privacidade**. O receptor agrupa códigos por versão e plataforma. Consulte o
+[guia do receptor de diagnósticos](../tools/build-diagnostics/README.md).
+
 Para medir o `assetc`, passe `--timings-json <arquivo>` em uma exportação
 `--export-project-json`. Para medir pelo botão Play, inicie o editor com
 `GBA_STUDIO_ASSETC_TIMINGS_JSON` apontando para um arquivo de diagnóstico

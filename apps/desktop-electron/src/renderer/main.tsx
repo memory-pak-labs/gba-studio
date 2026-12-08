@@ -321,6 +321,7 @@ import {
 import { StudioProviders } from "./studioProviders";
 import { useStudioDialog, type StudioDeletionChoice, type StudioDeletionOptions } from "./studioDialog";
 import { planEventDeletion } from "../shared/eventDeletion";
+import { FailureSharingNotice } from "./FailureSharing";
 import { useStudioToast } from "./studioToast";
 import { StudioStatusBar, WorkspaceEmptyState } from "./studioUi";
 import {
@@ -3984,6 +3985,7 @@ function App(): React.ReactElement {
       />
       {dialogueCreation ? <DialogueComposerDialog projectData={session.project.data} projectPath={session.path}
         onSave={finishDialogueCreation} onCancel={() => finishDialogueCreation()} /> : null}
+      <FailureSharingNotice />
       <StudioStatusBar message={status} workspace={selectedWorkspace} isBusy={statusBusy} />
       {pluginCatalogOpen && session?.path ? (
         <PluginCatalogModal

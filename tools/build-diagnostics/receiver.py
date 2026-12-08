@@ -12,7 +12,7 @@ import sqlite3
 from wsgiref.simple_server import make_server, WSGIRequestHandler
 
 
-STAGES = {"build", "export", "assetc", "web-export"}
+STAGES = {"build", "export", "assetc", "web-export", "preflight"}
 CAUSES = {"INVALID_IMAGE", "MISSING_INPUT", "PERMISSION_DENIED", "UNKNOWN",
           "EWRAM_OVERFLOW", "IWRAM_OVERFLOW", "ROM_OVERFLOW", "INPUTS_CHANGED",
           "TOOLCHAIN_MISSING", "ENGINE_PACK_MISSING", "ASSET_BUDGET", "MISSING_HEADER",

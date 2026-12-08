@@ -340,6 +340,7 @@ export function useEngineActions({ contractDiagnosticsOK, projectHealthExportRea
 
     const doctor = await window.gbaStudio.runEnginePackDoctor({
       projectDir: exportPath,
+      preparingRom: true,
       enginePackPath
     });
     setDoctorResult(doctor);
