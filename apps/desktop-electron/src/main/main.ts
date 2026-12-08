@@ -8,7 +8,7 @@ import { existsSync } from "node:fs";
 import { canRestartForAppUpdate, createAppUpdateService, supportsIntegratedUpdates } from "./appUpdates.js";
 import { writeFile } from "node:fs/promises";
 import { app, BrowserWindow, dialog, ipcMain, screen, shell } from "electron";
-import { delimiter, dirname, join, resolve } from "node:path";
+import { delimiter, dirname, extname, join, resolve } from "node:path";
 import { prepareEngineProjectExport, resolveSmokeEngineExportRoot } from "./exportEngineProject.js";
 import { prepareWebProjectExport, resolveSmokeWebExportRoot, writeWebProjectExport } from "./exportWebProject.js";
 import { buildProjectRomArtifact } from "./webRomPipeline.js";
@@ -41,6 +41,9 @@ import { serializeProjectPluginRegistry } from "../shared/gbaStudioPlugins.js";
 import { loadLaunchProject, resolveLaunchProject, resolveCurrentLaunchProjectPath, resolveLaunchProjectPath } from "./launchProject.js";
 import { preloadScriptPath } from "./mainPaths.js";
 import { projectOpenDialogOptions, projectSaveDialogOptions } from "./projectDialogs.js";
+import { decodeSoundEffectWithElectron } from "./electronSoundEffectDecoder.js";
+import { SFX_EXTENSIONS } from "./soundEffectImport.js";
+import { resolveAudioSampleRate } from "../shared/audioContract.js";
 import { occupiedProjectDestinationMessage, openProjectFile, resolveProjectSaveDestination, saveProjectFileAtomically } from "./projectPersistence.js";
 import { translateStudioMessage } from "../shared/studioUiMessages.js";
 import { createExternalAssetWatcher, type ExternalAssetWatcher } from "./externalAssetWatcher.js";
@@ -629,7 +632,7 @@ ipcMain.handle(ipcChannels.importAssets, async (_event, request: ImportAssetsReq
       ]
       : audioScope
       ? [
-        { name: "Áudio MOD/WAV/SF2", extensions: AUDIO_IMPORT_EXTENSIONS },
+        { name: "Áudio", extensions: AUDIO_IMPORT_EXTENSIONS },
         { name: "Todos os arquivos", extensions: ["*"] }
       ]
       : tilesetScope || spriteScope
@@ -658,6 +661,10 @@ ipcMain.handle(ipcChannels.importAssets, async (_event, request: ImportAssetsReq
       const imported = await importGifAnimationIntoProjectAssets(request.projectPath, result.filePaths[0]!, randomUUID);
       return { canceled: false, assets: imported.assets, animation: imported.sequence };
     }
+    const soundEffectsSelected = result.filePaths.some(file => SFX_EXTENSIONS.includes(extname(file).slice(1).toLowerCase()));
+    const audioSettings = soundEffectsSelected && !request.replaceRelativePath
+      ? (await openProjectFile(request.projectPath)).project?.data.settings as { audio?: { sampleRate?: number } } | undefined
+      : undefined;
     const assets = request.replaceRelativePath
       ? [await reimportFileIntoProjectAsset(
         request.projectPath,
@@ -669,7 +676,11 @@ ipcMain.handle(ipcChannels.importAssets, async (_event, request: ImportAssetsReq
         request.projectPath,
         result.filePaths,
         randomUUID,
-        { scope: request.scope }
+        {
+          scope: request.scope,
+          sfxSampleRate: resolveAudioSampleRate(audioSettings?.audio?.sampleRate),
+          decodeSoundEffect: decodeSoundEffectWithElectron
+        }
       );
     return { canceled: false, assets };
   } catch (error) {

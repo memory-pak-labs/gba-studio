@@ -3,6 +3,38 @@ import { audioInstrumentBank, resolveAudioInstrumentChannel } from "./audioInstr
 import type { GBAProjectData } from "./projectFile.js";
 import { isTrackerModule, validateTrackerModuleSong, type TrackerModuleSong } from "./trackerModule.js";
 
+export function resolveAudioSampleRate(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  const rate = Math.floor(value);
+  return rate >= 4000 && rate <= 32768 ? rate : null;
+}
+
+export function audioExportKey(audio: Record<string, unknown>, index: number): string {
+  const name = typeof audio.exportID === "string" && audio.exportID.trim() ? audio.exportID : audio.name;
+  return String(name ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/\.[a-z0-9]+$/i, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")
+    || `audio_${index + 1}`;
+}
+
+export function availableAudioExportKey(key: string, used: ReadonlySet<string>): string {
+  let candidate = key;
+  for (let suffix = 2; used.has(candidate); suffix++) candidate = `${key}_${suffix}`;
+  return candidate;
+}
+
+/** Older projects may have assigned the same export ID to several audio items. */
+export function audioExportKeys(items: Record<string, unknown>[]): string[] {
+  const preferred = items.map(audioExportKey);
+  const reserved = new Set(preferred);
+  const assigned = new Set<string>();
+  return preferred.map(key => {
+    const result = assigned.has(key) ? availableAudioExportKey(key, reserved) : key;
+    assigned.add(result);
+    reserved.add(result);
+    return result;
+  });
+}
+
 export function audioRecords(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object" && !Array.isArray(item)) : [];
 }

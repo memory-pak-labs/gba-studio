@@ -1,5 +1,5 @@
 import { audioInstrumentBank, resolveAudioInstrumentChannel } from "./audioInstruments.js";
-import { audioSourceAsset } from "./audioContract.js";
+import { audioExportKeys, audioSourceAsset, availableAudioExportKey } from "./audioContract.js";
 import type { GBAProjectData } from "./projectFile.js";
 import type { ImportedAssetFile } from "./ipc.js";
 import { spriteColorMode } from "./spriteColorDepth.js";
@@ -1196,6 +1196,7 @@ export function appendImportedAssetsToProject(
   const existingAssets = projectArray(next, "assets");
   const existingAudioItems = projectArray(next, "audioItems");
   const existingAnimations = projectArray(next, "animations");
+  const audioExportIds = new Set(audioExportKeys(existingAudioItems));
   const audioItemNames = new Set(existingAudioItems.map((audio) => stringField(audio.name, "")));
   const animatedSpriteSheets = new Set(existingAnimations.map((animation) => stringField(animation.spriteSheet, "")));
   const animationIDs = new Set(existingAnimations.map((animation, index) => stringField(animation.id, `animation-${index + 1}`)));
@@ -1206,6 +1207,9 @@ export function appendImportedAssetsToProject(
       const name = stringField(audioItem.name, "");
       if (!name || audioItemNames.has(name)) return false;
       audioItemNames.add(name);
+      const exportID = availableAudioExportKey(String(audioItem.exportID), audioExportIds);
+      audioItem.exportID = exportID;
+      audioExportIds.add(exportID);
       return true;
     });
   const importedSpriteAnimations = importedAssets

@@ -1,8 +1,10 @@
 import { constants } from "node:fs";
 import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import os from "node:os";
 import type { ImportAssetsRequest, ImportedAssetFile } from "../shared/ipc.js";
 import { assetKindForFileName, systemImageForAssetKind } from "../shared/filesWorkspace.js";
+import { normalizeSoundEffect, SFX_EXTENSIONS, type DecodeSoundEffect } from "./soundEffectImport.js";
 import { convertSoundFont } from "./soundFont.js";
 import { validateAssetReplacement } from "./assetReplacementFormat.js";
 import { IMAGE_IMPORT_EXTENSIONS, pngAssetFilename, withImportedPng } from "./assetImageImport.js";
@@ -10,7 +12,6 @@ import { resolvePluginPathWithinRoot } from "../shared/pluginPathContainment.js"
 
 const ASSETS_FOLDER_NAME = "Assets";
 const MUSIC_EXTENSIONS = ["it", "mod", "s3m", "xm"];
-const SFX_EXTENSIONS = ["flac", "mp3", "ogg", "wav"];
 export const AUDIO_IMPORT_EXTENSIONS = ["sf2", ...MUSIC_EXTENSIONS, ...SFX_EXTENSIONS];
 
 export type AssetIDFactory = () => string;
@@ -64,7 +65,7 @@ function importedAssetKindForSourcePath(sourcePath: string): string {
 
   if (MUSIC_EXTENSIONS.includes(extension)) return "Musica";
   if (SFX_EXTENSIONS.includes(extension)) {
-    return tokenMatches(sourcePath, ["music", "musica", "musicas", "song", "songs", "bgm"]) ? "Musica" : "SFX";
+    return "SFX";
   }
 
   if (IMAGE_IMPORT_EXTENSIONS.includes(extension)) {
@@ -127,6 +128,8 @@ function projectRelativeSourcePath(projectPath: string, source: string): string 
 export interface CopyFilesIntoProjectAssetsOptions {
   forcedKind?: string;
   scope?: ImportAssetsRequest["scope"];
+  sfxSampleRate?: number | null;
+  decodeSoundEffect?: DecodeSoundEffect;
 }
 
 async function copySoundFont(
@@ -163,6 +166,21 @@ async function copySoundFont(
   return generated;
 }
 
+async function copySoundEffect(
+  sourcePath: string, assetsDirectory: string, options: CopyFilesIntoProjectAssetsOptions
+): Promise<string> {
+  const bytes = await normalizeSoundEffect(sourcePath, options.sfxSampleRate ?? null, options.decodeSoundEffect);
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "gbastudio-import-sfx-"));
+  try {
+    const staged = path.join(temporary, "effect.wav");
+    await writeFile(staged, bytes);
+    const filename = `${path.parse(sourcePath).name}.wav`;
+    return await copyToAvailablePath(staged, assetsDirectory, filename);
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+}
+
 export async function copyFilesIntoProjectAssets(
   projectPath: string,
   sourcePaths: string[],
@@ -170,8 +188,9 @@ export async function copyFilesIntoProjectAssets(
   options: CopyFilesIntoProjectAssetsOptions = {}
 ): Promise<ImportedAssetFile[]> {
   const { scope } = options;
-  if (scope === "audio" && sourcePaths.some(source => !AUDIO_IMPORT_EXTENSIONS.includes(fileExtension(source)))) {
-    throw new Error("Selecione um arquivo de áudio compatível.");
+  if (scope === "audio") {
+    const unsupported = sourcePaths.find(source => !AUDIO_IMPORT_EXTENSIONS.includes(fileExtension(source)));
+    if (unsupported) throw new Error(`O arquivo "${path.basename(unsupported)}" tem uma extensão de áudio incompatível.`);
   }
   if (scope === "sprite" || scope === "tileset") {
     const unsupported = sourcePaths.find(source => !IMAGE_IMPORT_EXTENSIONS.includes(fileExtension(source)));
@@ -193,9 +212,12 @@ export async function copyFilesIntoProjectAssets(
       const assetsDirectory = path.join(projectDirectory, ASSETS_FOLDER_NAME, assetFolder);
       await mkdir(assetsDirectory, { recursive: true });
       const filename = path.basename(sourcePath);
-      const destination = IMAGE_IMPORT_EXTENSIONS.includes(fileExtension(filename)) || kind === "Tileset" || kind === "Sprite"
-        ? await withImportedPng(sourcePath, png => copyToAvailablePath(png, assetsDirectory, pngAssetFilename(filename)))
-        : await copyToAvailablePath(sourcePath, assetsDirectory, filename);
+      const extension = fileExtension(filename);
+      const destination = kind === "SFX" && SFX_EXTENSIONS.includes(extension)
+        ? await copySoundEffect(sourcePath, assetsDirectory, options)
+        : IMAGE_IMPORT_EXTENSIONS.includes(extension) || kind === "Tileset" || kind === "Sprite"
+          ? await withImportedPng(sourcePath, png => copyToAvailablePath(png, assetsDirectory, pngAssetFilename(filename)))
+          : await copyToAvailablePath(sourcePath, assetsDirectory, filename);
       createdPaths.push(destination);
 
       const name = path.basename(destination);

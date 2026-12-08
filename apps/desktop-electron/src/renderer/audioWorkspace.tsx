@@ -725,7 +725,7 @@ export function AudioWorkspace({
               <div>
                 <button onClick={openCreationAssistant} type="button">{ui("Criar música")}</button>
                 <button onClick={openCreationAssistant} type="button">{ui("Criar SFX")}</button>
-                <button onClick={onImportAudio} type="button">{ui("Importar MOD/WAV/SF2")}</button>
+                <button onClick={onImportAudio} type="button">{ui("Importar áudio")}</button>
               </div>
               {audioCreationAssistant()}
             </section>
