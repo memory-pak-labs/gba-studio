@@ -202,6 +202,7 @@ function createWindow(): BrowserWindow {
     }
   });
   editorWindow = window;
+  watchEditorFailures(window);
   window.on("closed", () => {
     if (editorWindow === window) editorWindow = undefined;
   });
@@ -221,7 +222,7 @@ function createWindow(): BrowserWindow {
       event.preventDefault();
       return;
     }
-    if (appUpdates?.state().status !== "installing") closeGuard.handleClose(event);
+    if (!window.webContents.isCrashed() && appUpdates?.state().status !== "installing") closeGuard.handleClose(event);
   });
   windowCloseGuards.set(window, closeGuard);
 
@@ -742,7 +743,7 @@ ipcMain.handle(ipcChannels.generateSpriteReferenceAsset, async (_event, request:
 
 ipcMain.handle(ipcChannels.inspectEnginePack, (_event, preferredPath?: string) => inspectEnginePack({ preferredPath }));
 const playRomCache = new PlayRomCache();
-const observeFailure = registerFailureSharing(targetWindow);
+const {observe: observeFailure, watch: watchEditorFailures} = registerFailureSharing(targetWindow);
 ipcMain.handle(ipcChannels.runEnginePackDoctor, observeFailure("preflight", async (_event, options?: EnginePackInvocationOptions) => {
   const selectedPath = inspectEnginePack({ preferredPath: options?.enginePackPath }).selected?.path;
   const result = await runSelectedEnginePackDoctor(options);

@@ -24,6 +24,7 @@ export type AppCommand =
   | "edit:undo"
   | "edit:redo"
   | "app:check-updates"
+  | "app:report-problem"
   | "window:request-close";
 
 export interface OpenProjectResult {
@@ -562,6 +563,8 @@ export const ipcChannels = {
   failurePreferences: "failure-sharing:preferences",
   failureAutomatic: "failure-sharing:automatic",
   failureSend: "failure-sharing:send",
+  failureReady: "failure-sharing:ready",
+  failureReportProblem: "failure-sharing:report-problem",
   failureDismiss: "failure-sharing:dismiss",
   failureOffer: "failure-sharing:offer",
   appUpdateState: "app:update-state",

@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import type { BrowserWindow, IpcMainInvokeEvent } from "electron";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -12,35 +13,52 @@ const host = vi.hoisted(() => ({
   handlers: new Map<string, (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown>()
 }));
 vi.mock("electron", () => ({
-  app: { getPath: () => host.directory, getVersion: () => "0.1.0-rc.8", getAppPath: () => process.cwd() },
+  app: { getPath: () => host.directory, getVersion: () => "0.1.0-rc.8", getAppPath: () => process.cwd(), once: vi.fn() },
   ipcMain: { handle: (name: string, handler: (...args: any[]) => unknown) => host.handlers.set(name, handler) }
 }));
 const url = pathToFileURL(join(process.cwd(), "dist/renderer/index.html")).href;
-const editor = { mainFrame: {url}, send: vi.fn(), getURL: () => url };
+const editor = Object.assign(new EventEmitter(), {
+  mainFrame: {url}, send: vi.fn(), getURL: () => url, isDestroyed: () => false, isCrashed: () => false,
+  executeJavaScript: vi.fn<() => Promise<void>>()
+});
+const surface = Object.assign(new EventEmitter(), { webContents: editor, isFocused: vi.fn(() => true), isVisible: () => true });
+const window = surface as unknown as BrowserWindow;
 const event = {sender:editor,senderFrame:editor.mainFrame} as unknown as IpcMainInvokeEvent;
 function register() {
-  return registerFailureSharing(() => ({webContents:editor} as unknown as BrowserWindow));
+  return registerFailureSharing(() => window);
 }
 beforeEach(() => {
   host.directory = mkdtempSync(join(tmpdir(), "gba-sharing-ipc-"));
-  host.handlers.clear(); editor.send.mockClear(); editor.mainFrame.url = url;
+  host.handlers.clear();
+  editor.removeAllListeners();
+  (window as unknown as EventEmitter).removeAllListeners();
+  editor.send.mockClear();
+  editor.executeJavaScript.mockReset().mockResolvedValue(undefined);
+  surface.isFocused.mockReset().mockReturnValue(true);
+  editor.mainFrame.url = url;
   vi.stubEnv("GBA_STUDIO_DIAGNOSTICS_URL", "https://diagnostics.example.test/v1/reports");
   vi.stubEnv("ELECTRON_RENDERER_URL", "");
 });
-afterEach(() => { vi.unstubAllEnvs(); rmSync(host.directory, {recursive:true, force:true}); });
-it("only the editor's own document can change consent, send or discard an occurrence", () => {
+afterEach(() => {
+  editor.emit("destroyed");
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  rmSync(host.directory, {recursive:true, force:true});
+});
+it("only the editor's own document can change consent, send or discard an occurrence", async () => {
   register();
   const handlers = [...host.handlers.values()];
   for (const invalid of [{...event, sender:{}}, {...event, senderFrame:{url}}]) {
-    for (const handler of handlers) expect(() => handler(invalid as IpcMainInvokeEvent, true)).toThrow();
+    for (const handler of handlers) await expect(Promise.resolve().then(() => handler(invalid as IpcMainInvokeEvent, true))).rejects.toThrow();
   }
   editor.mainFrame.url = "https://example.test/";
-  for (const handler of handlers) expect(() => handler(event, true)).toThrow();
+  for (const handler of handlers) await expect(Promise.resolve().then(() => handler(event, true))).rejects.toThrow();
   editor.mainFrame.url = url;
   expect(host.handlers.get(ipcChannels.failurePreferences)!(event)).toMatchObject({automatic:false});
 });
 it("reports a blocking Play preflight once and preserves the caller's result or exception", async () => {
-  const observe = register();
+  const {observe} = register();
+  host.handlers.get(ipcChannels.failureReady)!(event);
   const result = { ran:true, exitCode:1, error:"private diagnostic" };
   const doctor = observe("preflight", async (_event, _play: boolean) => result, play => play);
   expect(await doctor(event,false)).toBe(result);
@@ -52,4 +70,42 @@ it("reports a blocking Play preflight once and preserves the caller's result or 
   await expect(run(event)).rejects.toBe(error);
   expect(editor.send.mock.calls[1][1].report).toMatchObject({stage:"web-export"});
   expect(JSON.stringify(editor.send.mock.calls)).not.toContain("private");
+});
+
+
+it("offers a repeated unresponsive signal once, only after the editor recovers", () => {
+  const {watch} = register();
+  watch(window);
+  host.handlers.get(ipcChannels.failureReady)!(event);
+  editor.emit("unresponsive");
+  editor.emit("unresponsive");
+  expect(editor.send).not.toHaveBeenCalled();
+  editor.emit("responsive");
+  editor.emit("responsive");
+  expect(editor.send).toHaveBeenCalledOnce();
+  expect(editor.send.mock.calls[0][1].report).toMatchObject({stage: "runtime", cause: "WINDOW_UNRESPONSIVE"});
+});
+
+
+it("detects a frozen foreground renderer without a Chromium event and offers the report after its response", async () => {
+  vi.useFakeTimers();
+  let resume!: () => void;
+  const probe = new Promise<void>(resolve => { resume = resolve; });
+  editor.executeJavaScript.mockImplementationOnce(() => probe);
+  const {watch} = register();
+  watch(window);
+  host.handlers.get(ipcChannels.failureReady)!(event);
+
+  surface.isFocused.mockReturnValue(false);
+  await vi.advanceTimersByTimeAsync(18_000);
+  expect(editor.executeJavaScript).not.toHaveBeenCalled();
+
+  surface.isFocused.mockReturnValue(true);
+  await vi.advanceTimersByTimeAsync(18_000);
+  expect(editor.executeJavaScript).toHaveBeenCalledOnce();
+  expect(editor.send).not.toHaveBeenCalled();
+  resume();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(editor.send).toHaveBeenCalledOnce();
+  expect(editor.send.mock.calls[0][1].report).toMatchObject({cause: "WINDOW_UNRESPONSIVE"});
 });

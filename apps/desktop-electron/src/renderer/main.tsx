@@ -251,6 +251,7 @@ import {
   FolderOpen,
   Globe,
   Maximize2,
+  MessageSquare,
   MoreHorizontal,
   Play,
   Redo2,
@@ -321,7 +322,7 @@ import {
 import { StudioProviders } from "./studioProviders";
 import { useStudioDialog, type StudioDeletionChoice, type StudioDeletionOptions } from "./studioDialog";
 import { planEventDeletion } from "../shared/eventDeletion";
-import { FailureSharingNotice } from "./FailureSharing";
+import { FailureSharingNotice, useReportProblem } from "./FailureSharing";
 import { useStudioToast } from "./studioToast";
 import { StudioStatusBar, WorkspaceEmptyState } from "./studioUi";
 import {
@@ -374,6 +375,7 @@ function App(): React.ReactElement {
   const [status, setStatus] = useState(() => t("app.readyToOpen"));
   const { confirm, prompt, resolveDeletion } = useStudioDialog();
   const { pushToast } = useStudioToast();
+  const reportProblem = useReportProblem();
   const readyStatusRef = useRef(t("app.readyToOpen"));
   const workspaceListRef = useRef<HTMLElement | null>(null);
 
@@ -1051,7 +1053,9 @@ function App(): React.ReactElement {
       if (command === "window:request-close") void window.gbaStudio.confirmWindowClose(false);
       return;
     }
-    if (command === "project:open") {
+    if (command === "app:report-problem") {
+      reportProblem();
+    } else if (command === "project:open") {
       void openProject();
     } else if (command === "project:save") {
       void saveProject();
@@ -3536,6 +3540,10 @@ function App(): React.ReactElement {
                     {ui(item.label)}
                   </button>
                 ))}
+                <button type="button" role="menuitem" onClick={() => { setProjectActionsOpen(false); reportProblem(); }}>
+                  <span aria-hidden="true"><MessageSquare strokeWidth={2.2} /></span>
+                  {ui("Reportar problema")}
+                </button>
                 <div className="project-menu-divider" />
                 <button
                   aria-label={t("project.globalCommandsAria")}
@@ -3985,7 +3993,6 @@ function App(): React.ReactElement {
       />
       {dialogueCreation ? <DialogueComposerDialog projectData={session.project.data} projectPath={session.path}
         onSave={finishDialogueCreation} onCancel={() => finishDialogueCreation()} /> : null}
-      <FailureSharingNotice />
       <StudioStatusBar message={status} workspace={selectedWorkspace} isBusy={statusBusy} />
       {pluginCatalogOpen && session?.path ? (
         <PluginCatalogModal
@@ -4006,6 +4013,7 @@ createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <StudioProviders>
       <App />
+      <FailureSharingNotice />
     </StudioProviders>
   </React.StrictMode>
 );
