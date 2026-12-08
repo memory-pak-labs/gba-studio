@@ -637,3 +637,30 @@
   color: var(--studio-color-text-secondary);
   margin: var(--studio-space-2) 0 0;
 }
+
+.failure-sharing-dialog {
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.failure-sharing-dialog pre {
+  background: var(--studio-color-surface-muted);
+  padding: var(--studio-space-3);
+  overflow-x: auto;
+  user-select: text;
+}
+
+.failure-sharing-dialog label, .failure-privacy-card label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--studio-space-3);
+}
+
+.settings-continuous-section .failure-privacy-card { padding: 16px; }
+.failure-sharing-dialog .primary-button:not(:disabled) {
+  background: var(--studio-color-accent-solid);
+  border-color: var(--studio-color-accent);
+  color: white;
+}
+.failure-sharing-dialog summary { cursor: pointer; }
+.failure-sharing-dialog .studio-dialog-actions { flex-wrap: wrap; }
