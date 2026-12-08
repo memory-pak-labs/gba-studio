@@ -1,6 +1,10 @@
 # Relatórios de falhas do GBA Studio
 
-O editor envia um POST em `/v1/reports` depois de uma autorização local. O serviço aceita a versão do editor, sistema, arquitetura, etapa, código de causa e um UUID aleatório por ocorrência. Um reenvio do mesmo UUID conta uma vez. A data UTC vem do receptor. A consulta privada em `/admin` agrupa os últimos 30 dias. O serviço exclui registros anteriores a essa janela a cada gravação ou consulta autenticada.
+O editor envia um POST em `/v1/reports` depois de uma autorização local. O serviço aceita a versão do editor, sistema, arquitetura, etapa, código de causa e um UUID aleatório por ocorrência. Um reenvio do mesmo UUID conta uma vez. A opção **Reportar problema** inclui somente a descrição que a pessoa digita e revisa, com limite de 400 caracteres na interface. O painel mostra os últimos 100 relatos com descrição dentro do período da consulta. A data UTC vem do receptor. A consulta privada em `/admin` agrupa os últimos 30 dias. O serviço exclui registros anteriores a essa janela a cada gravação ou consulta autenticada.
+
+As preferências de envio automático para compilação e para travamentos são independentes. O editor com receptor configurado mantém localmente até oito ocorrências de travamento e encerramento por até 30 dias. Um travamento é apresentado quando a janela volta a responder. Após fechar inesperadamente, o relatório aparece ao reabrir ou recarregar o editor. O código `SESSION_INTERRUPTED` indica que a sessão anterior deixou um registro aberto. Desligamento abrupto e encerramento forçado também podem produzir esse código. Os relatórios só incluem metadados permitidos e o código do evento.
+
+Ao atualizar o receptor, o SQLite adiciona a coluna de descrição aos registros existentes. Atualize o receptor antes de distribuir um editor que ofereça os novos tipos de relatório.
 
 ## Executar localmente
 

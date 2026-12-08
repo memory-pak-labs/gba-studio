@@ -59,3 +59,32 @@ class ReceiverTests(unittest.TestCase):
         self.assertEqual(self.request(report={"cause": "UNKNOWN"})[0], 400)
         self.assertEqual(self.request(length="9000")[0], 413)
         self.assertEqual(self.request(method="GET")[0], 405)
+
+    def test_accepts_runtime_reports_and_shows_only_escaped_manual_descriptions(self):
+        auth = "Basic " + base64.b64encode(b"team:team-password").decode()
+        runtime = {**self.report, "stage": "runtime", "cause": "WINDOW_UNRESPONSIVE"}
+        manual = {**self.report, "id": str(uuid4()), "stage": "manual", "cause": "USER_REPORTED",
+                  "description": "<script>alert(1)</script>\nDescrição digitada"}
+        self.assertEqual(self.request(report=runtime)[0], 204)
+        self.assertEqual(self.request(report=manual)[0], 204)
+        self.assertEqual(self.request(report=manual)[0], 204)
+        self.assertEqual(self.request(report={**runtime, "description": "log privado"})[0], 400)
+        self.assertEqual(self.request(report={**manual, "description": "a" * 401})[0], 400)
+        self.assertEqual(self.request(report={**manual, "cause": "WINDOW_UNRESPONSIVE"})[0], 400)
+        self.assertNotIn("Descrição digitada", self.request("/admin", method="GET")[1])
+        page = self.request("/admin", method="GET", auth=auth)[1]
+        self.assertIn("WINDOW_UNRESPONSIVE", page)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", page)
+        self.assertNotIn("<script>", page)
+        self.assertEqual(page.count("Descrição digitada"), 1)
+
+    def test_existing_database_is_migrated_without_losing_reports(self):
+        legacy = self.database.with_name("legacy.sqlite")
+        with sqlite3.connect(legacy) as db:
+            db.execute("CREATE TABLE reports (id TEXT PRIMARY KEY, day TEXT NOT NULL, stage TEXT NOT NULL, "
+                       "cause TEXT NOT NULL, editor TEXT NOT NULL, platform TEXT NOT NULL, arch TEXT NOT NULL)")
+            db.execute("INSERT INTO reports VALUES (?, date('now'), 'assetc', 'INVALID_IMAGE', '0.1.0-rc.8', 'win32', 'x64')",
+                       (self.report["id"],))
+        self.app = make_application(legacy, "team-password")
+        auth = "Basic " + base64.b64encode(b"team:team-password").decode()
+        self.assertIn("INVALID_IMAGE", self.request("/admin", method="GET", auth=auth)[1])
