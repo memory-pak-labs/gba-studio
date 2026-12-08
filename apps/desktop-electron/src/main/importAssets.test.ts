@@ -24,13 +24,57 @@ afterEach(async () => {
 });
 
 describe("asset import filesystem integration", () => {
+  it("converts an RGB PNG to a non-interlaced RGBA PNG before saving the asset", async () => {
+    const root = await makeTemporaryRoot("gbastudio-import-rgb-");
+    const sourcePath = path.join(root, "fundo RGB.png");
+    const projectPath = path.join(root, "project", "Demo.gba-project");
+    const rgb = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGPYIKAGRAwQCgAbXgOZXwnpwQAAAABJRU5ErkJggg==", "base64");
+    await writeFile(sourcePath, rgb);
+
+    const [asset] = await copyFilesIntoProjectAssets(projectPath, [sourcePath], () => "background");
+    expect(asset).toMatchObject({ name: "fundo RGB.png", kind: "Background" });
+    const imported = await readFile(path.join(path.dirname(projectPath), asset.relativePath));
+    expect([...imported.subarray(24, 29)]).toEqual([8, 6, 0, 0, 0]);
+    expect(imported.readUInt32BE(16)).toBe(2);
+    expect(imported.readUInt32BE(20)).toBe(2);
+    await expect(readFile(sourcePath)).resolves.toEqual(rgb);
+  });
+
+  it("stores a selected BMP as a PNG in the tileset folder", async () => {
+    const root = await makeTemporaryRoot("gbastudio-import-bmp-");
+    const source = path.join(root, "Fundo de ação.bmp");
+    const project = path.join(root, "project", "Demo.gba-project");
+    const bmp = Buffer.from("Qk06AAAAAAAAADYAAAAoAAAAAQAAAAEAAAABABgAAAAAAAQAAAATCwAAEwsAAAAAAAAAAAAAAhjFAA==", "base64");
+    await writeFile(source, bmp);
+
+    const [asset] = await copyFilesIntoProjectAssets(project, [source], () => "tileset", { scope: "tileset" });
+    expect(asset).toMatchObject({ name: "Fundo de ação.png", kind: "Tileset" });
+    const output = await readFile(path.join(path.dirname(project), asset.relativePath));
+    expect([...output.subarray(24, 29)]).toEqual([8, 6, 0, 0, 0]);
+    await expect(readFile(source)).resolves.toEqual(bmp);
+  });
+
+  it("identifies the broken image and rolls back the whole import selection", async () => {
+    const root = await makeTemporaryRoot("gbastudio-import-corrupt-image-");
+    const projectPath = path.join(root, "project", "Demo.gba-project");
+    const good = path.join(root, "hero.png");
+    const bad = path.join(root, "quebrado açao.png");
+    await writeFile(good, testPng(80));
+    await writeFile(bad, testPng(80).subarray(0, 36));
+
+    await expect(copyFilesIntoProjectAssets(projectPath, [good, bad], () => "test"))
+      .rejects.toThrow("quebrado açao.png");
+    await expect(readdir(path.join(root, "project", "Assets", "sprites"))).resolves.toEqual([]);
+    expect(await readFile(bad)).toEqual(testPng(80).subarray(0, 36));
+  });
+
   it("copies selected files into their project asset category folder", async () => {
     const projectRoot = await makeTemporaryRoot("gbastudio-electron-project-");
     const sourceRoot = await makeTemporaryRoot("gbastudio-electron-source-");
     const projectPath = path.join(projectRoot, "Demo.gba-project");
     const sourcePath = path.join(sourceRoot, "hero.png");
     await writeFile(projectPath, "{}", "utf8");
-    await writeFile(sourcePath, "image", "utf8");
+    await writeFile(sourcePath, testPng(100));
 
     const result = await copyFilesIntoProjectAssets(projectPath, [sourcePath], () => "asset-1");
 
@@ -43,7 +87,7 @@ describe("asset import filesystem integration", () => {
         systemImage: "photo"
       }
     ]);
-    await expect(readFile(path.join(projectRoot, "Assets", "sprites", "hero.png"), "utf8")).resolves.toBe("image");
+    await expect(readFile(path.join(projectRoot, "Assets", "sprites", "hero.png"))).resolves.toEqual(testPng(100));
   });
 
   it("routes imported assets by kind into physical project folders", async () => {
@@ -61,7 +105,7 @@ describe("asset import filesystem integration", () => {
     await writeFile(projectPath, "{}", "utf8");
     for (const sourcePath of sourcePaths) {
       await mkdir(path.dirname(sourcePath), { recursive: true });
-      await writeFile(sourcePath, path.basename(sourcePath), "utf8");
+      await writeFile(sourcePath, path.extname(sourcePath) === ".png" ? testPng(100) : path.basename(sourcePath));
     }
 
     let nextID = 1;
@@ -76,7 +120,8 @@ describe("asset import filesystem integration", () => {
       { id: "asset-6", name: "confirm.wav", relativePath: "Assets/sfx/confirm.wav", kind: "SFX", systemImage: "music.note" }
     ]);
     for (const asset of result) {
-      await expect(readFile(path.join(projectRoot, asset.relativePath), "utf8")).resolves.toBe(asset.name);
+      const expected = path.extname(asset.name) === ".png" ? testPng(100) : Buffer.from(asset.name);
+      await expect(readFile(path.join(projectRoot, asset.relativePath))).resolves.toEqual(expected);
     }
   });
 
@@ -86,7 +131,7 @@ describe("asset import filesystem integration", () => {
     const projectPath = path.join(projectRoot, "Demo.gba-project");
     const sourcePath = path.join(sourceRoot, "hero.png");
     await writeFile(projectPath, "{}", "utf8");
-    await writeFile(sourcePath, "image", "utf8");
+    await writeFile(sourcePath, testPng(100));
 
     const result = await copyFilesIntoProjectAssets(projectPath, [sourcePath], () => "asset-1", { forcedKind: "Tileset" });
 
@@ -99,7 +144,7 @@ describe("asset import filesystem integration", () => {
         systemImage: "photo"
       }
     ]);
-    await expect(readFile(path.join(projectRoot, "Assets", "tilesets", "hero.png"), "utf8")).resolves.toBe("image");
+    await expect(readFile(path.join(projectRoot, "Assets", "tilesets", "hero.png"))).resolves.toEqual(testPng(100));
   });
 
   it("uses a numbered filename when the destination already exists", async () => {
@@ -110,7 +155,7 @@ describe("asset import filesystem integration", () => {
     await mkdir(path.join(projectRoot, "Assets", "sprites"), { recursive: true });
     await writeFile(projectPath, "{}", "utf8");
     await writeFile(path.join(projectRoot, "Assets", "sprites", "hero.png"), "existing", "utf8");
-    await writeFile(sourcePath, "new", "utf8");
+    await writeFile(sourcePath, testPng(110));
 
     const result = await copyFilesIntoProjectAssets(projectPath, [sourcePath], () => "asset-2");
 
@@ -120,23 +165,24 @@ describe("asset import filesystem integration", () => {
       relativePath: "Assets/sprites/hero 2.png"
     });
     await expect(readFile(path.join(projectRoot, "Assets", "sprites", "hero.png"), "utf8")).resolves.toBe("existing");
-    await expect(readFile(path.join(projectRoot, "Assets", "sprites", "hero 2.png"), "utf8")).resolves.toBe("new");
+    await expect(readFile(path.join(projectRoot, "Assets", "sprites", "hero 2.png"))).resolves.toEqual(testPng(110));
   });
 
   it("preserves distinct file contents when simultaneous imports share a name", async () => {
     const root = await makeTemporaryRoot("gbastudio-concurrent-import-");
     const projectPath = path.join(root, "project", "Demo.gba-project");
-    const sources = await Promise.all(["red", "blue", "green"].map(async (color) => {
+    const sources = await Promise.all(["red", "blue", "green"].map(async (color, index) => {
       const directory = path.join(root, color);
       await mkdir(directory);
       const source = path.join(directory, "hero.png");
-      await writeFile(source, color);
-      return { color, source };
+      const bytes = testPng(index * 80);
+      await writeFile(source, bytes);
+      return { color, source, bytes };
     }));
 
-    const copies = await Promise.all(sources.map(async ({ color, source }) => {
+    const copies = await Promise.all(sources.map(async ({ color, source, bytes }) => {
       const [asset] = await copyFilesIntoProjectAssets(projectPath, [source], () => color);
-      await expect(readFile(path.resolve(path.dirname(projectPath), asset!.relativePath), "utf8")).resolves.toBe(color);
+      await expect(readFile(path.resolve(path.dirname(projectPath), asset!.relativePath))).resolves.toEqual(bytes);
       return asset!.name;
     }));
     expect(copies.sort()).toEqual(["hero 2.png", "hero 3.png", "hero.png"]);
@@ -178,8 +224,8 @@ describe("asset import filesystem integration", () => {
 
   it.each([
     { scope: "audio" as const, file: "hero.png", message: "Selecione um arquivo de áudio" },
-    { scope: "sprite" as const, file: "intro.gif", message: "Selecione uma imagem PNG" },
-    { scope: "tileset" as const, file: "bank.sf2", message: "Selecione uma imagem PNG" }
+    { scope: "sprite" as const, file: "intro.wav", message: "intro.wav" },
+    { scope: "tileset" as const, file: "bank.sf2", message: "bank.sf2" }
   ])("rejects $file from the $scope picker before copying it", async ({ scope, file, message }) => {
     const root = await makeTemporaryRoot("gbastudio-import-scope-");
     const source = path.join(root, file);
@@ -247,9 +293,25 @@ describe("asset import filesystem integration", () => {
     await writeFile(invalidPngPath, testPng(255).subarray(0, 30));
 
     await expect(reimportFileIntoProjectAsset(projectPath, sourcePath, relativePath, () => "replacement")).rejects.toThrow(/formato/);
-    await expect(reimportFileIntoProjectAsset(projectPath, invalidPngPath, relativePath, () => "replacement")).rejects.toThrow(/conteúdo/);
+    await expect(reimportFileIntoProjectAsset(projectPath, invalidPngPath, relativePath, () => "replacement")).rejects.toThrow("invalid.png");
     await expect(readFile(path.join(projectRoot, relativePath))).resolves.toEqual(oldPixels);
     await expect(readdir(path.join(projectRoot, "Assets"))).resolves.toEqual(["backgrounds"]);
+  });
+
+  it("normalizes a revision for a legacy JPEG while leaving the original asset source intact", async () => {
+    const root = await makeTemporaryRoot("gbastudio-legacy-image-");
+    const projectPath = path.join(root, "Demo.gba-project");
+    const previous = "Assets/backgrounds/fundo.jpg";
+    const source = path.join(root, "selecionado.png");
+    await mkdir(path.dirname(path.join(root, previous)), { recursive: true });
+    await writeFile(path.join(root, previous), "previous resource");
+    await writeFile(source, testPng(90));
+
+    const revision = await reimportFileIntoProjectAsset(projectPath, source, previous, () => "revision");
+    expect(revision.name).toBe("fundo.jpg");
+    expect(revision.relativePath).toMatch(/^Assets\/revisions\/asset-[^/]+\/fundo\.png$/);
+    await expect(readFile(path.join(root, revision.relativePath))).resolves.toEqual(testPng(90));
+    await expect(readFile(path.join(root, previous), "utf8")).resolves.toBe("previous resource");
   });
 
   it("keeps the previous audio and rejects a different file masquerading as WAV", async () => {
@@ -289,7 +351,7 @@ describe("asset import filesystem integration", () => {
     const referencePath = path.join(projectRoot, "References", "hero_reference.png");
     await mkdir(path.dirname(referencePath), { recursive: true });
     await writeFile(projectPath, "{}", "utf8");
-    await writeFile(referencePath, "reference-image", "utf8");
+    await writeFile(referencePath, testPng(120));
 
     const result = await copyReferenceImageIntoProjectAssets({
       projectPath,
@@ -301,7 +363,7 @@ describe("asset import filesystem integration", () => {
       name: "hero.png",
       relativePath: "Assets/sprites/hero.png"
     });
-    await expect(readFile(path.join(projectRoot, "Assets", "sprites", "hero.png"), "utf8")).resolves.toBe("reference-image");
+    await expect(readFile(path.join(projectRoot, "Assets", "sprites", "hero.png"))).resolves.toEqual(testPng(120));
   });
 });
 

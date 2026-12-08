@@ -25,6 +25,7 @@ import { writeRomOccupancyArtifact } from "./romOccupancyArtifact.js";
 import { readProjectEnginePackPath } from "../shared/engineRomPipeline.js";
 import { inspectEnginePack, readEnginePackVersion, runSelectedEnginePackBuild, runSelectedEnginePackBuildDryRun, runSelectedEnginePackDoctor } from "./enginePack.js";
 import { AUDIO_IMPORT_EXTENSIONS, copyFilesIntoProjectAssets, copyReferenceImageIntoProjectAssets, reimportFileIntoProjectAsset } from "./importAssets.js";
+import { IMAGE_IMPORT_EXTENSIONS } from "./assetImageImport.js";
 import { importTransitionMask } from "./transitionMaskImport.js";
 import { importGifAnimationIntoProjectAssets } from "./gifAnimationImport.js";
 import { inspectAssetFile } from "./inspectAssetFile.js";
@@ -619,7 +620,7 @@ ipcMain.handle(ipcChannels.importAssets, async (_event, request: ImportAssetsReq
   const spriteScope = request.scope === "sprite";
   const smokeAssetPaths = request.replaceRelativePath ? null : smokeImportAssetPaths();
   const result = smokeAssetPaths ? { canceled: smokeAssetPaths.length === 0, filePaths: smokeAssetPaths } : await showLocalizedOpenDialog({
-    title: request.replaceRelativePath ? "Substituir arquivo" : maskScope ? "Importar máscara GIF" : animationScope ? "Importar animação GIF" : audioScope ? "Importar áudio MOD/WAV/SF2" : tilesetScope ? "Importar tileset PNG" : spriteScope ? "Importar sprite PNG" : "Importar assets",
+    title: request.replaceRelativePath ? "Substituir arquivo" : maskScope ? "Importar máscara GIF" : animationScope ? "Importar animação GIF" : audioScope ? "Importar áudio MOD/WAV/SF2" : tilesetScope ? "Importar tileset" : spriteScope ? "Importar sprite" : "Importar assets",
     properties: request.replaceRelativePath || maskScope || animationScope ? ["openFile"] : ["openFile", "multiSelections"],
     filters: animationScope || maskScope
       ? [
@@ -633,13 +634,13 @@ ipcMain.handle(ipcChannels.importAssets, async (_event, request: ImportAssetsReq
       ]
       : tilesetScope || spriteScope
         ? [
-          { name: spriteScope ? "Sprite PNG" : "Tileset PNG", extensions: ["png"] },
+          { name: "Imagens", extensions: IMAGE_IMPORT_EXTENSIONS },
           { name: "Todos os arquivos", extensions: ["*"] }
         ]
       : [
         {
           name: "Assets comuns",
-          extensions: ["png", "jpg", "jpeg", "webp", "bmp", "gif", ...AUDIO_IMPORT_EXTENSIONS]
+          extensions: [...IMAGE_IMPORT_EXTENSIONS, ...AUDIO_IMPORT_EXTENSIONS]
         },
         { name: "Todos os arquivos", extensions: ["*"] }
       ]

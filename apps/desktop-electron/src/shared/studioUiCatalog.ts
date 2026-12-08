@@ -11716,6 +11716,16 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
     "Import sprite sheet",
     "Importar hoja de sprite"
   ],
+  "Importar sprite": [
+    "Importar sprite",
+    "Import sprite",
+    "Importar sprite"
+  ],
+  "Importar tileset": [
+    "Importar tileset",
+    "Import tileset",
+    "Importar tileset"
+  ],
   "Importar tileset PNG": [
     "Importar tileset PNG",
     "Import PNG tileset",
@@ -18397,6 +18407,21 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
     "Escolha um arquivo no mesmo formato do asset atual.",
     "Choose a file in the same format as the current asset.",
     "Elige un archivo en el mismo formato que el recurso actual."
+  ],
+  'Não foi possível converter a imagem "{0}" para PNG.': [
+    'Não foi possível converter a imagem "{0}" para PNG.',
+    'Could not convert the image "{0}" to PNG.',
+    'No se pudo convertir la imagen "{0}" a PNG.'
+  ],
+  'O arquivo "{0}" não é uma imagem de um formato compatível.': [
+    'O arquivo "{0}" não é uma imagem de um formato compatível.',
+    'The file "{0}" is not a supported image.',
+    'El archivo "{0}" no es una imagen compatible.'
+  ],
+  'A imagem "{0}" é animada. Importe um quadro estático ou use a importação de animações GIF.': [
+    'A imagem "{0}" é animada. Importe um quadro estático ou use a importação de animações GIF.',
+    'The image "{0}" is animated. Import a still frame or use GIF animation import.',
+    'La imagen "{0}" es animada. Importa un fotograma fijo o usa la importación de animaciones GIF.'
   ],
   "O conteúdo do arquivo é inválido para o formato do asset.": [
     "O conteúdo do arquivo é inválido para o formato do asset.",

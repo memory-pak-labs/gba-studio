@@ -224,7 +224,7 @@ export function RoomPaintPaletteInspector({
             <option key={option.value} value={option.value}>{ui(option.label)}</option>
           ))}
         </select>
-        <button aria-label={ui("Importar tileset PNG")} onClick={() => void onImportTileset(room.id)} type="button">
+        <button aria-label={ui("Importar tileset")} onClick={() => void onImportTileset(room.id)} type="button">
           +
         </button>
         <button aria-label={ui("Importar mapa Tiled")} onClick={() => void onImportTiledMap(room.id)} type="button">
