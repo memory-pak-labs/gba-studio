@@ -380,8 +380,12 @@ disponível; versões não obtidas permanecem nulas.
 Com o receptor configurado, uma falha em Play, compilação de ROM ou exportação
 Engine Pack/Web abre a opção de compartilhar o diagnóstico. A pessoa pode
 revisar o conteúdo, enviar uma vez ou ativar envios futuros em **Ajustes →
-Privacidade**. O receptor agrupa códigos por versão e plataforma. Consulte o
-[guia do receptor de diagnósticos](../tools/build-diagnostics/README.md).
+Privacidade**. Travamentos e encerramentos inesperados usam uma preferência
+própria. Além dos eventos do Electron, o editor verifica se a janela em foco
+continua respondendo. Em **Ajuda → Reportar problema**, a pessoa pode revisar
+e enviar uma descrição escrita por ela. O receptor agrupa códigos por versão
+e plataforma.
+Consulte o [guia do receptor de diagnósticos](../tools/build-diagnostics/README.md).
 
 Para medir o `assetc`, passe `--timings-json <arquivo>` em uma exportação
 `--export-project-json`. Para medir pelo botão Play, inicie o editor com

@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FailureSharing, diagnosticEndpoint, makeFailureReport } from "./failureSharing.js";
+import { FailureSharing, createFailureReport, diagnosticEndpoint, makeFailureReport } from "./failureSharing.js";
 
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, {recursive:true, force:true}); });
@@ -88,7 +88,7 @@ it("does not offer a transfer without a configured receiver", async () => {
   const { file, post, offered } = setup();
   const disabled = new FailureSharing(file, null, offered, post);
   await disabled.capture(failure());
-  expect(disabled.preferences()).toEqual({destination:null, automatic:false});
+  expect(disabled.preferences()).toEqual({destination:null, automatic:false, runtimeAutomatic:false});
   expect(() => disabled.setAutomatic(true)).toThrow();
   expect(offered).not.toHaveBeenCalled();
   expect(post).not.toHaveBeenCalled();
@@ -97,4 +97,52 @@ it("accepts HTTPS in distributed builds and allows HTTP only on a development lo
   expect(diagnosticEndpoint("http://127.0.0.1:8000/v1/reports",true)).toBeNull();
   expect(diagnosticEndpoint("http://127.0.0.1:8000/v1/reports",false)).toBeTruthy();
   for (const url of ["", "http://example.test/", "https://user:password@example.test/", "https://example.test/?secret=abc"]) expect(diagnosticEndpoint(url,false)).toBeNull();
+});
+
+
+it("keeps the previous compilation opt-in and treats runtime sharing as a new choice", async () => {
+  const { file, open, post, offered } = setup();
+  writeFileSync(file, JSON.stringify({schema: 1, automatic: true, destination: "https://example.test/v1/reports"}));
+  const service = open();
+  expect(service.preferences()).toMatchObject({automatic: true, runtimeAutomatic: false});
+  await service.capture(failure());
+  const runtime = createFailureReport("runtime", "RENDERER_CRASHED", identity);
+  const acknowledged = vi.fn();
+  await service.capture(runtime, acknowledged);
+  expect(offered).toHaveBeenCalledWith(runtime, false);
+  expect(post).toHaveBeenCalledTimes(1);
+  service.setAutomatic(true, "runtime");
+  service.setAutomatic(false, "build");
+  expect(open().preferences()).toMatchObject({automatic: false, runtimeAutomatic: true});
+  service.dismiss(runtime.id);
+  expect(acknowledged).toHaveBeenCalledOnce();
+});
+
+it("sends user-written text only from a manual form with a valid explicit submission", async () => {
+  const { service, post, offered } = setup();
+  service.setAutomatic(true);
+  service.setAutomatic(true, "runtime");
+  const report = createFailureReport("manual", "USER_REPORTED", identity);
+  await service.capture(report);
+  expect(offered).toHaveBeenCalledWith(report, false);
+  expect(post).not.toHaveBeenCalled();
+  for (const invalid of ["", "x".repeat(401), "text\u0000", undefined]) {
+    expect(await service.send(report.id, invalid)).toBe(false);
+  }
+  expect(await service.send(report.id, "  Falhou depois de abrir o editor. ")).toBe(true);
+  expect(JSON.parse(String(post.mock.calls[0][1].body))).toEqual({...report, description: "Falhou depois de abrir o editor."});
+  await service.capture(failure());
+  expect(String(post.mock.calls[1][1].body)).not.toContain("description");
+});
+
+
+it("retries manual delivery with the identical description if the first receipt is lost", async () => {
+  const { service, post } = setup();
+  const report = createFailureReport("manual", "USER_REPORTED", identity);
+  await service.capture(report);
+  post.mockRejectedValueOnce(new Error("connection reset"));
+  expect(await service.send(report.id, "Descrição inicial")).toBe(false);
+  expect(await service.send(report.id, "Texto diferente")).toBe(false);
+  expect(await service.send(report.id, "Descrição inicial")).toBe(true);
+  expect(post.mock.calls[0][1].body).toBe(post.mock.calls[1][1].body);
 });

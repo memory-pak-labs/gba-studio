@@ -639,6 +639,7 @@
 }
 
 .failure-sharing-dialog {
+  grid-template-columns: minmax(0, 1fr);
   max-height: 90vh;
   overflow-y: auto;
 }
@@ -646,7 +647,8 @@
 .failure-sharing-dialog pre {
   background: var(--studio-color-surface-muted);
   padding: var(--studio-space-3);
-  overflow-x: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
   user-select: text;
 }
 
@@ -664,3 +666,20 @@
 }
 .failure-sharing-dialog summary { cursor: pointer; }
 .failure-sharing-dialog .studio-dialog-actions { flex-wrap: wrap; }
+
+.failure-sharing-dialog .failure-description {
+  display: grid;
+  gap: var(--studio-space-2);
+}
+.failure-description textarea {
+  background: var(--studio-color-surface-muted);
+  border: 1px solid var(--studio-color-border);
+  border-radius: var(--studio-radius-control);
+  box-sizing: border-box;
+  color: var(--studio-color-text-primary);
+  font: inherit;
+  padding: var(--studio-space-3);
+  width: 100%;
+  resize: vertical;
+}
+.failure-privacy-card label + label { margin-top: var(--studio-space-3); }

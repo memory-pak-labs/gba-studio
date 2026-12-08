@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { probableBuildCause } from "../shared/buildDiagnosticReport.js";
-import type { FailureReport, FailureStage } from "../shared/failureSharing.js";
+import { manualDescription, type AutomaticFailureKind, type BuildFailureStage, type FailureReport, type FailureStage } from "../shared/failureSharing.js";
 import type { EnginePackBuildResult } from "../shared/ipc.js";
 
 export function diagnosticEndpoint(value: string | undefined, packaged: boolean): string | null {
@@ -15,9 +15,9 @@ export function diagnosticEndpoint(value: string | undefined, packaged: boolean)
 }
 
 export type FailureEvidence = Partial<Pick<EnginePackBuildResult, "ran" | "exitCode" | "stderr" | "stdout" | "error">> & { canceled?: boolean };
-type AppIdentity = { editor: string; platform: string; arch: string };
+export type AppIdentity = { editor: string; platform: string; arch: string };
 
-export function makeFailureReport(stage: FailureStage, evidence: FailureEvidence, identity: AppIdentity): FailureReport | null {
+export function makeFailureReport(stage: BuildFailureStage, evidence: FailureEvidence, identity: AppIdentity): FailureReport | null {
   const processFailed = (stage === "build" || stage === "preflight") && (!evidence.ran || evidence.exitCode !== 0);
   if (evidence.canceled || (!evidence.error && !processFailed)) return null;
   const text = [evidence.stderr, evidence.error].filter(Boolean).join("\n");
@@ -32,74 +32,120 @@ export function makeFailureReport(stage: FailureStage, evidence: FailureEvidence
   } else if (cause === "UNKNOWN" && /\b(?:ENOENT|FileNotFoundError)\b/.test(text)) {
     cause = "MISSING_INPUT";
   }
+  return createFailureReport(actualStage, cause, identity);
+}
+
+export function createFailureReport(stage: FailureStage, cause: string, identity: AppIdentity, id: string = randomUUID()): FailureReport {
   return {
-    schema: 1, id: randomUUID(), stage: actualStage, cause,
+    schema: 1, id, stage, cause,
     editor: /^\d{1,5}(?:\.\d{1,5}){2}(?:-(?:alpha|beta|rc)\.\d{1,5})?$/.test(identity.editor) ? identity.editor : "unknown",
     platform: ["win32", "darwin", "linux"].includes(identity.platform) ? identity.platform : "unknown",
     arch: ["x64", "ia32", "arm64"].includes(identity.arch) ? identity.arch : "unknown"
   };
 }
 
+interface PendingReport {
+  report: FailureReport;
+  acknowledge?: () => void;
+  offerable: boolean;
+  deliveryFailed: boolean;
+  description?: string;
+}
+
 export class FailureSharing {
-  private automatic = false;
-  private readonly pending = new Map<string, FailureReport>();
+  private automatic = { build: false, runtime: false };
+  private readonly pending = new Map<string, PendingReport>();
   private readonly sending = new Map<string, Promise<boolean>>();
-  private readonly automaticTransfers = new Set<AbortController>();
+  private readonly automaticTransfers = { build: new Set<AbortController>(), runtime: new Set<AbortController>() };
 
   constructor(private readonly file: string, private readonly endpoint: string | null,
     private readonly offer: (report: FailureReport, deliveryFailed: boolean) => void,
     private readonly post: (url: string, init: RequestInit) => Promise<Response> = fetch) {
     try {
       const saved = JSON.parse(readFileSync(file, "utf8"));
-      this.automatic = Boolean(endpoint && saved.schema === 1 && saved.destination === endpoint && saved.automatic === true);
+      if (endpoint && saved.schema === 1 && saved.destination === endpoint) {
+        this.automatic = { build: saved.automatic === true, runtime: saved.runtimeAutomatic === true };
+      }
     } catch { /* First launch or unreadable preference: keep automatic sharing disabled. */ }
   }
 
   preferences() {
-    return { automatic: this.automatic, destination: this.endpoint ? new URL(this.endpoint).origin : null };
+    return {
+      automatic: this.automatic.build, runtimeAutomatic: this.automatic.runtime,
+      destination: this.endpoint ? new URL(this.endpoint).origin : null
+    };
   }
 
-  setAutomatic(enabled: boolean) {
-    if (typeof enabled !== "boolean" || (enabled && !this.endpoint)) throw new Error("Invalid diagnostic preference");
-    if (enabled !== this.automatic) {
-      writeFileSync(this.file + ".tmp", JSON.stringify({ schema: 1, automatic: enabled, destination: this.endpoint }), {mode: 0o600});
+  setAutomatic(enabled: boolean, kind: AutomaticFailureKind = "build") {
+    if ((kind !== "build" && kind !== "runtime") || typeof enabled !== "boolean" || (enabled && !this.endpoint)) {
+      throw new Error("Invalid diagnostic preference");
+    }
+    if (enabled !== this.automatic[kind]) {
+      const changed = { ...this.automatic, [kind]: enabled };
+      writeFileSync(this.file + ".tmp", JSON.stringify({
+        schema: 1, automatic: changed.build, runtimeAutomatic: changed.runtime, destination: this.endpoint
+      }), {mode: 0o600});
       renameSync(this.file + ".tmp", this.file);
-      this.automatic = enabled;
-      if (!enabled) for (const controller of this.automaticTransfers) controller.abort();
+      this.automatic = changed;
+      if (!enabled) for (const controller of this.automaticTransfers[kind]) controller.abort();
     }
     return this.preferences();
   }
 
-  async capture(report: FailureReport) {
-    if (!this.endpoint || this.pending.size >= 16) return;
-    this.pending.set(report.id, report);
-    const automatic = this.automatic;
-    if (automatic && await this.transmit(report, true)) return;
-    if (this.pending.has(report.id)) this.offer(report, automatic);
+  async capture(report: FailureReport, acknowledge?: () => void): Promise<boolean> {
+    if (!this.endpoint || this.pending.has(report.id) || this.pending.size >= 16) return false;
+    const item = { report, acknowledge, offerable: false, deliveryFailed: false };
+    this.pending.set(report.id, item);
+    const kind = report.stage === "runtime" ? "runtime" : "build";
+    const automatic = report.stage !== "manual" && this.automatic[kind];
+    if (automatic && await this.transmit(item, undefined, kind)) return true;
+    if (this.pending.has(report.id)) {
+      item.deliveryFailed = automatic;
+      item.offerable = true;
+      this.offer(item.report, item.deliveryFailed);
+    }
+    return true;
   }
 
-  dismiss(id: string) { this.pending.delete(id); }
-
-  async send(id: string) {
-    const report = this.pending.get(id);
-    return report ? this.transmit(report, false) : false;
+  offerPending(): void {
+    for (const item of this.pending.values()) if (item.offerable) this.offer(item.report, item.deliveryFailed);
   }
 
-  private async transmit(report: FailureReport, automatic: boolean): Promise<boolean> {
+  dismiss(id: string): void {
+    const item = this.pending.get(id);
+    this.pending.delete(id);
+    item?.acknowledge?.();
+  }
+
+  async send(id: string, description?: unknown) {
+    const item = this.pending.get(id);
+    if (!item?.offerable) return false;
+    const supplied = item.report.stage === "manual" ? manualDescription(description) : "";
+    if (item.report.stage === "manual") {
+      if (!supplied || (item.description !== undefined && item.description !== supplied)) return false;
+      item.description = supplied;
+    }
+    return this.transmit(item, item.description);
+  }
+
+  private async transmit(item: PendingReport, description?: string, automatic?: AutomaticFailureKind): Promise<boolean> {
+    const { report } = item;
     const existing = this.sending.get(report.id);
     if (existing) return existing;
-    if (!this.endpoint) return false;
+    const endpoint = this.endpoint;
+    if (!endpoint) return false;
     const controller = new AbortController();
-    if (automatic) this.automaticTransfers.add(controller);
+    if (automatic) this.automaticTransfers[automatic].add(controller);
     const timeout = setTimeout(() => controller.abort(), 6000);
     const request = (async () => {
       try {
-        const response = await this.post(this.endpoint!, {
+        const response = await this.post(endpoint, {
           method: "POST", redirect: "error", credentials: "omit", signal: controller.signal,
-          headers: {"Content-Type": "application/json"}, body: JSON.stringify(report)
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(description ? { ...report, description } : report)
         });
         if (response.status !== 204) return false;
-        this.pending.delete(report.id);
+        this.dismiss(report.id);
         return true;
       } catch { return false; }
     })();
@@ -107,7 +153,7 @@ export class FailureSharing {
     try { return await request; }
     finally {
       clearTimeout(timeout);
-      this.automaticTransfers.delete(controller);
+      if (automatic) this.automaticTransfers[automatic].delete(controller);
       this.sending.delete(report.id);
     }
   }
