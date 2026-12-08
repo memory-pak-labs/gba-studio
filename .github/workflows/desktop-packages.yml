@@ -7,6 +7,10 @@ on:
         description: 'Optional prior run with an identical engine source tree and ARM-Engine-Pack artifact'
         type: string
         default: ''
+      diagnostics_url:
+        description: 'HTTPS receiver URL embedded in the release editor'
+        type: string
+        default: ''
       updater_qa_source_run_id:
         description: 'Optional successful package run to test installed updates without rebuilding production packages'
         type: string
@@ -96,6 +100,7 @@ jobs:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       PYTHONUTF8: '1'
       GBA_STUDIO_OFFLINE_SMOKE: '1'
+      GBA_STUDIO_DIAGNOSTICS_URL: ${{ inputs.diagnostics_url }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
