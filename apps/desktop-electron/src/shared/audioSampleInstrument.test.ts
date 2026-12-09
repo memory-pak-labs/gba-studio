@@ -53,12 +53,19 @@ describe("sample instruments in the piano roll", () => {
     expect(projectReferenceDeletionGuard(renamed, { kind: "asset", id: "wav-a", name: "Piano novo.wav" }).canDelete).toBe(false);
     expect(buildAssetcAudioPackGeneration(renamed)?.sourceCopies[0].source).toBe("assets/Piano suave.wav");
   });
-  it("rejects normalized sample filename collisions rather than selecting the wrong WAV", () => {
+  it("exports both WAVs when normalized sample filenames collide", () => {
     const data = updateAudioChannelFieldsInProject(fixture(), "song", { channelID: "voice", sampleAssetID: "wav-a" });
     (data.assets as Array<Record<string, unknown>>).push({ id: "wav_a", name: "Outro.wav", kind: "SFX", metadata: { source: "assets/Outro.wav" } });
     const songs = data.audioItems as Array<{ patterns: Array<{ channels: Array<{ sampleAssetID?: string }> }> }>;
     songs[0].patterns[1].channels[0].sampleAssetID = "wav_a";
-    expect(() => buildAssetcAudioPackGeneration(data)).toThrow("mesmo arquivo de exportação");
+    const pack = buildAssetcAudioPackGeneration(data)!;
+    const tracker = pack.document.tracker[0];
+    expect(tracker.samples?.map(sample => sample.asset_id)).toEqual(["wav-a", "wav_a"]);
+    expect(tracker.patterns?.map(pattern => pattern.steps[0].sample_index)).toEqual([0, 1]);
+    expect(tracker.samples?.map(sample => {
+      const copy = pack.sourceCopies.find(entry => entry.output === `assets/audio/${sample.wav}`);
+      return [copy?.id, copy?.source];
+    })).toEqual([["wav-a", "assets/Piano suave.wav"], ["wav_a", "assets/Outro.wav"]]);
   });
   it("does not mutate existing PSG songs or add sample data to their export", () => {
     const data = fixture();
