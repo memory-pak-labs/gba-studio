@@ -48,6 +48,16 @@ async function debuggerUrl(port) {
   throw new Error("A janela do editor não abriu.");
 }
 
+async function waitFor(check, description) {
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline) {
+    const result = await check();
+    if (result) return result;
+    await wait(100);
+  }
+  throw new Error(description);
+}
+
 async function withEditor(label, filenames, action) {
   const port = await new Promise((resolve, reject) => {
     const server = createServer().once("error", reject).listen(0, "127.0.0.1", () => {
@@ -80,15 +90,14 @@ async function withEditor(label, filenames, action) {
       return result.result.value;
     }
     async function click(label) {
-      const ok = await evaluate(`(() => {
+      await waitFor(() => evaluate(`(() => {
         const wanted = ${JSON.stringify(label)};
         const button = [...document.querySelectorAll('button, [role="menuitem"]')].find(item =>
-          !item.disabled && [item.innerText, item.getAttribute('aria-label'), item.getAttribute('title')]
+          !item.disabled && item.getClientRects().length && [item.innerText, item.getAttribute('aria-label'), item.getAttribute('title')]
             .some(text => text?.trim() === wanted));
         button?.click();
         return Boolean(button);
-      })()`);
-      assert(ok, `Controle não encontrado: ${label}`);
+      })()`), `Controle não encontrado: ${label}`);
     }
     async function screenshot(name) {
       const shot = await cdp.send("Page.captureScreenshot", { format: "png", fromSurface: true });
@@ -194,11 +203,13 @@ try {
     await screenshot("erro-imagem");
   });
   assert.deepEqual(await readdir(join(dirname(projectPath), "Assets", "backgrounds")), []);
+  console.log("Imagem inválida identificada e lote revertido.");
   await withEditor("audio-invalido", ["Som inválido.mp3"], async ({ waitForText, screenshot }) => {
     await waitForText("Som inválido.mp3");
     await waitForText("codec");
     await screenshot("erro-audio");
   });
+  console.log("Áudio inválido identificado.");
 
   const names = [background + ".jpg", ...sources.map(({ name }) => name)];
   const before = await Promise.all(names.map(async name => hash(await readFile(input(name)))));
@@ -207,10 +218,11 @@ try {
     await waitForText("click-a.wav");
     await screenshot("assets-importados");
     await click("Salvar projeto");
-    await waitForText("Salvo");
-    const saved = (await openProjectFile(projectPath)).project;
-    assert(saved);
     const expectedEffects = sources.map(({ name }) => wavName(name));
+    const saved = await waitFor(async () => {
+      const reopened = (await openProjectFile(projectPath)).project;
+      return reopened?.data.audioItems?.length === expectedEffects.length ? reopened : null;
+    }, "Os efeitos importados não foram salvos no projeto.");
     assert.deepEqual(saved.data.audioItems.map(({ name }) => name), expectedEffects);
     assert.equal(new Set(saved.data.audioItems.map(({ exportID }) => exportID)).size, sources.length);
     for (const {name, metadata} of saved.data.assets) {
@@ -225,6 +237,7 @@ try {
         assert.equal(bytes.readUInt16LE(34), 16);
       }
     }
+    console.log("Imagem e efeitos convertidos e salvos.");
     const game = updateRoomFieldsInProject(saved.data, "qa-room", { backgroundAssetName: background + ".png" });
     for (const room of [...(game.rooms ?? []), ...(game.scenas ?? [])]) {
       if (room.id === "qa-room") room.eventBindings = { onInit: "qa_play" };
