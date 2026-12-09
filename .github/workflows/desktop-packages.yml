@@ -11,6 +11,14 @@ on:
         description: 'Package Windows and validate image and audio import through a playable ROM'
         type: boolean
         default: false
+      release_source_sha:
+        description: 'Optional approved source revision for the release source supplement'
+        type: string
+        default: ''
+      diagnostics_url:
+        description: 'Optional HTTPS receiver to embed in packages and verify in Windows updater QA'
+        type: string
+        default: ''
       updater_qa_source_run_id:
         description: 'Optional successful package run to test installed updates without rebuilding production packages'
         type: string
@@ -21,9 +29,25 @@ on:
         options: [both, linux, windows]
         default: both
       updater_qa_published:
-        description: 'Test the published RC5 to RC6 update on Windows, Linux and both Mac architectures'
+        description: 'Test updating a published installation through the GitHub provider'
         type: boolean
         default: false
+      updater_qa_public_source:
+        description: 'Published source version for the GitHub provider smoke'
+        type: string
+        default: '0.1.0-rc.5'
+      updater_qa_target:
+        description: 'Target version for the GitHub provider smoke'
+        type: string
+        default: '0.1.0-rc.6'
+      updater_qa_candidate_run_id:
+        description: 'Optional successful Desktop packages run for an unpublished Windows/Linux target'
+        type: string
+        default: ''
+      updater_qa_candidate_draft:
+        description: 'Optional draft containing the notarized macOS target ZIPs'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -95,10 +119,12 @@ jobs:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       PYTHONUTF8: '1'
       GBA_STUDIO_OFFLINE_SMOKE: '1'
+      GBA_STUDIO_DIAGNOSTICS_URL: ${{ inputs.diagnostics_url }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
@@ -152,7 +178,18 @@ jobs:
       - name: Check installer files
         run: npm run smoke:ci-artifacts -- --platform ${{ matrix.platform }}
       - name: Export exact source and bundled license supplement
-        run: python scripts/build-release-supplement.py --runtime build/embedded-runtime --platform ${{ matrix.platform }}-x64 --output release/GBA-Studio-${{ matrix.platform }}-x64-licenses-and-sources.zip --allow-generated-icons
+        shell: bash
+        env:
+          RELEASE_SOURCE_SHA: ${{ inputs.release_source_sha }}
+        run: |
+          source_repo="$GITHUB_WORKSPACE"
+          if [ -n "$RELEASE_SOURCE_SHA" ]; then
+            [[ "$RELEASE_SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+            git merge-base --is-ancestor "$RELEASE_SOURCE_SHA" HEAD
+            source_repo="$RUNNER_TEMP/approved-release-source"
+            git worktree add --detach "$source_repo" "$RELEASE_SOURCE_SHA"
+          fi
+          python scripts/build-release-supplement.py --repo "$source_repo" --runtime build/embedded-runtime --platform ${{ matrix.platform }}-x64 --output release/GBA-Studio-${{ matrix.platform }}-x64-licenses-and-sources.zip --allow-generated-icons
       - name: Smoke Linux packaged editor and complete project
         if: matrix.platform == 'linux'
         run: |
@@ -293,32 +330,74 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  stage-macos-updater:
+    name: Verify macOS draft archives
+    if: inputs.updater_qa_published && inputs.updater_qa_candidate_draft != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      # Draft assets are visible only with repository write access.
+      contents: write
+    steps:
+      - name: Download and verify the notarized draft archives
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_DRAFT: ${{ inputs.updater_qa_candidate_draft }}
+          TARGET_VERSION: ${{ inputs.updater_qa_target }}
+          CANDIDATE_RUN: ${{ inputs.updater_qa_candidate_run_id }}
+        run: |
+          test -z "$CANDIDATE_RUN"
+          test "$CANDIDATE_DRAFT" = "v$TARGET_VERSION"
+          [[ "$TARGET_VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          dest="$RUNNER_TEMP/staged-macos-updater"
+          mkdir "$dest"
+          gh release view "$CANDIDATE_DRAFT" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,targetCommitish,assets > "$dest/staged-release.json"
+          jq -e --arg tag "$CANDIDATE_DRAFT" '.isDraft and .tagName == $tag' "$dest/staged-release.json"
+          for arch in arm64 x64; do
+            file="GBA-Studio-$TARGET_VERSION-macOS-$arch.zip"
+            gh release download "$CANDIDATE_DRAFT" --repo "$GITHUB_REPOSITORY" --pattern "$file" --dir "$dest"
+            digest=$(jq -r --arg name "$file" '.assets[] | select(.name == $name and .state == "uploaded") | .digest' "$dest/staged-release.json")
+            test "$digest" = "sha256:$(sha256sum "$dest/$file" | awk '{print $1}')"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Staged-macOS-updater
+          path: ${{ runner.temp }}/staged-macos-updater/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
   published-updater-qa:
     name: Published updater QA (${{ matrix.platform }})
-    if: inputs.updater_qa_published
+    needs: stage-macos-updater
+    if: always() && !cancelled() && inputs.updater_qa_published && (inputs.updater_qa_candidate_draft == '' || needs.stage-macos-updater.result == 'success')
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: windows
-            runner: windows-2022
-          - platform: linux
-            runner: ubuntu-24.04
-          - platform: macos-intel
-            runner: macos-15-intel
-          - platform: macos-arm64
-            runner: macos-15
+        include: >-
+          ${{ fromJSON(inputs.updater_qa_candidate_draft != '' &&
+          '[{"platform":"macos-intel","runner":"macos-15-intel"},{"platform":"macos-arm64","runner":"macos-15"}]' ||
+          inputs.updater_qa_candidate_run_id != '' && inputs.updater_qa_platform == 'windows' &&
+          '[{"platform":"windows","runner":"windows-2022"}]' ||
+          inputs.updater_qa_candidate_run_id != '' &&
+          '[{"platform":"windows","runner":"windows-2022"},{"platform":"linux","runner":"ubuntu-24.04"}]' ||
+          '[{"platform":"windows","runner":"windows-2022"},{"platform":"linux","runner":"ubuntu-24.04"},{"platform":"macos-intel","runner":"macos-15-intel"},{"platform":"macos-arm64","runner":"macos-15"}]') }}
     defaults:
       run:
         working-directory: apps/desktop-electron
     env:
       GBA_UPDATER_QA_ROOT: ${{ github.workspace }}/.published-updater-qa
+      GBA_UPDATER_QA_SOURCE_VERSION: ${{ inputs.updater_qa_public_source }}
+      GBA_UPDATER_QA_TARGET_VERSION: ${{ inputs.updater_qa_target }}
+      GBA_UPDATER_QA_DIAGNOSTICS_URL: ${{ matrix.platform == 'windows' && inputs.diagnostics_url || '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
@@ -330,10 +409,47 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xvfb libgtk-3-0 libnss3 libasound2t64 libgbm1 libudev-dev libfuse2t64
       - run: npm ci
-      - name: Verify and prepare the published packages
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: inputs.updater_qa_candidate_draft != ''
+        with:
+          name: Staged-macOS-updater
+          path: ${{ github.workspace }}/.staged-updater-artifacts
+      - name: Verify staged package provenance
+        if: inputs.updater_qa_candidate_run_id != '' || inputs.updater_qa_candidate_draft != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          CANDIDATE_RUN: ${{ inputs.updater_qa_candidate_run_id }}
+          CANDIDATE_DRAFT: ${{ inputs.updater_qa_candidate_draft }}
+        run: |
+          if [ -n "$CANDIDATE_DRAFT" ]; then
+            test -z "$CANDIDATE_RUN"
+            test "$CANDIDATE_DRAFT" = "v$GBA_UPDATER_QA_TARGET_VERSION"
+            source_sha=$(jq -r --arg tag "$CANDIDATE_DRAFT" 'select(.isDraft and .tagName == $tag) | .targetCommitish' "$GITHUB_WORKSPACE/.staged-updater-artifacts/staged-release.json")
+          else
+            case "$CANDIDATE_RUN" in ''|*[!0-9]*) exit 1;; esac
+            source_sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_RUN" --jq 'select(.conclusion == "success" and .path == ".github/workflows/desktop-packages.yml") | .head_sha')
+          fi
+          printf '%s' "$source_sha" | grep -Eq '^[0-9a-f]{40}$'
+          git merge-base --is-ancestor "$source_sha" HEAD
+          unexpected=$(git -C "$GITHUB_WORKSPACE" diff --name-only "$source_sha" HEAD -- . ':!.github/workflows/desktop-packages.yml' ':!apps/desktop-electron/scripts/prepare-published-updater-qa.mjs' ':!apps/desktop-electron/scripts/smoke-installed-update.mjs' ':!apps/desktop-electron/scripts/updater-qa-workflow.test.mjs' ':!.github/workflows/release-assets.yml' ':!apps/desktop-electron/scripts/release-assets-workflow.test.mjs' ':!scripts/release-qa/bootstrap_checksums.py' ':!scripts/release-qa/bootstrap_checksums_test.py' ':!apps/desktop-electron/scripts/smoke-electron-welcome.mjs' ':!apps/desktop-electron/scripts/smoke-electron-exemplo-template.mjs')
+          if [ -n "$unexpected" ]; then
+            printf 'Unexpected changes since packaging:\n%s\n' "$unexpected"
+            exit 1
+          fi
+          test "$(git show "$source_sha:apps/desktop-electron/package.json" | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).version')" = "$GBA_UPDATER_QA_TARGET_VERSION"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: inputs.updater_qa_candidate_run_id != ''
+        with:
+          name: GBA-Studio-${{ matrix.platform }}-x64
+          path: ${{ github.workspace }}/.staged-updater-artifacts
+          run-id: ${{ inputs.updater_qa_candidate_run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify and prepare the packages
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GBA_UPDATER_QA_CANDIDATE_ARTIFACTS: ${{ (inputs.updater_qa_candidate_run_id != '' || inputs.updater_qa_candidate_draft != '') && format('{0}/.staged-updater-artifacts', github.workspace) || '' }}
         run: node scripts/prepare-published-updater-qa.mjs
       - name: Exercise installed update and project persistence
         shell: bash

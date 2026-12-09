@@ -1,0 +1,45 @@
+export type BuildFailureStage = "build" | "export" | "web-export" | "assetc" | "preflight";
+export type FailureStage = BuildFailureStage | "runtime" | "manual";
+export type AutomaticFailureKind = "build" | "runtime";
+
+export const runtimeFailureCodes = [
+  "SESSION_INTERRUPTED", "WINDOW_UNRESPONSIVE", "RENDERER_CRASHED",
+  "RENDERER_OOM", "RENDERER_KILLED", "RENDERER_EXIT"
+] as const;
+export type RuntimeFailureCode = typeof runtimeFailureCodes[number];
+export const manualDescriptionLimit = 400;
+
+// The same limit applies in the editor and receiver. Text comes from the report form only.
+export function manualDescription(value: unknown): string {
+  if (typeof value !== "string" || value.length > manualDescriptionLimit ||
+      /[\p{Cs}\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/u.test(value)) return "";
+  return value.trim();
+}
+
+export interface FailureReport {
+  schema: 1;
+  id: string;
+  stage: FailureStage;
+  cause: string;
+  editor: string;
+  platform: string;
+  arch: string;
+}
+export interface FailureSharingPreferences {
+  destination: string | null;
+  automatic: boolean;
+  runtimeAutomatic: boolean;
+}
+export interface FailureOffer {
+  report: FailureReport;
+  deliveryFailed: boolean;
+}
+export interface FailureSharingAPI {
+  preferences(): Promise<FailureSharingPreferences>;
+  setAutomatic(enabled: boolean, kind?: AutomaticFailureKind): Promise<FailureSharingPreferences>;
+  send(id: string, description?: string): Promise<boolean>;
+  dismiss(id: string): Promise<void>;
+  reportProblem(): Promise<boolean>;
+  ready(): Promise<void>;
+  onOffer(listener: (offer: FailureOffer) => void): () => void;
+}
