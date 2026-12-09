@@ -29,6 +29,7 @@ describe('installed updater QA workflow', () => {
       .map((match) => JSON.parse(match[1]).map(({ runner }) => runner));
     expect(matrices).toEqual([
       ['macos-15-intel', 'macos-15'],
+      ['windows-2022'],
       ['windows-2022', 'ubuntu-24.04'],
       ['windows-2022', 'ubuntu-24.04', 'macos-15-intel', 'macos-15']
     ]);
@@ -41,6 +42,8 @@ describe('installed updater QA workflow', () => {
     expect(stage.steps.map(step => step.run).filter(Boolean).join('\n')).not.toMatch(/gh release (?:edit|upload|delete)|npm /);
     expect(workflow.jobs['engine-pack'].if).toContain('!inputs.updater_qa_published');
     expect(qa.env.GBA_UPDATER_QA_ROOT).toContain('github.workspace');
+    expect(qa.env.GBA_UPDATER_QA_DIAGNOSTICS_URL).toContain("matrix.platform == 'windows' && inputs.diagnostics_url");
+    expect(workflow.jobs.desktop.env.GBA_STUDIO_DIAGNOSTICS_URL).toContain('inputs.diagnostics_url');
     expect(qa.steps.map(step => step.run).filter(Boolean).join('\n')).toContain('scripts/prepare-published-updater-qa.mjs');
     expect(qa.steps.find(step => step.name === 'Upload updater evidence').with.path).toMatch(/\/evidence\/$/);
   });
