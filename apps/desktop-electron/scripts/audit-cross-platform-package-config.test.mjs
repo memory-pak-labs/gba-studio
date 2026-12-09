@@ -19,6 +19,13 @@ describe("audit-cross-platform-package-config", () => {
     expect(report.note).toContain("nao substitui");
   });
 
+  it("blocks a desktop matrix whose default mode omits Linux packaging", () => {
+    const input = options();
+    input.desktopWorkflowText = input.desktopWorkflowText.replace(/"platform"\s*:\s*"linux"|platform:\s*linux\b/g, '"platform":"disabled"');
+    const report = createCrossPlatformPackageConfigReport(input);
+    expect(report.items.find(item => item.id === "ci-matrix").state).toBe("blocked");
+  });
+
   it("rejects an unsigned-off pipeline that omits installed-package smokes", () => {
     const input = options();
     input.desktopWorkflowText = input.desktopWorkflowText.replaceAll(/node scripts\/smoke-electron-exemplo-scenes\.mjs --packaged/g, "echo missing packaged scene smoke");
