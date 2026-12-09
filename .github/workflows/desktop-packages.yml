@@ -7,6 +7,10 @@ on:
         description: 'Optional prior run with an identical engine source tree and ARM-Engine-Pack artifact'
         type: string
         default: ''
+      import_qa_windows:
+        description: 'Package Windows and validate image and audio import through a playable ROM'
+        type: boolean
+        default: false
       updater_qa_source_run_id:
         description: 'Optional successful package run to test installed updates without rebuilding production packages'
         type: string
@@ -82,13 +86,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: linux
-            runner: ubuntu-24.04
-            script: dist:linux
-          - platform: windows
-            runner: windows-2022
-            script: dist:win
+        include: >-
+          ${{ fromJSON(inputs.import_qa_windows && '[{"platform":"windows","runner":"windows-2022","script":"dist:win"}]' || '[{"platform":"linux","runner":"ubuntu-24.04","script":"dist:linux"},{"platform":"windows","runner":"windows-2022","script":"dist:win"}]') }}
     defaults:
       run:
         working-directory: apps/desktop-electron
@@ -125,7 +124,7 @@ jobs:
           location: C:\msys64
           msystem: UCRT64
           update: true
-          install: make mingw-w64-ucrt-x86_64-gcc
+          install: make mingw-w64-ucrt-x86_64-gcc ${{ inputs.import_qa_windows && 'mingw-w64-ucrt-x86_64-ffmpeg' || '' }}
       - name: Native compiler for the bundled ROM header tool
         if: matrix.platform == 'windows'
         env:
@@ -180,6 +179,10 @@ jobs:
           & $python -I -c "import socket; s=socket.socket();s.settimeout(5);assert s.connect_ex(('1.1.1.1',443)) != 0, 'Internet still reachable'"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:GBA_STUDIO_OFFLINE_NETWORK = 'outbound-firewall'
+          if ('${{ inputs.import_qa_windows }}' -eq 'true') {
+            node scripts/smoke-import-compatibility.mjs --packaged
+            exit $LASTEXITCODE
+          }
           node scripts/smoke-electron-welcome.mjs --packaged
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node scripts/smoke-electron-exemplo-template.mjs --packaged
@@ -195,6 +198,7 @@ jobs:
             apps/desktop-electron/artifacts/exemplo-template/latest/
             apps/desktop-electron/artifacts/exemplo-scene-playtest/latest/
             apps/desktop-electron/artifacts/ci-artifacts/latest/
+            apps/desktop-electron/artifacts/asset-import/latest/
           retention-days: 1
           if-no-files-found: ignore
       - name: Upload validated installer candidates
