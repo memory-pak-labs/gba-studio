@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { cp, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -113,6 +113,49 @@ async function screenshot(name) {
   const result = await cdp.send('Page.captureScreenshot', { format: 'png' });
   await writeFile(path.join(evidence, name), Buffer.from(result.data, 'base64'));
 }
+
+async function verifyReportDelivery(endpoint) {
+  const receiver = new URL(endpoint);
+  assert(receiver.protocol === 'https:', 'Diagnostics receiver uses HTTPS');
+  const preferences = () => evaluate('window.gbaStudio.failureSharing.preferences()');
+  const initial = await preferences();
+  assert(initial.destination === receiver.origin, 'Updated installer embeds the expected diagnostics destination');
+  assert(initial.automatic === false && initial.runtimeAutomatic === false, 'Automatic reports are disabled before consent');
+
+  await evaluate("document.querySelector('.project-action-menu-wrap > button').click()");
+  await click('Reportar problema', "document.querySelector('.project-action-menu')");
+  const dialog = "document.querySelector('.failure-sharing-dialog')";
+  await waitFor(`Boolean(${dialog}?.querySelector('textarea'))`, 'manual report form');
+  await evaluate(`${dialog}.querySelector('summary').click()`);
+  const description = `QA Windows ${fixture.targetVersion} ${randomUUID()}`;
+  await evaluate(`(() => {
+    const textarea = ${dialog}.querySelector('textarea');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(textarea, ${JSON.stringify(description)});
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  const preview = await waitFor(`(() => {
+    const report = JSON.parse(${dialog}.querySelector('pre').textContent);
+    return report.description === ${JSON.stringify(description)} ? report : null;
+  })()`, 'report preview with test description');
+  assert(preview.editor === fixture.targetVersion && preview.platform === 'win32', 'Report identifies the updated Windows application');
+  assert(preview.stage === 'manual' && preview.cause === 'USER_REPORTED', 'Preview identifies a user-initiated report');
+  assert(Object.keys(preview).sort().join(',') === 'arch,cause,description,editor,id,platform,schema,stage', 'Preview contains only the allowed diagnostic fields');
+  await screenshot('report-preview.png');
+
+  await click('Enviar desta vez', dialog);
+  const outcome = await waitFor(`(() => {
+    const error = ${dialog}?.querySelector('[role="alert"]')?.textContent;
+    if (error) return { error };
+    if (!${dialog} && document.body.innerText.includes('Relatório enviado.')) return { delivered: true };
+    return null;
+  })()`, 'HTTPS delivery confirmation', 30_000);
+  assert(outcome.delivered === true, `Receiver accepted the consented test report: ${preview.id}${outcome.error ? ' — ' + outcome.error : ''}`);
+  const final = await preferences();
+  assert(final.automatic === false && final.runtimeAutomatic === false, 'Sending once keeps automatic reports disabled');
+  await screenshot('report-delivered.png');
+  await writeFile(path.join(evidence, 'report-delivery.json'), `${JSON.stringify({ ...preview, destination: receiver.origin }, null, 2)}\n`);
+}
+
 try {
   cdp = await connect();
   await waitFor("Boolean(document.querySelector('.app-shell'))", 'initial editor');
@@ -253,6 +296,9 @@ try {
     assert(await hash(installedImage, 'sha256', 'hex') === targetHash, 'Installed AppImage matches the downloaded target');
   }
   await screenshot('updated-editor.png');
+  if (process.env.GBA_UPDATER_QA_DIAGNOSTICS_URL) {
+    await verifyReportDelivery(process.env.GBA_UPDATER_QA_DIAGNOSTICS_URL);
+  }
   await writeFile(path.join(evidence, 'result.json'), `${JSON.stringify({ ok: true, platform: fixture.platform, architecture: process.arch, sourceVersion: fixture.version, targetVersion: fixture.targetVersion, localFeed: true, sourcePackage: fixture.sourceFile, targetPackage: fixture.targetFile, checks, requests }, null, 2)}\n`);
 } catch (error) {
   let diagnostics = '';
