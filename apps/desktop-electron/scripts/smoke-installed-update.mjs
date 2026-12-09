@@ -138,6 +138,14 @@ async function verifyReportDelivery(endpoint) {
   assert(initial.destination === receiver.origin, 'Updated installer embeds the expected diagnostics destination');
   assert(initial.automatic === false && initial.runtimeAutomatic === false, 'Automatic reports are disabled before consent');
 
+  // The inspection relaunch is deliberate. Discard any interruption it recorded.
+  await evaluate('window.gbaStudio.failureSharing.ready()');
+  if (await evaluate(`Boolean(${reportDialog})`)) {
+    const interruption = await evaluate(`JSON.parse(${reportDialog}.querySelector('pre').textContent)`);
+    assert(interruption.stage === 'runtime', 'Existing report is from the inspection relaunch');
+    await click('Agora não', reportDialog);
+    await waitFor(`!${reportDialog}`, 'dismissed inspection report');
+  }
   await evaluate("document.querySelector('.project-action-menu-wrap > button').click()");
   await click('Reportar problema', "document.querySelector('.project-action-menu')");
   await waitFor(`Boolean(${reportDialog}?.querySelector('textarea'))`, 'manual report form');
