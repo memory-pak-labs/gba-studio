@@ -114,6 +114,22 @@ async function screenshot(name) {
   await writeFile(path.join(evidence, name), Buffer.from(result.data, 'base64'));
 }
 
+const reportDialog = "document.querySelector('.failure-sharing-dialog')";
+
+async function sendReport(preview, kind, origin) {
+  await screenshot(`report-${kind}-preview.png`);
+  await click('Enviar desta vez', reportDialog);
+  const outcome = await waitFor(`(() => {
+    const error = ${reportDialog}?.querySelector('[role="alert"]')?.textContent;
+    if (error) return { error };
+    if (!${reportDialog} && document.body.innerText.includes('Relatório enviado.')) return { delivered: true };
+    return null;
+  })()`, `HTTPS delivery confirmation for ${kind}`, 30_000);
+  assert(outcome.delivered === true, `Receiver accepted the ${kind} test report: ${preview.id}${outcome.error ? ' — ' + outcome.error : ''}`);
+  await screenshot(`report-${kind}-delivered.png`);
+  await writeFile(path.join(evidence, `report-${kind}-delivery.json`), `${JSON.stringify({ ...preview, destination: origin }, null, 2)}\n`);
+}
+
 async function verifyReportDelivery(endpoint) {
   const receiver = new URL(endpoint);
   assert(receiver.protocol === 'https:', 'Diagnostics receiver uses HTTPS');
@@ -124,36 +140,39 @@ async function verifyReportDelivery(endpoint) {
 
   await evaluate("document.querySelector('.project-action-menu-wrap > button').click()");
   await click('Reportar problema', "document.querySelector('.project-action-menu')");
-  const dialog = "document.querySelector('.failure-sharing-dialog')";
-  await waitFor(`Boolean(${dialog}?.querySelector('textarea'))`, 'manual report form');
-  await evaluate(`${dialog}.querySelector('summary').click()`);
+  await waitFor(`Boolean(${reportDialog}?.querySelector('textarea'))`, 'manual report form');
+  await evaluate(`${reportDialog}.querySelector('summary').click()`);
   const description = `QA Windows ${fixture.targetVersion} ${randomUUID()}`;
   await evaluate(`(() => {
-    const textarea = ${dialog}.querySelector('textarea');
+    const textarea = ${reportDialog}.querySelector('textarea');
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(textarea, ${JSON.stringify(description)});
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
   const preview = await waitFor(`(() => {
-    const report = JSON.parse(${dialog}.querySelector('pre').textContent);
+    const report = JSON.parse(${reportDialog}.querySelector('pre').textContent);
     return report.description === ${JSON.stringify(description)} ? report : null;
   })()`, 'report preview with test description');
   assert(preview.editor === fixture.targetVersion && preview.platform === 'win32', 'Report identifies the updated Windows application');
   assert(preview.stage === 'manual' && preview.cause === 'USER_REPORTED', 'Preview identifies a user-initiated report');
   assert(Object.keys(preview).sort().join(',') === 'arch,cause,description,editor,id,platform,schema,stage', 'Preview contains only the allowed diagnostic fields');
-  await screenshot('report-preview.png');
+  await sendReport(preview, 'manual', receiver.origin);
 
-  await click('Enviar desta vez', dialog);
-  const outcome = await waitFor(`(() => {
-    const error = ${dialog}?.querySelector('[role="alert"]')?.textContent;
-    if (error) return { error };
-    if (!${dialog} && document.body.innerText.includes('Relatório enviado.')) return { delivered: true };
-    return null;
-  })()`, 'HTTPS delivery confirmation', 30_000);
-  assert(outcome.delivered === true, `Receiver accepted the consented test report: ${preview.id}${outcome.error ? ' — ' + outcome.error : ''}`);
+  // Trigger a compiler failure in a disposable directory through the same IPC as Play.
+  const brokenProject = path.join(root, 'broken-project');
+  await mkdir(brokenProject, { recursive: true });
+  await writeFile(path.join(brokenProject, 'main.cpp'), '#error QA_INTENTIONAL_BUILD_FAILURE\n');
+  const build = await evaluate(`window.gbaStudio.runEnginePackBuild(${JSON.stringify(brokenProject)})`);
+  assert(build.ran && build.exitCode !== 0 && build.stderr?.includes('QA_INTENTIONAL_BUILD_FAILURE'), 'Bundled compiler failed on the intentional test input');
+  await waitFor(`Boolean(${reportDialog}?.querySelector('input[type="checkbox"]'))`, 'build failure consent');
+  assert(await evaluate(`${reportDialog}.querySelector('input[type="checkbox"]').checked === false`), 'Build failure waits for consent with automatic reporting unchecked');
+  await evaluate(`${reportDialog}.querySelector('summary').click()`);
+  const failure = await evaluate(`JSON.parse(${reportDialog}.querySelector('pre').textContent)`);
+  assert(failure.stage === 'build' && failure.editor === fixture.targetVersion && failure.platform === 'win32', 'Build failure is reported by the updated Windows application');
+  assert(Object.keys(failure).sort().join(',') === 'arch,cause,editor,id,platform,schema,stage', 'Build report omits the compiler output, local paths and project data');
+  await sendReport(failure, 'build', receiver.origin);
+
   const final = await preferences();
   assert(final.automatic === false && final.runtimeAutomatic === false, 'Sending once keeps automatic reports disabled');
-  await screenshot('report-delivered.png');
-  await writeFile(path.join(evidence, 'report-delivery.json'), `${JSON.stringify({ ...preview, destination: receiver.origin }, null, 2)}\n`);
 }
 
 try {
