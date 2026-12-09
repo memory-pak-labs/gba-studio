@@ -19,6 +19,7 @@ if (!process.env.GBA_UPDATER_QA_ROOT) throw new Error('QA root is required');
 const fixture = JSON.parse(await readFile(path.join(root, 'fixture.json'), 'utf8'));
 const projectDir = path.join(root, 'project');
 const project = path.join(projectDir, 'exemplo-gba.gba-project');
+const dialogueTestText = 'Nova fala.';
 const evidence = path.join(root, 'evidence');
 await mkdir(evidence, { recursive: true });
 await copySmokeProject(path.join(appRoot, 'default-assets/templates/exemplo-gba'), projectDir);
@@ -30,7 +31,7 @@ const hash = async (file, algorithm, encoding) => {
 const targetHash = await hash(fixture.targetInstaller, 'sha256', 'hex');
 const targetSha512 = await hash(fixture.targetInstaller, 'sha512', 'base64');
 const targetSize = (await stat(fixture.targetInstaller)).size;
-const targetName = path.basename(fixture.targetInstaller);
+const targetName = fixture.published ? fixture.targetFile.url : path.basename(fixture.targetInstaller);
 const feed = JSON.stringify({ version: fixture.targetVersion, files: [{ url: targetName, sha512: targetSha512, size: targetSize }], path: targetName, sha512: targetSha512, releaseDate: new Date().toISOString() });
 const requests = [];
 const published = fixture.published ? await startPublishedUpdaterFixture(root, fixture, requests) : null;
@@ -94,7 +95,20 @@ const evaluate = async (expression) => {
   return result.result?.value;
 };
 const waitFor = (expression, label, ms) => poll(() => evaluate(expression), label, ms);
-const click = (label, selector = 'document') => evaluate(`(() => { const button = [...${selector}.querySelectorAll('button')].find((item) => item.textContent.trim() === ${JSON.stringify(label)}); if (!button) throw new Error('Button missing: ' + ${JSON.stringify(label)}); button.click(); })()`);
+async function click(label, selector = 'document') {
+  await poll(() => evaluate(`
+    (() => {
+      const root = ${selector};
+      const button = [...(root?.querySelectorAll('button') ?? [])].find(
+        item => item.textContent.trim() === ${JSON.stringify(label)}
+          && !item.disabled && item.getClientRects().length > 0
+      );
+      if (!button) return false;
+      button.click();
+      return true;
+    })()
+  `), 'enabled button ' + label);
+}
 async function screenshot(name) {
   const result = await cdp.send('Page.captureScreenshot', { format: 'png' });
   await writeFile(path.join(evidence, name), Buffer.from(result.data, 'base64'));
@@ -106,7 +120,7 @@ try {
   const initial = await evaluate('window.gbaStudio.getAppUpdateState()');
   assert(initial.status !== 'disabled' && initial.currentVersion === fixture.version, 'Installed updater is enabled at the source version');
   const available = await evaluate('window.gbaStudio.checkAppUpdates()');
-  if (published) assert(available.status === 'available' && available.version === fixture.targetVersion, `GitHub provider found RC6: ${JSON.stringify(available)}`);
+  if (published) assert(available.status === 'available' && available.version === fixture.targetVersion, `GitHub provider found target version: ${JSON.stringify(available)}`);
   await waitFor("document.body.innerText.includes('Uma nova versão está disponível')", 'available update');
   assert(!requestedInstaller(), 'Checking does not download without confirmation');
   await click('Baixar atualização');
@@ -120,8 +134,22 @@ try {
   await evaluate("document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',metaKey:true,ctrlKey:true,bubbles:true}))");
   await waitFor("Boolean(document.querySelector('.studio-command-palette'))", 'command palette');
   await evaluate("[...document.querySelectorAll('.studio-command-results button')].find(b=>b.textContent.includes('Criar diálogo')).click()");
-  await waitFor("Boolean(document.querySelector('.studio-dialog-card input'))", 'dialogue creation');
-  await click('OK', "document.querySelector('.studio-dialog-card')");
+  const dialogueDialog = await waitFor(`(() => {
+    if (document.querySelector('.dialogue-composer-dialog textarea')) return 'composer';
+    if (document.querySelector('.studio-dialog-card input')) return 'prompt';
+    return null;
+  })()`, 'dialogue creation');
+  if (dialogueDialog === 'composer') {
+    await evaluate(`(() => {
+      const field = document.querySelector('.dialogue-composer-dialog textarea[aria-label="Texto do diálogo"]');
+      const { set } = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+      set.call(field, ${JSON.stringify(dialogueTestText)});
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await click('Criar fala', "document.querySelector('.dialogue-composer-dialog')");
+  } else {
+    await click('OK', "document.querySelector('.studio-dialog-card')");
+  }
   await waitFor("Boolean(document.querySelector('.topbar-project em.dirty'))", 'dirty project');
   await wait(300);
   const blocked = await evaluate('window.gbaStudio.installAppUpdate()');
@@ -135,7 +163,7 @@ try {
   await poll(() => exited, 'source application exits', 180_000);
   const savedText = await readFile(project, 'utf8');
   const saved = JSON.parse(savedText);
-  assert(saved.dialogues.some((item) => !dialogueKeys.has(item.key) && item.text === 'Nova fala.'), 'New dialogue is saved before the update completes');
+  assert(saved.dialogues.some((item) => !dialogueKeys.has(item.key) && item.text === dialogueTestText), 'New dialogue is saved before the update completes');
   cdp.close();
   if (fixture.platform === 'win32') {
     // NSIS uses ExecShellAsUser; the restarted process does not inherit the QA CDP environment.
@@ -175,7 +203,7 @@ try {
     checks.push(await verifyPublishedMacBundle(bundle));
     const actualHashes = await Promise.all(macBundleFiles
       .map(file => hash(path.join(contents, file), 'sha256', 'hex')));
-    assert(JSON.stringify(actualHashes) === JSON.stringify(fixture.targetBundleHashes), 'Installed app matches the signed and notarized RC6 bundle');
+    assert(JSON.stringify(actualHashes) === JSON.stringify(fixture.targetBundleHashes), 'Installed app matches the signed and notarized target bundle');
     process.kill(restartedPid);
     await poll(() => {
       try { process.kill(restartedPid, 0); return false; }
@@ -228,10 +256,26 @@ try {
   await writeFile(path.join(evidence, 'result.json'), `${JSON.stringify({ ok: true, platform: fixture.platform, architecture: process.arch, sourceVersion: fixture.version, targetVersion: fixture.targetVersion, localFeed: true, sourcePackage: fixture.sourceFile, targetPackage: fixture.targetFile, checks, requests }, null, 2)}\n`);
 } catch (error) {
   let diagnostics = '';
+  if (cdp) {
+    try {
+      diagnostics = JSON.stringify(await evaluate(`({
+        notices: [...document.querySelectorAll('.app-update-notice')].map(item => item.innerText),
+        buttons: [...document.querySelectorAll('.app-update-notice button')].map(item => ({
+          label: item.textContent.trim(), disabled: item.disabled, visible: item.getClientRects().length > 0
+        })),
+        dialogs: [...document.querySelectorAll('.studio-dialog-card')].map(item => ({
+          title: item.querySelector('h2')?.textContent,
+          buttons: [...item.querySelectorAll('button')].map(button => button.textContent.trim()),
+          error: item.querySelector('[role="alert"]')?.textContent
+        }))
+      })`));
+      await screenshot('update-failure.png');
+    } catch { /* The app may already have closed. */ }
+  }
   if (fixture.platform === 'linux') {
     try {
       const { stdout } = await execFileAsync('ps', ['-eo', 'pid,ppid,stat,args']);
-      diagnostics = stdout.split('\n').filter((line) => line.includes(root) || line.includes('appimage_extracted')).join('\n');
+      diagnostics += '\n' + stdout.split('\n').filter((line) => line.includes(root) || line.includes('appimage_extracted')).join('\n');
       const installedImage = path.join(path.dirname(fixture.sourceExecutable), targetName);
       diagnostics += `\nTarget image SHA-256: ${await hash(installedImage, 'sha256', 'hex')} (expected ${targetHash})`;
     } catch (diagnosticError) { diagnostics += `\nDiagnostic error: ${diagnosticError}`; }

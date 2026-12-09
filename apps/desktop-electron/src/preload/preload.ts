@@ -20,6 +20,19 @@ import type { WindowDocumentState } from "../shared/windowDocumentState.js";
 import { cartridgeWriterChannels, type CartridgeProgress } from "../shared/cartridgeWriter.js";
 
 const api: GBAStudioDesktopAPI = {
+  failureSharing: {
+    preferences: () => ipcRenderer.invoke(ipcChannels.failurePreferences),
+    setAutomatic: (enabled, kind) => ipcRenderer.invoke(ipcChannels.failureAutomatic, enabled, kind),
+    send: (id, description) => ipcRenderer.invoke(ipcChannels.failureSend, id, description),
+    ready: () => ipcRenderer.invoke(ipcChannels.failureReady),
+    reportProblem: () => ipcRenderer.invoke(ipcChannels.failureReportProblem),
+    dismiss: id => ipcRenderer.invoke(ipcChannels.failureDismiss, id),
+    onOffer: listener => {
+      const subscription = (_event: IpcRendererEvent, offer: import("../shared/failureSharing.js").FailureOffer) => listener(offer);
+      ipcRenderer.on(ipcChannels.failureOffer, subscription);
+      return () => ipcRenderer.removeListener(ipcChannels.failureOffer, subscription);
+    }
+  },
   readTrackerModule: request => ipcRenderer.invoke(ipcChannels.readTrackerModule, request),
   cartridgeWriter: {
     status: () => ipcRenderer.invoke(cartridgeWriterChannels.status),

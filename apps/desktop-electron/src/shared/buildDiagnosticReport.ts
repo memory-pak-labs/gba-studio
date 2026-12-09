@@ -18,7 +18,7 @@ const version = (value: unknown): string | null => typeof value === "string" && 
 const count = (value: unknown): number | null => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
 const choice = (value: unknown, allowed: string[]): string => typeof value === "string" && allowed.includes(value) ? value : "unknown";
 
-function probableBuildCause(result: EnginePackBuildResult) {
+export function probableBuildCause(result: EnginePackBuildResult) {
   const evidence = `${result.error ?? ""}\n${result.stderr ?? ""}\n${result.stdout ?? ""}`;
   const causes: [string, RegExp, string, string][] = [
     ["EWRAM_OVERFLOW", /(?:ewram[^\n]*(?:overflow|will not fit)|region[^\n]*ewram[^\n]*(?:overflow|will not fit))/i, "A ROM excede a EWRAM.", "Reduza buffers ou dados residentes e confira o relatório de memória."],

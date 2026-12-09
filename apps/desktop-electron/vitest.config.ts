@@ -3,6 +3,8 @@ import react from "@vitejs/plugin-react";
 import { availableParallelism } from "node:os";
 
 const projectFixtureTests = [
+  "src/main/galleryAnnexIsolation.test.ts",
+  "src/main/tideAnnexExport.test.ts",
   "src/renderer/roomsWorkspace.test.tsx",
   "src/shared/sceneAnalysis.test.ts",
   "src/shared/projectCompactOpen.test.ts",
@@ -46,6 +48,8 @@ export default defineConfig({
           pool: "threads",
           maxWorkers: 1,
           fileParallelism: false,
+          // The canonical project export is prepared in beforeAll hooks.
+          hookTimeout: 90_000,
           // Full-project fixtures need a quiet CPU and heap after parallel unit work.
           sequence: { groupOrder: 1 }
         }
