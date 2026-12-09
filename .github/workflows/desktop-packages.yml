@@ -133,6 +133,15 @@ jobs:
           (Join-Path $env:MSYS_ROOT 'ucrt64\bin') >> $env:GITHUB_PATH
           (Join-Path $env:MSYS_ROOT 'usr\bin') >> $env:GITHUB_PATH
           "GBA_STUDIO_MSYS_SOURCE=$(Join-Path $env:MSYS_ROOT 'usr')" >> $env:GITHUB_ENV
+      - name: Verify the Windows import fixture tools
+        if: inputs.import_qa_windows && runner.os == 'Windows'
+        run: |
+          $fixturePython = Join-Path $env:pythonLocation 'python.exe'
+          & $fixturePython -I -c "from PIL import Image"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ffmpeg -version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "GBA_IMPORT_FIXTURE_PYTHON=$fixturePython" >> $env:GITHUB_ENV
       - run: npm ci
       - name: Audit cross-platform package config
         run: npm run audit:cross-platform -- --strict
