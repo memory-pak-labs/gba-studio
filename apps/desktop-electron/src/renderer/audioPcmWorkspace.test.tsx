@@ -117,7 +117,7 @@ describe("visual PCM composer", () => {
   it.each([
     { button: "Criar música", choice: "Música PCM", name: "Primeira música" },
     { button: "Criar SFX", choice: "Efeito PCM", name: "Primeiro efeito" },
-    { button: "Importar MOD/WAV/SF2", choice: null, name: "Faixa externa.wav" }
+    { button: "Importar áudio", choice: null, name: "Faixa externa.wav" }
   ])("renders the first audio item after $button in the same workspace", async ({ button, choice, name }) => {
     const user = userEvent.setup();
     const empty = blank();

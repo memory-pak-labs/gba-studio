@@ -200,10 +200,10 @@ export function createCrossPlatformPackageConfigReport({ packageJson, workflowTe
       "CI cross-platform declarado",
       hasWorkflowText(editorJob, [/ubuntu-24\.04/, /windows-2022/, /npm run test:all/, /npm run typecheck/, /npm run build/]) &&
       hasWorkflowText(desktopJob, [
-        /platform: linux/,
-        /platform: windows/,
-        /runner: windows-2022/,
-        /runner: ubuntu-24\.04/,
+        /(?:platform:\s*linux\b|"platform"\s*:\s*"linux")/,
+        /(?:platform:\s*windows\b|"platform"\s*:\s*"windows")/,
+        /(?:runner:\s*windows-2022\b|"runner"\s*:\s*"windows-2022")/,
+        /(?:runner:\s*ubuntu-24\.04\b|"runner"\s*:\s*"ubuntu-24\.04")/,
         /dist:win/,
         /dist:linux/,
         /actions\/upload-artifact@[a-f0-9]{40}/

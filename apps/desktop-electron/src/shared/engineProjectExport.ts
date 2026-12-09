@@ -10,7 +10,7 @@ import { decomposeGbaMetaspriteFrame } from "./gbaMetaspriteLayout.js";
 import { resolveAudioInstrumentComposition } from "./audioInstruments.js";
 import type { GBAProjectData } from "./projectFile.js";
 import { usesBlankPlayerDefaults } from "./blankPlayerDefaults.js";
-import { audioComposed, audioSampleRootFrequency, audioContractIssues, audioSourceAsset, audioSourceFormat } from "./audioContract.js";
+import { audioComposed, audioSampleRootFrequency, audioContractIssues, audioExportKeys, audioSourceAsset, audioSourceFormat, resolveAudioSampleRate } from "./audioContract.js";
 import {
   normalizeSceneResourceManifest,
   type SceneResourceCompressionPolicy,
@@ -3004,6 +3004,7 @@ export interface AssetcAudioPackGeneration {
   document: AssetcAudioJsonDocument;
   packAsset: AssetcAudioPackAsset;
   sourceCopies: EngineProjectExportAsset[];
+  entryNames: string[];
   physicalBudget?: EngineExportAudioPhysicalBudgetPlan;
 }
 
@@ -3177,17 +3178,6 @@ function compilePatternChannelsToTrackerSteps(
   }
 
   return steps;
-}
-
-function resolveAudioSampleRate(value: unknown): number | null {
-  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-    return null;
-  }
-  const normalized = Math.floor(value);
-  if (normalized < 4000 || normalized > 32768) {
-    return null;
-  }
-  return normalized;
 }
 
 function patternOrderIndices(audio: Record<string, unknown>, patterns: Record<string, unknown>[]): number[] {
@@ -3708,9 +3698,25 @@ function buildAssetcAudioPackGenerationUncached(data: GBAProjectData): AssetcAud
   const tracker: AssetcAudioJsonDocument["tracker"] = [];
   const pcm: AssetcAudioJsonDocument["pcm"] = [];
   const sfx: AssetcAudioJsonDocument["sfx"] = [];
-  const sourceCopies: EngineProjectExportAsset[] = [];
+  const copiesByFilename = new Map<string, EngineProjectExportAsset>();
   const audioBytesByItem: Record<string, number> = {};
   const projectAudioSampleRate = resolveAudioSampleRate(integerField(child(settings(data), "audio"), "sampleRate", 0));
+  const audioItems = projectArray(data, "audioItems");
+  const entryNames = audioExportKeys(audioItems);
+
+  function stageAudioSource(filename: string, copy: Omit<EngineProjectExportAsset, "output">): string {
+    const extension = filename.match(/\.[a-z0-9]+$/i)?.[0] ?? "";
+    const stem = filename.slice(0, filename.length - extension.length);
+    for (let suffix = 1; ; suffix++) {
+      const candidate = suffix === 1 ? filename : `${stem}_${suffix}${extension}`;
+      const existing = copiesByFilename.get(candidate);
+      if (!existing) {
+        copiesByFilename.set(candidate, { ...copy, output: `assets/audio/${candidate}` });
+        return candidate;
+      }
+      if (existing.id === copy.id && existing.source === copy.source && existing.trackerModule === copy.trackerModule) return candidate;
+    }
+  }
 
   const registerPhysicalAudioBytes = (audio: Record<string, unknown>, index: number, bytes: number): void => {
     const keys = new Set([
@@ -3724,10 +3730,10 @@ function buildAssetcAudioPackGenerationUncached(data: GBAProjectData): AssetcAud
     });
   };
 
-  projectArray(data, "audioItems").forEach((audio, index) => {
+  audioItems.forEach((audio, index) => {
     const name = stringField(audio, "name", `audio-${index + 1}`);
     const kind = stringField(audio, "kind", "Audio");
-    const exportID = normalizeIdentifier(stringField(audio, "exportID", name), `audio_${index + 1}`);
+    const exportID = entryNames[index];
 
     if (audio.trackerModule) {
       const song = audio as unknown as import("./trackerModule.js").TrackerModuleSong;
@@ -3735,8 +3741,9 @@ function buildAssetcAudioPackGenerationUncached(data: GBAProjectData): AssetcAud
       const asset = audioSourceAsset(data, audio); const source = asset && assetSource(asset);
       if (!asset || !source) throw new Error("Fonte do módulo editável ausente na biblioteca.");
       const extension = song.trackerModule.format.toLowerCase();
-      const file = `${exportID}_module.${extension}`;
-      sourceCopies.push({ id: String(asset.id), name, kind: "Audio", source, output: `assets/audio/${file}`, trackerModule: song });
+      const file = stageAudioSource(`${exportID}_module.${extension}`, {
+        id: String(asset.id), name, kind: "Audio", source, trackerModule: song
+      });
       const projectVolume = integerField(child(settings(data), "audio"), "musicVolume", 100);
       tracker.push({ name: exportID, [extension]: file, loop: booleanField(audio, "loops", false), row_duration_frames: 4,
         // Prepared PCM is keyed by the actual Music bus, as for unopened imports.
@@ -3749,11 +3756,11 @@ function buildAssetcAudioPackGenerationUncached(data: GBAProjectData): AssetcAud
       const entry: AssetcAudioJsonDocument["pcm"][number] = { name: exportID, sample_rate_hz: 31536, loop: booleanField(audio, "loops", false) };
       if (config.source === "sample") {
         const asset = projectArray(data, "assets").find(a => a.id === config.sampleAssetID);
-        if (!asset || !assetSource(asset)) throw new Error("PCM: sample WAV ausente na biblioteca do projeto.");
+        const source = asset && assetSource(asset);
+        if (!asset || !source) throw new Error("PCM: sample WAV ausente na biblioteca do projeto.");
         const wav = `sfx_sample_${normalizeIdentifier(String(asset.id), "sample")}.wav`;
-        entry.wav = wav;
+        entry.wav = stageAudioSource(wav, { id: String(asset.id), name: String(asset.name), kind: String(asset.kind), source });
         entry.transform = { duration_ms: config.durationMs, trim_start_ms: config.trimStartMs, pitch_semitones: config.pitchSemitones, attack_ms: config.attackMs, release_ms: config.releaseMs };
-        if (!sourceCopies.some(c => c.output === `assets/audio/${wav}`)) sourceCopies.push({ id: String(asset.id), name: String(asset.name), kind: String(asset.kind), source: assetSource(asset)!, output: `assets/audio/${wav}` });
       } else entry.samples = renderPcmSfx(config);
       pcm.push(entry);
       sfx.push({ name: exportID, pcm: exportID, pcm_volume: trackerVolumeFromAudioVolume(integerField(audio, "volume", 100)), tones: [] });
@@ -3770,13 +3777,9 @@ function buildAssetcAudioPackGenerationUncached(data: GBAProjectData): AssetcAud
           for (const sample of compiled.samples ?? []) {
             if (!sample.wav) continue;
             const asset = projectArray(data, "assets").find(asset => asset.id === sample.asset_id);
-            if (!asset || !assetSource(asset)) throw new Error(`Sample WAV ausente: ${sample.asset_id}`);
-            const output = `assets/audio/${sample.wav}`;
-            const existingCopy = sourceCopies.find(copy => copy.output === output);
-            if (existingCopy && existingCopy.id !== sample.asset_id) {
-              throw new Error(`Dois samples geram o mesmo arquivo de exportação: ${existingCopy.name} e ${String(asset.name)}.`);
-            }
-            if (!existingCopy) sourceCopies.push({ id: sample.asset_id, name: String(asset.name), kind: String(asset.kind), source: assetSource(asset)!, output });
+            const source = asset && assetSource(asset);
+            if (!asset || !source) throw new Error(`Sample WAV ausente: ${sample.asset_id}`);
+            sample.wav = stageAudioSource(sample.wav, { id: sample.asset_id, name: String(asset.name), kind: String(asset.kind), source });
           }
           return;
         }
@@ -3800,15 +3803,13 @@ function buildAssetcAudioPackGenerationUncached(data: GBAProjectData): AssetcAud
 
     const loops = booleanField(audio, "loops", false);
     const fileName = stringField(asset, "name", name).replace(/^.*[\\/]/, "");
-    const output = `assets/audio/${normalizeIdentifier(fileName.replace(/\.[a-z0-9]+$/i, ""), exportID)}${fileName.match(/\.[a-z0-9]+$/i)?.[0].toLowerCase() ?? ""}`;
-    const audioReference = output.slice("assets/audio/".length);
-
-    sourceCopies.push({
+    const extension = fileName.match(/\.[a-z0-9]+$/i)?.[0].toLowerCase() ?? "";
+    const stem = normalizeIdentifier(fileName.replace(/\.[a-z0-9]+$/i, ""), exportID);
+    const audioReference = stageAudioSource(`${stem}${extension}`, {
       id: stringField(asset, "id", `asset-${index + 1}`),
       name,
       kind: stringField(asset, "kind", "Audio"),
-      source,
-      output
+      source
     });
 
     if (kind === "Musica") {
@@ -3840,6 +3841,8 @@ function buildAssetcAudioPackGenerationUncached(data: GBAProjectData): AssetcAud
 
   if (tracker.length === 0 && pcm.length === 0 && sfx.length === 0) return null;
 
+  const sourceCopies = [...copiesByFilename.values()];
+
   // Every use of a WAV (imported effect, instrument or PCM designer) stages
   // the same non-destructive recipe before assetc performs GBA conversion.
   for (const copy of sourceCopies) {
@@ -3863,6 +3866,7 @@ function buildAssetcAudioPackGenerationUncached(data: GBAProjectData): AssetcAud
       ...globalSceneBankFields(data)
     },
     sourceCopies,
+    entryNames,
     ...(Object.keys(audioBytesByItem).length > 0 ? {
       physicalBudget: {
         schema: 1 as const,

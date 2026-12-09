@@ -189,7 +189,7 @@ describe("SpritesWorkspace React smoke", () => {
     expect(screen.getByRole("region", { name: "Canvas de sprites" })).toBeInTheDocument();
   });
 
-  it("encaminha o botao de adicionar ator para o importador de PNG", async () => {
+  it("encaminha o botao de importar sprite para a seleção de arquivos", async () => {
     const user = userEvent.setup();
     const onImportSpriteSheets = vi.fn(async () => undefined);
     const project = createBlankProjectData({ name: "Adicionar ator" });
@@ -201,7 +201,7 @@ describe("SpritesWorkspace React smoke", () => {
       />
     );
 
-    await user.click(screen.getByRole("button", { name: "Adicionar ator por PNG" }));
+    await user.click(screen.getByRole("button", { name: "Importar sprite" }));
 
     expect(onImportSpriteSheets).toHaveBeenCalledTimes(1);
   });

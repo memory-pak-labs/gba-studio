@@ -2267,7 +2267,7 @@ export function SpritesWorkspace({
         <aside data-workspace-scroll="sprites-rail" className="sprites-rail" aria-label={ui("Biblioteca de sprites")}>
           <div className="sprite-library-title sprites-library-heading">
             <strong>{ui("Sprites")}</strong><span>{presentation.spriteSheets.length}</span>
-            <button aria-label={ui("Adicionar ator por PNG")} className="sprite-library-add-button" onClick={() => void onImportSpriteSheets()} title={ui("Importar sprite por PNG")} type="button"><Plus size={16} /></button>
+            <button aria-label={ui("Importar sprite")} className="sprite-library-add-button" onClick={() => void onImportSpriteSheets()} title={ui("Importar sprite")} type="button"><Plus size={16} /></button>
           </div>
           <div className="sprites-filter-bar" aria-label={ui("Filtros de sprites")}>
             <label>

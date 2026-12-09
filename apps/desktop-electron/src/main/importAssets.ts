@@ -1,16 +1,17 @@
 import { constants } from "node:fs";
 import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import os from "node:os";
 import type { ImportAssetsRequest, ImportedAssetFile } from "../shared/ipc.js";
 import { assetKindForFileName, systemImageForAssetKind } from "../shared/filesWorkspace.js";
+import { normalizeSoundEffect, SFX_EXTENSIONS, type DecodeSoundEffect } from "./soundEffectImport.js";
 import { convertSoundFont } from "./soundFont.js";
 import { validateAssetReplacement } from "./assetReplacementFormat.js";
+import { IMAGE_IMPORT_EXTENSIONS, pngAssetFilename, withImportedPng } from "./assetImageImport.js";
 import { resolvePluginPathWithinRoot } from "../shared/pluginPathContainment.js";
 
 const ASSETS_FOLDER_NAME = "Assets";
-const IMAGE_EXTENSIONS = ["apng", "bmp", "gif", "jpg", "jpeg", "png", "webp"];
 const MUSIC_EXTENSIONS = ["it", "mod", "s3m", "xm"];
-const SFX_EXTENSIONS = ["flac", "mp3", "ogg", "wav"];
 export const AUDIO_IMPORT_EXTENSIONS = ["sf2", ...MUSIC_EXTENSIONS, ...SFX_EXTENSIONS];
 
 export type AssetIDFactory = () => string;
@@ -64,10 +65,10 @@ function importedAssetKindForSourcePath(sourcePath: string): string {
 
   if (MUSIC_EXTENSIONS.includes(extension)) return "Musica";
   if (SFX_EXTENSIONS.includes(extension)) {
-    return tokenMatches(sourcePath, ["music", "musica", "musicas", "song", "songs", "bgm"]) ? "Musica" : "SFX";
+    return "SFX";
   }
 
-  if (IMAGE_EXTENSIONS.includes(extension)) {
+  if (IMAGE_IMPORT_EXTENSIONS.includes(extension)) {
     if (tokenMatches(sourcePath, ["background", "backgrounds", "fundo", "fundos"])) {
       return "Background";
     }
@@ -127,6 +128,8 @@ function projectRelativeSourcePath(projectPath: string, source: string): string 
 export interface CopyFilesIntoProjectAssetsOptions {
   forcedKind?: string;
   scope?: ImportAssetsRequest["scope"];
+  sfxSampleRate?: number | null;
+  decodeSoundEffect?: DecodeSoundEffect;
 }
 
 async function copySoundFont(
@@ -163,6 +166,21 @@ async function copySoundFont(
   return generated;
 }
 
+async function copySoundEffect(
+  sourcePath: string, assetsDirectory: string, options: CopyFilesIntoProjectAssetsOptions
+): Promise<string> {
+  const bytes = await normalizeSoundEffect(sourcePath, options.sfxSampleRate ?? null, options.decodeSoundEffect);
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "gbastudio-import-sfx-"));
+  try {
+    const staged = path.join(temporary, "effect.wav");
+    await writeFile(staged, bytes);
+    const filename = `${path.parse(sourcePath).name}.wav`;
+    return await copyToAvailablePath(staged, assetsDirectory, filename);
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+}
+
 export async function copyFilesIntoProjectAssets(
   projectPath: string,
   sourcePaths: string[],
@@ -170,11 +188,13 @@ export async function copyFilesIntoProjectAssets(
   options: CopyFilesIntoProjectAssetsOptions = {}
 ): Promise<ImportedAssetFile[]> {
   const { scope } = options;
-  if (scope === "audio" && sourcePaths.some(source => !AUDIO_IMPORT_EXTENSIONS.includes(fileExtension(source)))) {
-    throw new Error("Selecione um arquivo de áudio compatível.");
+  if (scope === "audio") {
+    const unsupported = sourcePaths.find(source => !AUDIO_IMPORT_EXTENSIONS.includes(fileExtension(source)));
+    if (unsupported) throw new Error(`O arquivo "${path.basename(unsupported)}" tem uma extensão de áudio incompatível.`);
   }
-  if ((scope === "sprite" || scope === "tileset") && sourcePaths.some(source => fileExtension(source) !== "png")) {
-    throw new Error("Selecione uma imagem PNG.");
+  if (scope === "sprite" || scope === "tileset") {
+    const unsupported = sourcePaths.find(source => !IMAGE_IMPORT_EXTENSIONS.includes(fileExtension(source)));
+    if (unsupported) throw new Error(`O arquivo "${path.basename(unsupported)}" não é uma imagem de um formato compatível.`);
   }
 
   const projectDirectory = path.dirname(projectPath);
@@ -191,7 +211,13 @@ export async function copyFilesIntoProjectAssets(
       const assetFolder = assetFolderForKind(kind);
       const assetsDirectory = path.join(projectDirectory, ASSETS_FOLDER_NAME, assetFolder);
       await mkdir(assetsDirectory, { recursive: true });
-      const destination = await copyToAvailablePath(sourcePath, assetsDirectory, path.basename(sourcePath));
+      const filename = path.basename(sourcePath);
+      const extension = fileExtension(filename);
+      const destination = kind === "SFX" && SFX_EXTENSIONS.includes(extension)
+        ? await copySoundEffect(sourcePath, assetsDirectory, options)
+        : IMAGE_IMPORT_EXTENSIONS.includes(extension) || kind === "Tileset" || kind === "Sprite"
+          ? await withImportedPng(sourcePath, png => copyToAvailablePath(png, assetsDirectory, pngAssetFilename(filename)))
+          : await copyToAvailablePath(sourcePath, assetsDirectory, filename);
       createdPaths.push(destination);
 
       const name = path.basename(destination);
@@ -221,18 +247,25 @@ export async function reimportFileIntoProjectAsset(
   const currentSource = relativePath.replaceAll("\\", "/");
   const name = path.posix.basename(currentSource);
   if (!name || name === "." || name === "..") throw new Error("O destino de reimportacao precisa permanecer dentro da pasta do projeto.");
-  const bytes = await readFile(sourcePath);
-  validateAssetReplacement(bytes, sourcePath, name);
+  // Dedicated animated assets keep their source format and existing replacement rules.
+  const normalizeImage = ["png", "jpg", "jpeg", "bmp", "webp"].includes(fileExtension(name));
+  const storedName = normalizeImage ? pngAssetFilename(name) : name;
   const revisionsPath = `${ASSETS_FOLDER_NAME}/revisions`;
   const revisionsDirectory = await resolvePluginPathWithinRoot(projectDirectory, revisionsPath);
   if (!revisionsDirectory) throw new Error("O destino de reimportacao precisa permanecer dentro da pasta do projeto.");
+
+  if (normalizeImage && !IMAGE_IMPORT_EXTENSIONS.includes(fileExtension(sourcePath))) {
+    throw new Error(`O arquivo "${path.basename(sourcePath)}" não é uma imagem de um formato compatível.`);
+  }
+  const bytes = normalizeImage ? await withImportedPng(sourcePath, png => readFile(png)) : await readFile(sourcePath);
+  if (!normalizeImage) validateAssetReplacement(bytes, sourcePath, name);
 
   const id = makeAssetID();
   await mkdir(revisionsDirectory, { recursive: true });
   const revisionDirectory = await mkdtemp(path.join(revisionsDirectory, "asset-"));
   try {
     // The previous file can still be used by the saved project or an undo entry.
-    await writeFile(path.join(revisionDirectory, name), bytes, { flag: "wx" });
+    await writeFile(path.join(revisionDirectory, storedName), bytes, { flag: "wx" });
   } catch (error) {
     await rm(revisionDirectory, { recursive: true, force: true });
     throw error;
@@ -242,7 +275,7 @@ export async function reimportFileIntoProjectAsset(
   return {
     id,
     name,
-    relativePath: `${revisionsPath}/${path.basename(revisionDirectory)}/${name}`,
+    relativePath: `${revisionsPath}/${path.basename(revisionDirectory)}/${storedName}`,
     kind,
     systemImage: systemImageForAssetKind(kind)
   };
@@ -256,7 +289,8 @@ export async function copyReferenceImageIntoProjectAssets(
   await mkdir(assetsDirectory, { recursive: true });
 
   const sourcePath = projectRelativeSourcePath(options.projectPath, options.referenceAssetName);
-  const destination = await copyToAvailablePath(sourcePath, assetsDirectory, path.basename(options.spriteSheetName));
+  const filename = pngAssetFilename(path.basename(options.spriteSheetName));
+  const destination = await withImportedPng(sourcePath, png => copyToAvailablePath(png, assetsDirectory, filename));
 
   const name = path.basename(destination);
   return {

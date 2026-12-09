@@ -26,13 +26,16 @@ export function validateWavEdit(value: unknown): asserts value is WavEdit {
   if (e.loop !== null && !validRange(e.loop, e.trimStart, e.trimEnd)) fail("loop precisa caber no trecho.");
   if (!Array.isArray(e.operations) || e.operations.length > 128 || e.operations.some(op => !["fadeIn", "fadeOut", "normalize"].includes(op?.type) || !validRange(op, 0, e.sourceFrames))) fail("operação ou intervalo inválido (máximo de 128 operações).");
 }
-export function decodeWav(bytes: Uint8Array): WavData {
+export function decodeWav(bytes: Uint8Array): WavData;
+export function decodeWav(bytes: Uint8Array, options: { forImport: true }): { wav: WavData; compatiblePcm: boolean };
+export function decodeWav(bytes: Uint8Array, options?: { forImport: true }): WavData | { wav: WavData; compatiblePcm: boolean } {
   if (bytes.length < 44 || bytes.length > WAV_EDITOR_MAX_BYTES) fail("arquivo vazio, truncado ou maior que 16 MiB.");
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const tag = (at: number) => String.fromCharCode(...bytes.subarray(at, at + 4));
   const riffEnd = v.getUint32(4, true) + 8;
   if (tag(0) !== "RIFF" || tag(8) !== "WAVE" || riffEnd > bytes.length || riffEnd < 44) fail("cabeçalho RIFF inválido.");
   let format = 0, channels = 0, sampleRate = 0, bits = 0, alignment = 0, start = -1, length = 0;
+  let extensible = false;
   let loop: WavRange | null = null;
   for (let offset = 12; offset < riffEnd;) {
     if (offset + 8 > riffEnd) fail("chunk truncado.");
@@ -41,6 +44,14 @@ export function decodeWav(bytes: Uint8Array): WavData {
     if (tag(offset) === "fmt ") {
       if (size < 16 || format) fail("formato inválido.");
       format = v.getUint16(p, true); channels = v.getUint16(p + 2, true); sampleRate = v.getUint32(p + 4, true); alignment = v.getUint16(p + 12, true); bits = v.getUint16(p + 14, true);
+      if (format === 0xfffe && options?.forImport) {
+        if (size < 40 || v.getUint16(p + 16, true) < 22
+          || v.getUint32(p + 28, true) !== 0x00100000
+          || v.getUint32(p + 32, true) !== 0xaa000080
+          || v.getUint32(p + 36, true) !== 0x719b3800) fail("formato WAV extensível inválido.");
+        extensible = true;
+        format = v.getUint32(p + 24, true);
+      }
     } else if (tag(offset) === "data") {
       if (start !== -1) fail("mais de um bloco de áudio.");
       start = p; length = size;
@@ -54,15 +65,35 @@ export function decodeWav(bytes: Uint8Array): WavData {
     }
     offset = p + size + size % 2;
   }
-  if (format !== 1 || ![1, 2].includes(channels) || ![8, 16].includes(bits)) fail("use PCM sem compressão, mono ou estéreo, 8 ou 16 bits.");
-  if (sampleRate < 1 || sampleRate > 192000 || start < 0 || length < 1 || alignment !== channels * bits / 8 || length % alignment) fail("dados PCM inválidos.");
+  const compatiblePcm = !extensible && format === 1 && [1, 2].includes(channels) && [8, 16].includes(bits);
+  if (!compatiblePcm) {
+    if (!options?.forImport) fail("use PCM sem compressão, mono ou estéreo, 8 ou 16 bits.");
+    const supported = format === 1 && [8, 16, 24, 32].includes(bits) || format === 3 && [32, 64].includes(bits);
+    if (!supported) fail("formato interno incompatível. Use PCM ou ponto flutuante.");
+    if (channels < 1 || channels > 8) fail("use áudio com até oito canais.");
+  }
+  const sampleBytes = bits / 8;
+  if (sampleRate < 1 || sampleRate > 192000 || start < 0 || length < 1 || alignment !== channels * sampleBytes || length % alignment) fail("dados PCM inválidos.");
   const count = length / alignment;
   if (loop && !validRange(loop, 0, count)) fail("loop fora do arquivo.");
-  const decoded = Array.from({ length: channels }, (_, channel) => Float32Array.from({ length: count }, (_, i) => {
-    const p = start + i * alignment + channel * bits / 8;
-    return bits === 8 ? (v.getUint8(p) - 128) / 128 : v.getInt16(p, true) / 32768;
-  }));
-  return { sampleRate, channels: decoded, loop };
+  const readSample = (p: number): number => {
+    if (format === 3) return bits === 32 ? v.getFloat32(p, true) : v.getFloat64(p, true);
+    if (bits === 8) return (v.getUint8(p) - 128) / 128;
+    if (bits === 16) return v.getInt16(p, true) / 32768;
+    if (bits === 24) return ((v.getUint16(p, true) | (v.getInt8(p + 2) << 16)) / 8388608);
+    return v.getInt32(p, true) / 2147483648;
+  };
+  const decoded = Array.from({ length: channels > 2 ? 1 : channels }, (_, channel) =>
+    Float32Array.from({ length: count }, (_, i) => {
+      const p = start + i * alignment;
+      if (channels <= 2) return readSample(p + channel * sampleBytes);
+      let sum = 0;
+      for (let c = 0; c < channels; c++) sum += readSample(p + c * sampleBytes);
+      return sum / channels;
+    })
+  );
+  const wav = { sampleRate, channels: decoded, loop };
+  return options?.forImport ? { wav, compatiblePcm } : wav;
 }
 export function renderWavEdit(source: WavData, edit: WavEdit): WavData {
   validateWavEdit(edit);

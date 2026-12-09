@@ -838,10 +838,11 @@ function tacticalCanonicalAssetReference(
   return `${canonical}${tacticalAssetFragment(reference)}`;
 }
 
-function tacticalCanonicalAudioReference(data: GBAProjectData, reference: string): string {
+function tacticalCanonicalAudioReference(data: GBAProjectData, reference: string, audioPack: AssetcAudioPackGeneration | null): string {
   const audio = tacticalAudioRecord(data, reference);
   if (!audio) throw new Error(`Item de áudio tático não encontrado: ${reference}.`);
-  return nullableStringField(audio, "exportID")
+  return audioPack?.entryNames[projectArray(data, "audioItems").indexOf(audio)]
+    ?? nullableStringField(audio, "exportID")
     ?? nullableStringField(audio, "id")
     ?? nullableStringField(audio, "name")
     ?? reference;
@@ -853,7 +854,7 @@ function tacticalAudioAssetReference(
   kind: "music" | "sfx",
   audioPack: AssetcAudioPackGeneration | null
 ): EngineExportAudioAssetRef {
-  const canonical = tacticalCanonicalAudioReference(data, reference);
+  const canonical = tacticalCanonicalAudioReference(data, reference, audioPack);
   const entries = kind === "music" ? audioPack?.document.tracker ?? [] : audioPack?.document.sfx ?? [];
   const index = entries.findIndex((entry) => entry.name === canonical);
   if (!audioPack || index < 0) {
@@ -991,7 +992,7 @@ function buildIsometricTacticalPresentation(
   const canonicalAsset = (reference: string, consumer: IsoTacticalAssetConsumer): string => (
     tacticalCanonicalAssetReference(data, reference, consumer, tilesetPack, spritePack)
   );
-  const canonicalAudio = (reference: string): string => tacticalCanonicalAudioReference(data, reference);
+  const canonicalAudio = (reference: string): string => tacticalCanonicalAudioReference(data, reference, audioPack);
   const assetBindings = (presentation.assets ?? []).filter((binding) => (
     references.some((reference) => tacticalReferenceMatchesBinding(binding, reference))
   )).map((binding) => ({
@@ -3978,10 +3979,11 @@ function hardwareAudioVolume(value: string | undefined, fallbackPercent = 100): 
 }
 
 function audioIndexByName(audioItems: Record<string, unknown>[], value: string): number {
+  const byName = audioItems.findIndex((audio, index) => value === stringField(audio, "name", `audio_${index + 1}`));
+  if (byName >= 0) return byName;
   return audioItems.findIndex((audio, index) => {
     const name = stringField(audio, "name", `audio_${index + 1}`);
-    const exportID = stringField(audio, "exportID", normalizeIdentifier(name, `audio_${index + 1}`));
-    return value === name || value === exportID;
+    return value === stringField(audio, "exportID", normalizeIdentifier(name, `audio_${index + 1}`));
   });
 }
 
@@ -4002,8 +4004,7 @@ export function resolveAudioPlayback(
   const audioItemIndex = audioIndexByName(audioItems, value);
   if (audioItemIndex < 0 || !audioPack) return null;
   const audio = audioItems[audioItemIndex];
-  const name = stringField(audio, "name", `audio_${audioItemIndex + 1}`);
-  const exportID = stringField(audio, "exportID", normalizeIdentifier(name, `audio_${audioItemIndex + 1}`));
+  const exportID = audioPack.entryNames[audioItemIndex];
 
   const trackerIndex = audioPack.document.tracker.findIndex((entry) => entry.name === exportID);
   if (trackerIndex >= 0) return { op: "run_audio_routine", index: trackerIndex };

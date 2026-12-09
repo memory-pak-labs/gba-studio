@@ -1526,7 +1526,7 @@ function App(): React.ReactElement {
     }
 
     if (result.error) {
-      setStatus(result.error);
+      notifyError(ui(result.error));
       return;
     }
 
@@ -1601,7 +1601,7 @@ function App(): React.ReactElement {
     }
 
     if (result.error) {
-      setStatus(result.error);
+      notifyError(ui(result.error));
       return;
     }
 
@@ -1643,7 +1643,7 @@ function App(): React.ReactElement {
       return;
     }
     if (result.error) {
-      setStatus(result.error);
+      notifyError(ui(result.error));
       return;
     }
     if (!result.parsed) {
