@@ -24535,6 +24535,8 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
   "Exibir corações": ["Exibir corações","Show hearts","Mostrar corazones"],
   "Exibir menu": ["Exibir menu","Show menu","Mostrar menú"],
   "Exibir múltipla escolha": ["Exibir múltipla escolha","Show multiple choice","Mostrar opciones de respuesta"],
+  "Exibir diálogo mostra só o texto. Exibir múltipla escolha mostra a fala e permite responder.": ["Exibir diálogo mostra só o texto. Exibir múltipla escolha mostra a fala e permite responder.","Show dialogue displays the text. Show multiple choice displays the dialogue and lets the player answer.","Mostrar diálogo presenta el texto. Mostrar opciones de respuesta presenta el diálogo y permite responder."],
+  "Trocar por múltipla escolha": ["Trocar por múltipla escolha","Switch to multiple choice","Cambiar a opciones de respuesta"],
   "Exibir número no HUD": ["Exibir número no HUD","Show number on HUD","Mostrar número en el HUD"],
   "Exibir sobreposição": ["Exibir sobreposição","Show overlay","Mostrar superposición"],
   "Exibir todos os sprites": ["Exibir todos os sprites","Show all sprites","Mostrar todos los sprites"],

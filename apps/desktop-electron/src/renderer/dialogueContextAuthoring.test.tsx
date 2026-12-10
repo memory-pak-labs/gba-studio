@@ -36,3 +36,14 @@ it("keeps cancelled creation local and offers a generated, editable key", () => 
   fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
   expect(cancel).toHaveBeenCalledOnce(); expect(save).not.toHaveBeenCalled(); expect(data.dialogues).toHaveLength(1);
 });
+
+it("offers to turn a text-only event into a choice without changing the speech", () => {
+  const withChoices = { ...data, dialogues: [{ ...data.dialogues[0], choices: ["Sim", "Depois"] }] };
+  const step = deriveEventsWorkspacePresentation(withChoices).groups[0].events[0].steps[0];
+  const change = vi.fn();
+  render(<EventDialogueParameter parameter={step.commandParameters[0]} projectData={withChoices}
+    target={{ eventID: "e", stepIndex: 0, command: step.command, tokenIndex: 1 }}
+    onChange={vi.fn()} onChangeCommand={change} />);
+  fireEvent.click(screen.getByRole("button", { name: "Trocar por múltipla escolha" }));
+  expect(change).toHaveBeenCalledWith("show_choice guia");
+});
