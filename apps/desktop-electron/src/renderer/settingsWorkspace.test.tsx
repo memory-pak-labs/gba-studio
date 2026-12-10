@@ -85,7 +85,7 @@ describe("SettingsWorkspace React", () => {
     expect(onUpdateSetting).toHaveBeenLastCalledWith("general", "startPlayer", "Nara");
     fireEvent.change(screen.getByRole("textbox", { name: "Nome da ROM" }), { target: { value: "changed.gba" } });
     expect(onUpdateSetting).toHaveBeenLastCalledWith("build", "romFileName", "changed.gba");
-    await user.click(screen.getByRole("button", { name: "Escolher Pasta de exportação" }));
+    await user.click(screen.getByRole("button", { name: "Escolher Pasta de compilação" }));
     expect(onSelectPath).toHaveBeenCalledWith("general", expect.objectContaining({ key: "exportFolder", pathPicker: "directory" }));
     await user.click(screen.getByRole("button", { name: "Verificar caminhos" }));
     expect(onValidatePaths).toHaveBeenCalledOnce();

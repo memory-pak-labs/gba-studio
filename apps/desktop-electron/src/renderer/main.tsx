@@ -3917,6 +3917,7 @@ function App(): React.ReactElement {
               onRunEngineDoctor={() => void runDoctor()}
               onRunEngineBuildDryRun={() => void runBuildDryRun()}
               onGenerateRom={() => void generateRom()}
+              generatedRomPath={buildResult?.exitCode === 0 && !buildResult.error ? buildResult.summary?.romPath : undefined}
               generateRomDisabled={generateRomDisabled}
               romRunning={playRunning}
               onPlayProject={() => void playProject()}

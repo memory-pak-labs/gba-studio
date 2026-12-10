@@ -1,14 +1,13 @@
 import type { GBAProjectData } from "./projectFile.js";
 import { projectTarget } from "./engineProjectExport.js";
-import { readProjectExportFolder } from "./engineRomPipeline.js";
+import { resolveProjectRelativePath } from "./engineRomPipeline.js";
 import { deriveSettingsSectionsForScope, deriveSettingsWorkspacePresentation, updateSettingsFieldInProject, type SettingsSectionID, type SettingsWorkspacePresentation, type SettingsWorkspaceSection } from "./settingsWorkspace.js";
 
 export const PROJECT_ROM_BUILD_FIELDS = new Set(["romFileName", "gameCode", "makerCode", "romVersion"]);
 
-export function exportRomOutputPath(data: GBAProjectData | null): string {
-  const project = data ?? {};
-  const target = projectTarget(project);
-  return `${readProjectExportFolder(project).replace(/[\\/]+$/, "")}/${target}/${target}.gba`;
+export function exportRomOutputPath(data: GBAProjectData | null, projectPath?: string): string {
+  const fileName = `${projectTarget(data ?? {})}.gba`;
+  return projectPath ? resolveProjectRelativePath(projectPath, fileName) : fileName;
 }
 
 // Pages organize the UI; the persisted general/build contract remains unchanged.

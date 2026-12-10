@@ -120,6 +120,7 @@ interface SettingsWorkspaceProps {
   onRunEngineDoctor(): void;
   onRunEngineBuildDryRun(): void;
   onGenerateRom?(): void;
+  generatedRomPath?: string;
   generateRomDisabled?: boolean;
   romRunning?: boolean;
   onPlayProject?(): void;
@@ -1394,6 +1395,7 @@ export function SettingsWorkspace({
   onRunEngineDoctor,
   onRunEngineBuildDryRun,
   onGenerateRom,
+  generatedRomPath,
   generateRomDisabled = false,
   romRunning = false,
   onPlayProject,
@@ -1687,7 +1689,7 @@ export function SettingsWorkspace({
                 if (!page) return null;
                 const section = { ...page, editableFields: page.editableFields.map(field => ({ ...field, label: polishSettingsText(field.label) })) };
                 const options = exportStartReferenceOptions(projectData);
-                return <ExportProjectSection section={section} projectData={projectData}
+                return <ExportProjectSection section={section} projectData={projectData} projectPath={projectPath} generatedRomPath={generatedRomPath}
                   header={<ExportSettingsHeader section={section} resetPending={resetConfirmationSectionID === "general"} onRequestReset={() => setResetConfirmationSectionID("general")} onCancelReset={() => setResetConfirmationSectionID(null)} onConfirmReset={() => { onResetSection("general"); setResetConfirmationSectionID(null); }} />}
                   renderField={field => settingControl(exportSettingsFieldSection("general", field.key), field.key === "startScene" ? { ...field, options: options.scenes } : field.key === "startPlayer" ? { ...field, options: options.players } : field, onUpdateSetting, onSelectPath)}
                   footer={<ExportRomActions onShowPaths={() => navigateToSection("build")} pathValidation={pathValidation} validating={pathValidationRunning} running={romRunning} onValidatePaths={onValidatePaths} onGenerateRom={onGenerateRom} onPlayProject={onPlayProject} generateDisabled={generateRomDisabled} playDisabled={playProjectDisabled} />}
