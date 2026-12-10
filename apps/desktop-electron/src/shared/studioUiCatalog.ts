@@ -1,5 +1,9 @@
 /** Application copy only. Tuple order: pt-BR, en-US, es-ES. Keep project data out of this catalog. */
 export const studioUiMessages: Record<string, readonly [string, string, string]> = {
+  "A ROM final fica ao lado do arquivo do projeto.": ["A ROM final fica ao lado do arquivo do projeto.", "The final ROM is saved next to the project file.", "La ROM final se guarda junto al archivo del proyecto."],
+  "Pasta de compilação": ["Pasta de compilação", "Build folder", "Carpeta de compilación"],
+  "Mostrar no Finder": ["Mostrar no Finder", "Show in Finder", "Mostrar en Finder"],
+  "Mostrar na pasta": ["Mostrar na pasta", "Show in folder", "Mostrar en carpeta"],
   "Salve o projeto antes de importar a máscara.": ["Salve o projeto antes de importar a máscara.", "Save the project before importing the mask.", "Guarda el proyecto antes de importar la máscara."],
   "Nenhuma máscara GIF importada.": ["Nenhuma máscara GIF importada.", "No GIF mask imported.", "No se importó ninguna máscara GIF."],
   "Máscara GIF importada.": ["Máscara GIF importada.", "GIF mask imported.", "Máscara GIF importada."],

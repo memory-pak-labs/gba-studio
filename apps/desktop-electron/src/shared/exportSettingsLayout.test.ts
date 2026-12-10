@@ -3,17 +3,19 @@ import { deriveSettingsWorkspacePresentation } from "./settingsWorkspace.js";
 import { deriveExportSettingsSections, exportStartReferenceOptions, resetExportSettingsPageInProject, exportRomOutputPath } from "./exportSettingsLayout.js";
 
 describe("export settings pages", () => {
-  it("shows the actual export target directory and normalized ROM filename", () => {
-    expect(exportRomOutputPath({ settings: { general: { exportFolder: "/" }, build: { romFileName: "game.gba" } } })).toBe("/game/game.gba");
-    expect(exportRomOutputPath({ settings: { general: { exportFolder: "build" }, build: { romFileName: "Meu Jogo!.gba" } } })).toBe("build/meu_jogo/meu_jogo.gba");
-    expect(exportRomOutputPath({ settings: { general: { exportFolder: "/tmp/output/" }, build: { romFileName: "layout-test.gba" } } })).toBe("/tmp/output/layout_test/layout_test.gba");
+  it("previews the published ROM beside the project for any compilation folder", () => {
+    for (const exportFolder of ["/", "build", "entregas", "/tmp/output/"]) {
+      const data = { settings: { general: { exportFolder }, build: { romFileName: "Meu Jogo!.gba" } } };
+      expect(exportRomOutputPath(data, "/meus jogos/ilha.gba-project")).toBe("/meus jogos/meu_jogo.gba");
+      expect(exportRomOutputPath(data, "C:\\Jogos\\ilha.gba-project")).toBe("C:/Jogos/meu_jogo.gba");
+    }
   });
 
   it("uses the exporter's real title and project-name fallbacks when the ROM name is empty", () => {
     expect(exportRomOutputPath({ name: "Projeto", settings: { general: { gameTitle: "O Último Farol" }, build: { romFileName: "" } } }))
-      .toBe("build/o_ultimo_farol/o_ultimo_farol.gba");
-    expect(exportRomOutputPath({ name: "Projeto" })).toBe("build/projeto/projeto.gba");
-    expect(exportRomOutputPath(null)).toBe("build/projeto_sem_nome/projeto_sem_nome.gba");
+      .toBe("o_ultimo_farol.gba");
+    expect(exportRomOutputPath({ name: "Projeto" })).toBe("projeto.gba");
+    expect(exportRomOutputPath(null)).toBe("projeto_sem_nome.gba");
   });
 
   it("partitions every operational field exactly once without changing its storage section", () => {

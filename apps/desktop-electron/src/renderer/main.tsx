@@ -833,6 +833,7 @@ function App(): React.ReactElement {
     () => projectActionItems.map((item) => ({ ...item, label: t(projectActionLabelKey(item.id)) })),
     [projectActionItems, t]
   );
+  const webExportMenuItem = projectActionItems.find(item => item.id === "export-web");
 
   const statusBusy = playRunning || buildRunning || exportRunning || doctorRunning || buildDryRunRunning || settingsPathValidationRunning;
 
@@ -3917,6 +3918,8 @@ function App(): React.ReactElement {
               onRunEngineDoctor={() => void runDoctor()}
               onRunEngineBuildDryRun={() => void runBuildDryRun()}
               onGenerateRom={() => void generateRom()}
+              webExport={webExportMenuItem ? { ...webExportMenuItem, run: () => runProjectAction("export-web") } : undefined}
+              generatedRomPath={buildResult?.exitCode === 0 && !buildResult.error ? buildResult.summary?.romPath : undefined}
               generateRomDisabled={generateRomDisabled}
               romRunning={playRunning}
               onPlayProject={() => void playProject()}

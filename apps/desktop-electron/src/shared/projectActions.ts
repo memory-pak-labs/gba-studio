@@ -60,7 +60,7 @@ export function deriveProjectActionMenuItems(state: ProjectActionMenuState): Pro
     {
       id: "export-web",
       label: "Exportar Web / itch.io",
-      disabled: !state.hasSession || !state.hasProjectPath || !state.hasEngineBuild || state.buildRunning,
+      disabled: !state.hasSession || !state.hasProjectPath || !state.hasEngineBuild || state.buildRunning || state.exportRunning,
       reason: exportWebDisabledReason(state)
     },
     {
@@ -77,5 +77,6 @@ function exportWebDisabledReason(state: ProjectActionMenuState): string | undefi
   if (!state.hasProjectPath) return "Salve o projeto antes de exportar Web.";
   if (!state.hasEngineBuild) return "GBAStudio Engine Pack com gbsbuild nao localizado.";
   if (state.buildRunning) return "Build de ROM em andamento.";
+  if (state.exportRunning) return "Exportando pacote Web / itch.io...";
   return undefined;
 }
