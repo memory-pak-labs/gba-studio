@@ -13,14 +13,15 @@ extern "C" __attribute__((target("arm"))) int gbs_main() {
     for (int unity = 0; unity <= 1; ++unity) {
     for (int n = -128; n < 128; ++n) {
         const int left = unity ? n : n * 9 / 15, right = unity ? n : n * 7 / 15;
-        pcm_stereo_gain[n + 128] = static_cast<uint16_t>(left) |
+        pcm_stereo_gain[static_cast<uint8_t>(n)] = static_cast<uint16_t>(left) |
             (static_cast<uint32_t>(static_cast<uint16_t>(right - (left < 0))) << 16);
     }
     for (size_t alignment = 0; alignment < 4; ++alignment) for (size_t count : counts) {
         for (size_t i = 0; i < 528; ++i) pcm_mix_accumulator[i] = pcm_stereo_bias + i;
         mix_pcm_native_run(source + alignment, pcm_mix_accumulator, count, unity);
         for (size_t i = 0; i < 528; ++i) {
-            const uint32_t expected = pcm_stereo_bias + i + (i < count ? pcm_stereo_gain[source[i + alignment] + 128] : 0);
+            const uint32_t expected = pcm_stereo_bias + i +
+                (i < count ? pcm_stereo_gain[static_cast<uint8_t>(source[i + alignment])] : 0);
             if (pcm_mix_accumulator[i] != expected) { audio_kernel_witness[2] = 0xdead; audio_kernel_witness[3] = cases; for (;;) {} }
         }
         ++cases;
@@ -65,7 +66,7 @@ extern "C" __attribute__((target("arm"))) int gbs_main() {
     const gbs::PcmInterpolationMap map { 0, intervals, 5, 0 };
     static uint32_t expected[528] __attribute__((section(".ewram_bss")));
     PcmPlayback scalar {}, prepared {}; scalar.asset = prepared.asset = &asset;
-    for (int n = -128; n < 128; ++n) pcm_stereo_gain[n + 128] = static_cast<uint32_t>(n * 65537);
+    for (int n = -128; n < 128; ++n) pcm_stereo_gain[static_cast<uint8_t>(n)] = static_cast<uint32_t>(n * 65537);
     for (int frame = 0; frame < 40; ++frame) {
         const uint32_t rate = 4000 + (frame * 1733) % 60000;
         scalar.step_fp = prepared.step_fp = static_cast<uint32_t>((static_cast<uint64_t>(rate) << 16) / 31536);
@@ -85,7 +86,7 @@ extern "C" __attribute__((target("arm"))) int gbs_main() {
     const gbs::PcmInterpolationInterval long_interval {65535u << 16,0xfffeffffu};
     const gbs::PcmInterpolationMap long_map {gbs::PCM_INTERPOLATION_PRE_PAN,&long_interval,1,0};
     PcmPlayback long_voice {}; long_voice.asset = &long_asset; long_voice.position_fp = 0x70000000u;
-    for (int n = -128; n < 128; ++n) pcm_stereo_gain[n + 128] = static_cast<uint32_t>(n * 65537);
+    for (int n = -128; n < 128; ++n) pcm_stereo_gain[static_cast<uint8_t>(n)] = static_cast<uint32_t>(n * 65537);
     for (int frame = 0; frame < 20; ++frame) {
         long_voice.step_fp = static_cast<uint32_t>((2097152ull << 16) / 31536);
         long_voice.step_reciprocal = 0xffffffffu / long_voice.step_fp;

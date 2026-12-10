@@ -727,7 +727,8 @@ GBS_AUDIO_HOT_CODE void prepare_pcm_gain_table(uint8_t volume, uint8_t primary, 
         const int32_t sample = scale_pcm_sample(scale_pcm_sample(scale_pcm_sample(fine, volume), primary), pcm);
         const int32_t left = linear_pan ? sample * pan.left / 255 : scale_pcm_sample(sample, pan.left);
         const int32_t right = linear_pan ? sample * pan.right / 255 : scale_pcm_sample(sample, pan.right);
-        pcm_stereo_gain[source + 128] = static_cast<uint16_t>(left) |
+        // Index by the source byte so the ARM kernel can use each packed byte directly.
+        pcm_stereo_gain[static_cast<uint8_t>(source)] = static_cast<uint16_t>(left) |
             (static_cast<uint32_t>(static_cast<uint16_t>(right - (left < 0 ? 1 : 0))) << 16);
     }
     pcm_gain_key[0] = volume; pcm_gain_key[1] = primary; pcm_gain_key[2] = pcm;
@@ -737,7 +738,7 @@ GBS_AUDIO_HOT_CODE void prepare_pcm_gain_table(uint8_t volume, uint8_t primary, 
 
 GBS_AUDIO_HOT_CODE void mix_pcm_native_run(const int8_t* samples, uint32_t* output, size_t count, [[maybe_unused]] bool unity = false) {
     while (count && (reinterpret_cast<uintptr_t>(samples) & 3u)) {
-        *output++ += pcm_stereo_gain[*samples++ + 128]; --count;
+        *output++ += pcm_stereo_gain[static_cast<uint8_t>(*samples++)]; --count;
     }
     if (count == 0) return;
     const auto* words = static_cast<const uint32_t*>(__builtin_assume_aligned(samples, 4));
@@ -757,33 +758,32 @@ GBS_AUDIO_HOT_CODE void mix_pcm_native_run(const int8_t* samples, uint32_t* outp
             : : "r4", "r5", "r6", "r7", "r8", "r9", "cc", "memory");
     } else if (groups) {
         // Block transfers amortize IWRAM read/write cycles over four outputs.
-        // Bias all source bytes once, retaining the exact signed LUT indices.
+        // Use scaled register offsets to combine byte extraction and indexing.
         asm volatile(
             "1: ldr r4, [%[input]], #4\n"
-            "eor r4, r4, %[bias]\n"
             "ldmia %[output], {r5-r8}\n"
             "and r9, r4, #255\n" "ldr r10, [%[gain], r9, lsl #2]\n" "add r5, r5, r10\n"
-            "mov r9, r4, lsr #8\n" "and r9, r9, #255\n" "ldr r10, [%[gain], r9, lsl #2]\n" "add r6, r6, r10\n"
-            "mov r9, r4, lsr #16\n" "and r9, r9, #255\n" "ldr r10, [%[gain], r9, lsl #2]\n" "add r7, r7, r10\n"
+            "and r9, r4, #0xff00\n" "ldr r10, [%[gain], r9, lsr #6]\n" "add r6, r6, r10\n"
+            "and r9, r4, #0xff0000\n" "ldr r10, [%[gain], r9, lsr #14]\n" "add r7, r7, r10\n"
             "mov r9, r4, lsr #24\n" "ldr r10, [%[gain], r9, lsl #2]\n" "add r8, r8, r10\n"
             "stmia %[output]!, {r5-r8}\n"
             "subs %[groups], %[groups], #1\n" "bne 1b\n"
             : [input] "+&r" (words), [output] "+&r" (output), [groups] "+&r" (groups)
-            : [gain] "r" (pcm_stereo_gain), [bias] "r" (0x80808080u)
+            : [gain] "r" (pcm_stereo_gain)
             : "r4", "r5", "r6", "r7", "r8", "r9", "r10", "cc", "memory");
     }
     count %= 4;
 #else
     for (; count >= 4; count -= 4, output += 4) {
         uint32_t packed; __builtin_memcpy(&packed, words++, sizeof(packed));
-        output[0] += pcm_stereo_gain[(packed & 255u) ^ 128u];
-        output[1] += pcm_stereo_gain[((packed >> 8) & 255u) ^ 128u];
-        output[2] += pcm_stereo_gain[((packed >> 16) & 255u) ^ 128u];
-        output[3] += pcm_stereo_gain[(packed >> 24) ^ 128u];
+        output[0] += pcm_stereo_gain[packed & 255u];
+        output[1] += pcm_stereo_gain[(packed >> 8) & 255u];
+        output[2] += pcm_stereo_gain[(packed >> 16) & 255u];
+        output[3] += pcm_stereo_gain[packed >> 24];
     }
 #endif
     samples = reinterpret_cast<const int8_t*>(words);
-    for (size_t i = 0; i < count; ++i) output[i] += pcm_stereo_gain[samples[i] + 128];
+    for (size_t i = 0; i < count; ++i) output[i] += pcm_stereo_gain[static_cast<uint8_t>(samples[i])];
 }
 
 GBS_AUDIO_HOT_CODE uint32_t mix_pcm_interpolated_run(const int8_t* samples, uint32_t position, uint32_t step, uint32_t* output, size_t count, uint32_t wrap_end = 0xFFFFFFFFu, uint32_t wrap_length = 0) {
@@ -791,7 +791,7 @@ GBS_AUDIO_HOT_CODE uint32_t mix_pcm_interpolated_run(const int8_t* samples, uint
         const uint32_t index = position >> 16;
         const int32_t current = samples[index];
         const int32_t sample = current + (((samples[index + 1u] - current) * static_cast<int32_t>(position & 0xFFFFu)) >> 16);
-        output[i] += pcm_stereo_gain[sample + 128];
+        output[i] += pcm_stereo_gain[static_cast<uint8_t>(sample)];
         position += step;
         if (position >= wrap_end) position -= wrap_length;
     };
@@ -867,7 +867,7 @@ GBS_AUDIO_HOT_CODE void mix_pcm_prepared_block(PcmPlayback& playback, const gbs:
     size_t output = 0;
     while (output < output_count) {
         const uint32_t raw_gain = intervals[interval].gain;
-        const uint32_t gain = pre_pan ? pcm_stereo_gain[static_cast<int16_t>(raw_gain) + 128] : raw_gain;
+        const uint32_t gain = pre_pan ? pcm_stereo_gain[static_cast<uint8_t>(raw_gain)] : raw_gain;
         // floor((distance-1)/step)+1, using a downward reciprocal.
         // The product cannot overflow, even at the 65535-sample boundary;
         // one remainder correction gives the exact ceiling.
@@ -966,7 +966,7 @@ GBS_AUDIO_BLOCK_CODE void mix_pcm_voice_samples(PcmPlayback& playback, const int
             const int32_t difference = asset.loop ? samples[loop_start] - current : 0;
             for (size_t end = output + run; output < end; ++output) {
                 const int32_t sample = current + ((difference * static_cast<int32_t>(position & 0xFFFFu)) >> 16);
-                pcm_mix_accumulator[output] += pcm_stereo_gain[sample + 128];
+                pcm_mix_accumulator[output] += pcm_stereo_gain[static_cast<uint8_t>(sample)];
                 position += step;
             }
         }
@@ -1008,11 +1008,14 @@ void mix_pcm_voice_block(const MixVoice& voice) {
     auto& playback = *voice.playback;
     if (!playback.playing || playback.asset == nullptr) return;
     const auto primary = channel_volume(voice.primary), pcm = channel_volume(voice.pcm);
+    const bool native = playback.step_fp == 65536u && (playback.position_fp & 0xFFFFu) == 0;
     const bool prepared = playback.sample_gain == 255 && playback.volume == 15 && pcm == 15 &&
-        playback.step_fp == 65536u && (playback.position_fp & 0xFFFFu) == 0 &&
+        native &&
         playback.asset->native_gain_samples != nullptr && playback.asset->native_gain_primary_volume == primary;
     pcm_mix_peak_bound += pcm_voice_peak_bound(playback, prepared ? 15 : primary, pcm, voice.pan);
-    if (playback.asset->interpolation_maps != nullptr && playback.asset->interpolation_map_count &&
+    // An aligned native-rate voice can mix contiguous samples directly.
+    // Interpolation can require advancing an interval for every output sample.
+    if (!native && playback.asset->interpolation_maps != nullptr && playback.asset->interpolation_map_count &&
         playback.step_fp <= ((gbs::pcm_loop_end_sample(*playback.asset) - playback.asset->loop_start_sample) << 16)) {
         const uint32_t key = gbs::pcm_interpolation_mix_key(playback.volume, primary, pcm, playback.sample_gain, playback.pan, playback.sample_linear_pan);
         const uint32_t mono_key = (key & 0x0fff00ffu) | gbs::PCM_INTERPOLATION_PRE_PAN;
