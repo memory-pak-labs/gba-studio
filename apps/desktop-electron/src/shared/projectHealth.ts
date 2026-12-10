@@ -7,7 +7,8 @@ import type { GBAProjectData } from "./projectFile.js";
 import { deriveAudioWorkspacePresentation } from "./audioWorkspace.js";
 import {
   deriveDialoguesWorkspacePresentation,
-  deriveDialoguesWorkspaceValidationIssues
+  deriveDialoguesWorkspaceValidationIssues,
+  type DialogueTranslationTarget
 } from "./dialoguesWorkspace.js";
 import {
   deriveEventsWorkspacePresentation,
@@ -51,6 +52,7 @@ export type ProjectHealthStatus = "ready" | "warning" | "blocked";
 export type ProjectDiagnosticWorkspace = "Arquivos" | "Editor" | "Sprites" | "Dialogos" | "Audio" | "Exportar" | "Ajustes";
 
 export interface ProjectDiagnostic {
+  translationTarget?: DialogueTranslationTarget;
   id: string;
   code: string;
   severity: ProjectDiagnosticSeverity;
@@ -381,6 +383,7 @@ function addWorkspaceDiagnostics(data: GBAProjectData, diagnostics: ProjectDiagn
       scope: "scene",
       workspace: "Dialogos",
       targetName: issue.dialogueKey,
+      translationTarget: issue.translationTarget,
       message: issue.message,
       fixAction: "open_dialogues"
     });

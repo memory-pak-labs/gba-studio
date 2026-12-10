@@ -9,7 +9,7 @@ import { dialoguePreviewLayoutForSettings, resolveDialogueUiSettings } from "../
 
 afterEach(() => { cleanup(); window.localStorage.clear(); });
 const settings = resolveDialogueUiSettings({ showPortrait: false, showCharacterName: false, boxHeight: 40 });
-const callbacks = () => ({ onOpenDialogueEvent: vi.fn(), onExportDialogue: vi.fn(), onUpdateDialogue: vi.fn(), onEditDialogue: vi.fn() });
+const callbacks = () => ({ onOpenDialogueEvent: vi.fn(), onExportDialogue: vi.fn(), onUpdateDialogue: vi.fn(), onEditDialogue: vi.fn(), onCreateDialogue: vi.fn(async () => null) });
 const project = {
  localization: { sourceLocale: "pt-BR", defaultLocale: "pt-BR", enabledLocales: ["pt-BR", "en"] },
  settings: { uiDialogs: { showCharacterName: false, boxHeight: 40 } },
@@ -33,6 +33,20 @@ describe("dialogue review pagination", () => {
  });
 });
 describe("approved dialogue workspace", () => {
+ it("offers to create the first dialogue without showing translation completion", () => {
+  const { actions } = show({ ...project, dialogues: [] });
+  expect(screen.getByText("Nenhum diálogo cadastrado.")).toBeInTheDocument();
+  expect(screen.queryByText(/100% completo/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Novo diálogo" }));
+  expect(actions.onCreateDialogue).toHaveBeenCalledOnce();
+ });
+ it("explains when a one-page choice preview abbreviates text", () => {
+  const dialogue = { ...project.dialogues[0], choices: ["Sim", "Depois"] };
+  show({ ...project, dialogues: [dialogue] });
+  expect(screen.getByText("Página 1 de 1")).toBeInTheDocument();
+  expect(screen.getByText("Parte do conteúdo foi abreviada para caber na caixa.")).toBeInTheDocument();
+  expect(screen.queryByText("Texto continua na próxima página.")).not.toBeInTheDocument();
+ });
  it.each([["right", "Direita"], ["left", "Esquerda"]])("honors the authored %s portrait slot in the rendered preview", (portraitSlot, expected) => {
   const data = { ...project,
    settings: { uiDialogs: { ...project.settings.uiDialogs, portraitPosition: portraitSlot === "left" ? "Direita" : "Esquerda" } },

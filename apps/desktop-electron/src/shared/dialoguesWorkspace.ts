@@ -1227,7 +1227,13 @@ export interface DialoguesEditorContext {
   warningCount: number;
 }
 
+export interface DialogueTranslationTarget {
+  locale: ProjectLocale;
+  field: "text" | "choices";
+}
+
 export interface DialoguesWorkspaceValidationIssue {
+  translationTarget?: DialogueTranslationTarget;
   id: string;
   severity: "error" | "warning" | "info";
   message: string;
@@ -1315,6 +1321,7 @@ export function deriveDialoguesWorkspaceValidationIssues(
           id: `translation-${dialogue.key}-${locale}`,
           severity: "warning",
           message: `${dialogue.key} tem texto sem traducao para ${locale}.`,
+          translationTarget: { locale, field: "text" },
           dialogueKey: dialogue.key
         });
       }
@@ -1324,6 +1331,7 @@ export function deriveDialoguesWorkspaceValidationIssues(
             id: `choice-translation-${dialogue.key}-${locale}-${index}`,
             severity: "warning",
             message: `${dialogue.key} escolha ${index + 1} sem traducao para ${locale}.`,
+            translationTarget: { locale, field: "choices" },
             dialogueKey: dialogue.key
           });
         }

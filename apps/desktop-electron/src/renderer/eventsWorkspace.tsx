@@ -313,6 +313,7 @@ function commandParameterInput(
 ): React.ReactElement {
   if (parameter.kind === "dialogue" || parameter.kind === "choiceDialogue") return <EventDialogueParameter
     parameter={parameter} projectData={context.props.projectData} projectPath={context.props.projectPath} target={context.target}
+    onChangeCommand={command => context.props.onUpdateEventStep(context.target.eventID, context.target.stepIndex, { command })}
     onChange={onChange} onCreate={context.props.onCreateDialogue} onUpdate={context.props.onUpdateDialogue} />;
   const commonLabel = ui("{0} do evento", { 0: ui(parameter.label) });
   if (parameter.kind === "value" && parameter.options.some(option => option.startsWith("const("))) {

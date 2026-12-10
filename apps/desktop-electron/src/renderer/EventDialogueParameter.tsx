@@ -8,15 +8,18 @@ import { DialogueAuthoringFields } from "./DialogueAuthoringFields";
 import { DialogueScenePreview } from "./DialogueScenePreview";
 import { useStudioUiText } from "./studioUiText";
 
-export function EventDialogueParameter({ parameter, projectData, projectPath, target, onChange, onCreate, onUpdate }: {
+export function EventDialogueParameter({ parameter, projectData, projectPath, target, onChange, onCreate, onUpdate, onChangeCommand }: {
   parameter: EventsWorkspaceCommandParameter; projectData: GBAProjectData; projectPath?: string; target: DialogueEventTarget;
   onChange(value: string): void; onCreate?(target: DialogueEventTarget): Promise<string | null>;
   onUpdate?(key: string, fields: UpdateDialogueFields): void;
+  onChangeCommand?(command: string): void;
 }): React.ReactElement {
   const ui = useStudioUiText();
   const [editing, setEditing] = useState(false);
   const dialogues = deriveDialoguesWorkspacePresentation(projectData).dialogues;
   const selected = dialogues.find(item => item.key === parameter.value);
+  const showDialogue = /^\s*show_dialogue\s/.test(target.command);
+  const hasChoiceInEvent = selected?.usages.some(usage => usage.eventID === target.eventID && usage.verb === "show_choice");
   return <div className="event-dialogue-parameter">
     <span>{ui(parameter.label)}</span>
     <ProjectReferencePicker ariaLabel={ui("{0} do evento", { 0: ui(parameter.label) })} value={parameter.value}
@@ -27,6 +30,14 @@ export function EventDialogueParameter({ parameter, projectData, projectPath, ta
       {selected && onUpdate ? <button type="button" aria-expanded={editing} onClick={() => setEditing(value => !value)}>{ui(editing ? "Fechar edição da fala" : "Editar fala")}</button> : null}
     </div>
     {selected ? <p className="dialogue-scope-notice">{ui("Fala compartilhada · {0} uso(s). Alterações afetam todos os usos.", { 0: selected.usages.length })}</p> : <p className="muted">{ui("Escolha uma fala ou crie uma para completar este evento.")}</p>}
+    {selected && selected.choices.length > 0 && showDialogue && !hasChoiceInEvent ? (
+      <div className="event-authoring-warning">
+        <p>{ui("Exibir diálogo mostra só o texto. Exibir múltipla escolha mostra a fala e permite responder.")}</p>
+        {onChangeCommand ? <button type="button" onClick={() => onChangeCommand(target.command.replace(/^\s*show_dialogue\b/, "show_choice"))}>
+          {ui("Trocar por múltipla escolha")}
+        </button> : null}
+      </div>
+    ) : null}
     {selected && !editing ? <p className="event-dialogue-excerpt">{selected.text}</p> : null}
     {selected && editing ? <div className="event-dialogue-editor">
       <DialogueAuthoringFields dialogue={selected} onChange={fields => onUpdate?.(selected.key, fields)}

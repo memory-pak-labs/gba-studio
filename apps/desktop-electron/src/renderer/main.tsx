@@ -476,7 +476,7 @@ function App(): React.ReactElement {
     sourceLabel: string;
     sourceWorkspace: WorkspaceName;
   } | null>(null);
-  const [focusedAssetRequest, setFocusedAssetRequest] = useState<FilesWorkspaceOpenRequest | null>(null);
+  const [focusedAssetRequest, setFocusedAssetRequest] = useState<(FilesWorkspaceOpenRequest & Pick<ProjectProblem, "translationTarget">) | null>(null);
   const [focusedExportSectionRequest, setFocusedExportSectionRequest] = useState<{ sectionID: "health"; requestID: number } | null>(null);
   const [focusedEventRequest, setFocusedEventRequest] = useState<{ eventName: string; requestID: number } | null>(null);
   const appCommandHandler = useRef<(command: AppCommand) => void>(() => undefined);
@@ -3330,6 +3330,7 @@ function App(): React.ReactElement {
         requestID,
         targetID: problem.targetID,
         targetField: problem.targetField,
+        translationTarget: problem.translationTarget,
         targetName: problem.targetName,
         workspace: problem.workspace
       });
@@ -3803,6 +3804,7 @@ function App(): React.ReactElement {
               projectPath={session?.path}
 
               focusedDialogueKey={focusedAssetRequest?.workspace === selectedWorkspace ? focusedAssetRequest.targetName ?? null : null}
+              translationTarget={focusedAssetRequest?.workspace === selectedWorkspace ? focusedAssetRequest.translationTarget : undefined}
               focusRequestID={focusedAssetRequest?.workspace === selectedWorkspace ? focusedAssetRequest.requestID : 0}
               onEditDialogue={openDialogueInEditor}
               onCreateDialogue={() => createDialogue()}
@@ -3929,6 +3931,7 @@ function App(): React.ReactElement {
               onOpenProjectDiagnostic={(diagnostic) => openProjectProblem({
                 code: diagnostic.code,
                 id: diagnostic.id,
+                translationTarget: diagnostic.translationTarget,
                 message: diagnostic.message,
                 severity: diagnostic.severity,
                 targetID: diagnostic.targetID,

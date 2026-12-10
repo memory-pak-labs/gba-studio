@@ -838,8 +838,8 @@ describe("dialogues workspace", () => {
     });
 
     expect(deriveDialoguesWorkspaceValidationIssues(missingSpanish)).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: "translation-localized-es" }),
-      expect.objectContaining({ id: "choice-translation-localized-es-0" })
+      expect.objectContaining({ id: "translation-localized-es", translationTarget: { locale: "es", field: "text" } }),
+      expect.objectContaining({ id: "choice-translation-localized-es-0", translationTarget: { locale: "es", field: "choices" } })
     ]));
   });
 
