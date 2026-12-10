@@ -267,9 +267,8 @@ async function run() {
     try {
       await cdp.send("Page.enable");
       await prepareElectronSmokeLocale(cdp);
-      await waitForRenderedText(cdp, (text) => text.includes("Cenas") && text.includes(sceneName), "projeto completo");
-      await clickEditorWorkspace(cdp);
       await waitForRenderedText(cdp, (text) => text.includes("Ferramentas do Editor") && text.includes(sceneName), "workspace Editor");
+      await clickEditorWorkspace(cdp);
       await settleOverview(cdp);
       const before = await sampleOverview(cdp);
       const beforeAudit = auditIsometricPreviewStability(before);
@@ -280,7 +279,7 @@ async function run() {
       }
 
       await clickSceneEditor(cdp);
-      await waitForRenderedText(cdp, (text) => text.includes("Viewport Play") && text.includes(sceneName), "editor focado do Mercado Suspenso");
+      await waitForRenderedText(cdp, (text) => text.includes("Tela ampliada") && text.includes(sceneName), "editor focado do Mercado Suspenso");
       await wait(300);
       await returnToOverview(cdp);
       await settleOverview(cdp);

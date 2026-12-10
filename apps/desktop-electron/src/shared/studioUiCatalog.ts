@@ -1,5 +1,15 @@
 /** Application copy only. Tuple order: pt-BR, en-US, es-ES. Keep project data out of this catalog. */
 export const studioUiMessages: Record<string, readonly [string, string, string]> = {
+  "Cena criada: {0}.": ["Cena criada: {0}.", "Scene created: {0}.", "Escena creada: {0}."],
+  "Cena criada e conectada: {0} → {1}.": ["Cena criada e conectada: {0} → {1}.", "Scene created and connected: {0} → {1}.", "Escena creada y conectada: {0} → {1}."],
+  "Agrupar 1 cena": ["Agrupar 1 cena", "Group 1 scene", "Agrupar 1 escena"],
+  "Agrupar {0} cenas": ["Agrupar {0} cenas", "Group {0} scenes", "Agrupar {0} escenas"],
+  "Agrupar 1 cena selecionada": ["Agrupar 1 cena selecionada", "Group 1 selected scene", "Agrupar 1 escena seleccionada"],
+  "1 pendência": ["1 pendência", "1 issue", "1 incidencia"],
+  "1 pendência de referência": ["1 pendência de referência", "1 reference issue", "1 incidencia de referencia"],
+  "{0} pendências de referências": ["{0} pendências de referências", "{0} reference issues", "{0} incidencias de referencia"],
+  "Criar primeira cena": ["Criar primeira cena", "Create first scene", "Crear primera escena"],
+  "Abrir cenas do projeto": ["Abrir cenas do projeto", "Open project scenes", "Abrir escenas del proyecto"],
   "A ROM final fica ao lado do arquivo do projeto.": ["A ROM final fica ao lado do arquivo do projeto.", "The final ROM is saved next to the project file.", "La ROM final se guarda junto al archivo del proyecto."],
   "Pasta de compilação": ["Pasta de compilação", "Build folder", "Carpeta de compilación"],
   "Mostrar no Finder": ["Mostrar no Finder", "Show in Finder", "Mostrar en Finder"],
@@ -15561,22 +15571,22 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
     "Carga de exportación: {0}."
   ],
   "Paths com pendências": [
-    "Paths com pendências",
-    "Paths with a backsplies",
-    "Caminos con una espalda"
+    "Caminhos com pendências",
+    "Paths with issues",
+    "Rutas con incidencias"
   ],
   "Paths de Ajustes validados.": [
-    "Paths de Ajustes validados.",
-    "Paths of Validated Adjustments.",
-    "Caminos de Ajustes Validados."
+    "Caminhos verificados.",
+    "Paths verified.",
+    "Rutas verificadas."
   ],
   "Paths não verificados": [
-    "Paths não verificados",
+    "Caminhos ainda não verificados",
     "Paths not verified",
     "Caminos no verificados"
   ],
   "Paths validados": [
-    "Paths validados",
+    "Caminhos verificados",
     "Validated paths",
     "Vías validadas"
   ],
@@ -17813,7 +17823,7 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
     "Revisión de fondos y capas"
   ],
   "Revisar paths": [
-    "Revisar paths",
+    "Revisar caminhos",
     "Review paths",
     "Revisar rutas"
   ],
@@ -18968,7 +18978,7 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
     "hoja"
   ],
   "Sheet": [
-    "Sheet",
+    "Folha",
     "Sheet",
     "Hoja"
   ],
@@ -19278,7 +19288,7 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
     "El marcador de posición de Sprite {0} se limitó a marco {1} x {2} y cuatro fichas por bastidor para el actual tiempo de ejecución de GBA."
   ],
   "Sprite sheet {0}": [
-    "Sprite sheet {0}",
+    "Folha de sprites {0}",
     "Sprite sheet {0}",
     "Hoja de Sprite {0}"
   ],
@@ -24539,6 +24549,9 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
   "Trocar por múltipla escolha": ["Trocar por múltipla escolha","Switch to multiple choice","Cambiar a opciones de respuesta"],
   "Crie a primeira fala para escrever o texto, adicionar escolhas e testar a prévia.": ["Crie a primeira fala para escrever o texto, adicionar escolhas e testar a prévia.","Create the first dialogue to write text, add choices and test the preview.","Crea el primer diálogo para escribir el texto, añadir opciones y probar la vista previa."],
   "Parte do conteúdo foi abreviada para caber na caixa.": ["Parte do conteúdo foi abreviada para caber na caixa.","Some content was shortened to fit the dialogue box.","Parte del contenido se acortó para caber en el cuadro de diálogo."],
+  "Recorte aplicado": ["Recorte aplicado","Trim applied","Recorte aplicado"],
+  "1 efeito aplicado": ["1 efeito aplicado","1 effect applied","1 efecto aplicado"],
+  "{0} efeitos aplicados": ["{0} efeitos aplicados","{0} effects applied","{0} efectos aplicados"],
   "Exibir número no HUD": ["Exibir número no HUD","Show number on HUD","Mostrar número en el HUD"],
   "Exibir sobreposição": ["Exibir sobreposição","Show overlay","Mostrar superposición"],
   "Exibir todos os sprites": ["Exibir todos os sprites","Show all sprites","Mostrar todos los sprites"],

@@ -1,4 +1,5 @@
 import type { RoomScaleProfileID } from "../shared/roomScaleProfiles";
+import { writeExplorerRailCollapsed } from "../shared/workspaceExplorerRail";
 import { DialogueComposerDialog } from "./DialogueComposerDialog";
 import { createAuthoredDialogue, type AuthoredDialogue, type DialogueEventTarget } from "../shared/dialogueAuthoring";
 import { WorkspaceSessionScope, WorkspaceScrollMemory } from "./workspaceSessionState";
@@ -375,6 +376,7 @@ function App(): React.ReactElement {
   const { pushToast } = useStudioToast();
   const readyStatusRef = useRef(t("app.readyToOpen"));
   const workspaceListRef = useRef<HTMLElement | null>(null);
+  const [workspaceFocusLabel, setWorkspaceFocusLabel] = useState<{ text: string; x: number } | null>(null);
 
   const confirmDiscard = useCallback(async (): Promise<boolean> => {
     await finishInputRecordingRef.current();
@@ -431,6 +433,7 @@ function App(): React.ReactElement {
   const [settingsPathValidation, setSettingsPathValidation] = useState<ValidateSettingsPathsResult | null>(null);
   const [settingsPathValidationRunning, setSettingsPathValidationRunning] = useState(false);
   const [selectedWorkspace, setSelectedWorkspace] = useState<WorkspaceName>("Arquivos");
+  const [projectSceneListRequested, setProjectSceneListRequested] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [problemsOpen, setProblemsOpen] = useState(false);
   const [testingDiagnosticsOpen, setTestingDiagnosticsOpen] = useState(false);
@@ -1694,7 +1697,7 @@ function App(): React.ReactElement {
       ?? currentRooms.find((room) => room.isActive)?.name
       ?? null;
     const promptedName = roomName === undefined
-      ? await prompt("Nome da nova room", uniqueDefaultRoomName(currentRooms.map((room) => room.name)))
+      ? await prompt(ui("Nome da cena"), uniqueDefaultRoomName(currentRooms.map((room) => room.name)))
       : roomName;
     if (promptedName === null) return;
     const trimmedName = promptedName.trim();
@@ -1723,7 +1726,9 @@ function App(): React.ReactElement {
     const nextData = setActiveRoomInProject(connectedData, newRoomID);
     if (nextData !== session.project.data) {
       updateProjectData(nextData);
-      notifySuccess(activeRoomName ? `Room criada e conectada: ${activeRoomName} -> ${trimmedName}.` : `Room criada: ${trimmedName}.`);
+      notifySuccess(activeRoomName && connectedData !== createdData
+        ? ui("Cena criada e conectada: {0} → {1}.", { 0: activeRoomName, 1: trimmedName })
+        : ui("Cena criada: {0}.", { 0: trimmedName }));
       return newRoomID;
     }
     setStatus(ui("Não foi possível criar a cena. Verifique o nome informado."));
@@ -3417,6 +3422,11 @@ function App(): React.ReactElement {
                 aria-label={t("shell.workspaceAria", { workspace: workspaceLabel })}
                 aria-current={selectedWorkspace === item ? "page" : undefined}
                 title={workspaceLabel}
+                onFocus={event => {
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  setWorkspaceFocusLabel({ text: workspaceLabel, x: rect.left + rect.width / 2 });
+                }}
+                onBlur={() => setWorkspaceFocusLabel(null)}
                 onClick={() => startTransition(() => {
                   setNavigationTrail(null);
                   if (item !== "Editor" && status.startsWith("Evento aberto no inspetor")) {
@@ -3433,6 +3443,9 @@ function App(): React.ReactElement {
             );
           })}
         </nav>
+        {workspaceFocusLabel ? <span aria-hidden="true" className="workspace-focus-label" style={{ left: workspaceFocusLabel.x }}>
+          {workspaceFocusLabel.text}
+        </span> : null}
 
         <div className="topbar-actions">
           <button
@@ -3625,6 +3638,8 @@ function App(): React.ReactElement {
             />
           ) : selectedWorkspace === "Editor" ? (
             <RoomsWorkspace
+              projectSceneListRequested={projectSceneListRequested}
+              onProjectSceneListOpened={() => setProjectSceneListRequested(false)}
               getEventsPresentation={getEventsPresentation}
               onCreateLogicVariable={createVariable}
               onUpdateLogicValue={updateLogicValue}
@@ -3875,7 +3890,12 @@ function App(): React.ReactElement {
             <SettingsWorkspace key={selectedWorkspace}
               cartridgeProject={session?.project ?? null}
               scope={selectedWorkspace === "Cenas" ? "scene" : selectedWorkspace === "Exportar" ? "export" : "global"}
-              title={selectedWorkspace === "Cenas" ? ui("Cenas") : selectedWorkspace === "Exportar" ? ui("Exportar") : ui("Ajustes")}
+              title={t(workspaceLabelKey(selectedWorkspace))}
+              onOpenProjectScenes={() => {
+                writeExplorerRailCollapsed("rooms-explorer", false);
+                setProjectSceneListRequested(true);
+                setSelectedWorkspace("Editor");
+              }}
               onOpenPluginCatalog={selectedWorkspace === "Ajustes" ? () => setPluginCatalogOpen(true) : undefined}
               advancedTools={selectedWorkspace === "Exportar" && projectData ? (
                 <WorkspaceAdvancedTools

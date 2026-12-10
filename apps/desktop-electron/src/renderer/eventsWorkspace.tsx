@@ -1218,9 +1218,11 @@ export function EventInspectorPanel({
         <div>
           {context?.name ? <small>{context.name} {ui(" / Eventos")}</small> : null}<strong>{triggerLabel}</strong><small>{event.name}</small>
         </div>
-        <span className={event.missingReferences.length ? "event-authoring-warning" : "muted"}>{event.missingReferences.length ? ui("{0} pendências", { 0: event.missingReferences.length }) : ui("Sem pendências de referências")}</span>
+        <span className={event.missingReferences.length ? "event-authoring-warning" : "muted"}>{event.missingReferences.length ? ui(event.missingReferences.length === 1 ? "1 pendência" : "{0} pendências", { 0: event.missingReferences.length }) : ui("Sem pendências de referências")}</span>
         {!expandedHost ? <button ref={expandButtonRef} type="button" onClick={() => changeExpanded(true)} aria-label={ui("Expandir eventos")}><Maximize2 size={15}/>{ui("Expandir")}</button> : null}
-      </header> : event.missingReferences.length ? <p className="event-authoring-warning" role="status">{event.missingReferences.length} {ui(" pendências de referências")}</p> : null}
+      </header> : event.missingReferences.length ? <p className="event-authoring-warning" role="status">
+        {ui(event.missingReferences.length === 1 ? "1 pendência de referência" : "{0} pendências de referências", { 0: event.missingReferences.length })}
+      </p> : null}
       {expandedHost && context ? <div className="event-authoring-states" role="tablist" aria-label={ui("Estados de evento expandido")}>{context.states.map(state => <button key={state.key} type="button" role="tab" aria-selected={context.activeKey === state.key} onClick={() => context.onSelectState(state.key)}>{ui(state.label)}</button>)}</div> : null}
       <div className="event-authoring-layout"><div className="event-authoring-flow" ref={flowRef}>
       <EventBuildPanel

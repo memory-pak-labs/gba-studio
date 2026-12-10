@@ -2,6 +2,17 @@
 .settings-workspace-scene .settings-nav { padding: 24px 20px; gap: 24px; border-right-color: var(--studio-color-border); }
 .settings-workspace-scene .settings-nav-title > span,
 .settings-workspace-scene .settings-nav-copy > span { display: none; }
+.settings-workspace-scene .open-project-scenes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--studio-color-border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+}
 .settings-workspace-scene .settings-search { padding: 0; }
 .settings-workspace-scene .settings-search label { position: relative; }
 .settings-workspace-scene .settings-search label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

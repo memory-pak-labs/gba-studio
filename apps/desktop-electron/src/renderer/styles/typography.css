@@ -1,3 +1,7 @@
+.workspace-focus-label {
+  font-size: var(--studio-font-size-sm);
+}
+
 /* Preserve authored canvas marker sizes and the existing typography cascade. */
 .scene-note input,
 .scene-note textarea,

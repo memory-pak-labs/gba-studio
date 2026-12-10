@@ -1895,7 +1895,7 @@ async function main() {
         throw new Error(`A validação de paths não produziu evidência estruturada: ${JSON.stringify(settingsValidation)}`);
       }
       const enginePackValidation = settingsValidation.items.find((item) => item.label === "Engine Pack");
-      if (settingsValidation.heading !== "Paths validados"
+      if (settingsValidation.heading !== "Caminhos verificados"
         || !enginePackValidation
         || !enginePackValidation.detail.includes("detectado automaticamente")
         || !enginePackValidation.path.includes("GBAStudioEnginePack")) {

@@ -1,5 +1,6 @@
 import { Sparkles, X } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { useModalFocus } from "./useModalFocus";
 
 import { CreditsContent } from "./CreditsContent";
 import { useStudioI18n } from "./i18n";
@@ -10,6 +11,9 @@ interface WelcomeCreditsModalProps {
 
 export function WelcomeCreditsModal({ onClose }: WelcomeCreditsModalProps): React.ReactElement {
   const { t } = useStudioI18n();
+  const surface = useRef<HTMLElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useModalFocus(surface, closeButton);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent): void {
@@ -23,6 +27,7 @@ export function WelcomeCreditsModal({ onClose }: WelcomeCreditsModalProps): Reac
   return (
     <div className="modal-backdrop welcome-credits-backdrop" role="presentation" onMouseDown={onClose}>
       <section
+        ref={surface}
         aria-labelledby="welcome-credits-title"
         aria-modal="true"
         className="modal-card welcome-credits-modal"
@@ -36,7 +41,7 @@ export function WelcomeCreditsModal({ onClose }: WelcomeCreditsModalProps): Reac
             <p>{t("credits.subtitle")}</p>
           </div>
           <button
-            autoFocus
+            ref={closeButton}
             aria-label={t("credits.close")}
             className="icon-button welcome-credits-close"
             type="button"

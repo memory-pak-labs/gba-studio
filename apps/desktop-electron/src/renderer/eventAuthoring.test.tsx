@@ -299,7 +299,7 @@ describe("event authoring flows", () => {
       renderEventInspector={(eventName, triggerLabel) => <EventInspectorPanel {...callbacks()}
         projectData={brokenProject} presentation={deriveEventsWorkspacePresentation(brokenProject)}
         eventName={eventName} triggerLabel={triggerLabel}/>}/>);
-    expect(screen.getByRole("status")).toHaveTextContent("pendências de referências");
+    expect(screen.getByRole("status")).toHaveTextContent("1 pendência de referência");
     expect(screen.getByRole("button", { name: "Passo 1: Trocar cena" })).toBeInTheDocument();
     expect(screen.queryByText("porto / Eventos")).not.toBeInTheDocument();
   });

@@ -41,6 +41,7 @@ import { hudPresetUsages, updateHudComponentGeometry } from "../shared/hudSceneA
 import { DialogueAppearanceInspector } from "./DialogueAppearanceInspector";
 import { DialogueScenePreview } from "./DialogueScenePreview";
 import { cloneElement, Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useModalFocus } from "./useModalFocus";
 import {
   AlertTriangle,
   Box,
@@ -379,6 +380,8 @@ function invokeHistoryAware<Result>(
 }
 
 interface RoomsWorkspaceProps {
+  projectSceneListRequested?: boolean;
+  onProjectSceneListOpened?(): void;
   getEventsPresentation?(): EventsWorkspacePresentation | null;
   onCreateLogicVariable?(kind: ProjectVariableKind, valueType?: "number" | "text"): Promise<string | void> | string | void;
   onUpdateLogicValue?(name: string, kind: ProjectVariableKind, patch: LogicValuePatch): void;
@@ -4394,6 +4397,9 @@ function EditorExplorerContextMenu({
 }
 
 function RoomNamePromptDialog({ state, onCancel, onConfirm }: RoomNamePromptDialogProps): React.ReactElement {
+  const surface = useRef<HTMLFormElement>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
+  useModalFocus(surface, nameInput);
   const ui = useStudioUiText();
   const [name, setName] = useState(state.defaultName);
   const [sceneType, setSceneType] = useState("topdown");
@@ -4425,6 +4431,14 @@ function RoomNamePromptDialog({ state, onCancel, onConfirm }: RoomNamePromptDial
         aria-label={ui(state.title)}
         aria-modal="true"
         className="room-name-prompt"
+        ref={surface}
+        onKeyDown={event => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            onCancel();
+          }
+        }}
         onMouseDown={(event) => event.stopPropagation()}
         onSubmit={handleSubmit}
         role="dialog"
@@ -4439,7 +4453,7 @@ function RoomNamePromptDialog({ state, onCancel, onConfirm }: RoomNamePromptDial
           <span>{state.fieldLabel ?? ui("Nome da cena")}</span>
           <input
             aria-label={state.fieldLabel ?? ui("Nome da cena")}
-            autoFocus
+            ref={nameInput}
             onChange={(event) => setName(event.currentTarget.value)}
             value={name}
           />
@@ -5771,6 +5785,7 @@ function RoomTilemapEditor({
   const setRacingTechnicalMapOpen = onRacingMapViewChange ?? setLocalRacingMapOpen;
   const [backgroundPreviewError, setBackgroundPreviewError] = useState(false);
   const [hoverCellIndex, setHoverCellIndex] = useState<number | null>(null);
+  const [keyboardCell, setKeyboardCell] = useState(0);
   const [connectionZonePlacementStart, setConnectionZonePlacementStart] = useState<number | null>(null);
   const [connectionZonePlacementEnd, setConnectionZonePlacementEnd] = useState<number | null>(null);
   const [cameraZonePlacementStart, setCameraZonePlacementStart] = useState<number | null>(null);
@@ -6038,11 +6053,11 @@ function RoomTilemapEditor({
     return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
   }
 
-  function finalizeCameraZonePlacement(endCellIndex: number): void {
-    if (cameraZonePlacementStart === null || !onCreateCameraZone) return;
+  function finalizeCameraZonePlacement(endCellIndex: number, start = cameraZonePlacementStart): void {
+    if (start === null || !onCreateCameraZone) return;
     invokeHistoryAware(
       onCreateCameraZone,
-      [deriveTriggerPlacementFromCells(room.width, cameraZonePlacementStart, endCellIndex)],
+      [deriveTriggerPlacementFromCells(room.width, start, endCellIndex)],
       canvasHistoryGroupID.current ?? undefined
     );
     resetCameraZonePlacement();
@@ -6056,14 +6071,14 @@ function RoomTilemapEditor({
     return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
   }
 
-  function finalizeConnectionZonePlacement(endCellIndex: number): void {
-    if (connectionZonePlacementStart === null || !connectionZoneSide) return;
+  function finalizeConnectionZonePlacement(endCellIndex: number, start = connectionZonePlacementStart): void {
+    if (start === null || !connectionZoneSide) return;
     const selectedZone = connectionZones.find((zone) => (
       zone.connectionIndex === selectedConnectionIndex && zone.side === connectionZoneSide
     ));
-    const rect = connectionZonePlacementStart === endCellIndex && selectedZone
+    const rect = start === endCellIndex && selectedZone
       ? moveRoomConnectionAreaToCell(selectedZone.area, room.width, room.height, endCellIndex)
-      : deriveTriggerPlacementFromCells(room.width, connectionZonePlacementStart, endCellIndex);
+      : deriveTriggerPlacementFromCells(room.width, start, endCellIndex);
     if (selectedConnectionIndex === null) {
       if (!onCreateRoomWarpConnection || !connectionZoneTargetRoomName || connectionZoneSide !== "exit") return;
       const createdConnectionIndex = invokeHistoryAware(
@@ -6621,6 +6636,46 @@ function RoomTilemapEditor({
     endCanvasHistoryGroup();
   }
 
+  function handleCellKey(event: React.KeyboardEvent<HTMLButtonElement>, index: number): void {
+    if (readOnlyPreview || event.altKey || event.ctrlKey || event.metaKey) return;
+    const x = index % room.width;
+    const offsets: Record<string, number> = {
+      ArrowLeft: x > 0 ? -1 : 0,
+      ArrowRight: x < room.width - 1 ? 1 : 0,
+      ArrowUp: index >= room.width ? -room.width : 0,
+      ArrowDown: index + room.width < displayCells.length ? room.width : 0
+    };
+    if (Object.hasOwn(offsets, event.key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(
+        `[data-tile-index="${index + offsets[event.key]}"]`
+      )?.focus();
+      return;
+    }
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.repeat) return;
+    if (!isActiveRoom) onActivateRoom?.();
+    onSelectCanvasCell(room.id, index);
+    beginCanvasHistoryGroup();
+    if (connectionZonePlacementActive) finalizeConnectionZonePlacement(index, index);
+    else if (cameraZonePlacementActive) finalizeCameraZonePlacement(index, index);
+    else if (triggerPlacementActive && !canvasLayerLocks.triggers && !selectRoomEntityAtTile(canvasEntities, {
+      roomName: room.name, sceneType: room.sceneType, tileX: x, tileY: Math.floor(index / room.width),
+      visibleEntityKeys: canvasVisibleEntityKeys
+    })) {
+      const rect = deriveTriggerPlacementFromCells(room.width, index, index);
+      const created = invokeHistoryAware(onCreateTrigger, [{ ...rect, roomID: room.id }], canvasHistoryGroupID.current ?? undefined);
+      if (created) setSelectedEntityKeys([`trigger:${created}`]);
+    } else {
+      applyCanvasActions(index, null, event.shiftKey);
+    }
+    lastPaintCellIndex.current = null;
+    endCanvasHistoryGroup();
+  }
+
   function gridCellAriaLabel(index: number): string {
     const cellX = index % room.width;
     const cellY = Math.floor(index / room.width);
@@ -7043,6 +7098,10 @@ function RoomTilemapEditor({
                   selectedEditMode === "entities" && (actorCount > 0 || triggerCount > 0) ? "entity-mode" : ""
                 ].filter(Boolean).join(" ")}
                 key={`${room.id}-stage-tile-${index}`}
+                data-tile-index={index}
+                tabIndex={!readOnlyPreview && index === Math.min(keyboardCell, displayCells.length - 1) ? 0 : -1}
+                onFocus={() => setKeyboardCell(index)}
+                onKeyDown={event => handleCellKey(event, index)}
                 onPointerDown={(event) => handleGridPointerDown(event, index)}
                 onPointerEnter={(event) => handleGridPointerEnter(event, index)}
                 onPointerUp={(event) => handleGridPointerUp(event, index)}
@@ -7337,6 +7396,7 @@ function PrefabAuthoringNote({ prefab }: { prefab: ProjectPrefabRecord }): React
 }
 
 export function RoomsWorkspace({
+  projectSceneListRequested, onProjectSceneListOpened,
   getEventsPresentation, onCreateLogicVariable, onUpdateLogicValue, onRemoveLogicValue,
   projectData,
   presentation,
@@ -7524,6 +7584,13 @@ export function RoomsWorkspace({
   useWorkspaceChangeEffect(() => { setSelectedArrivalID(null); setTestArrivalID(""); }, [focusedSceneEditorRoomID]);
   const [logicSelection, setLogicSelection] = useWorkspaceState<LogicSelection | null>("rooms.logicSelection", null);
   useWorkspaceChangeEffect(() => { setLogicSelection(null); setNavigatorTab("project"); }, [projectPath]);
+  useLayoutEffect(() => {
+    if (!projectSceneListRequested) return;
+    setNavigatorTab("project");
+    setRailExpanded(current => ({ ...current, project: true }));
+    setFocusedSceneEditorRoomID(null);
+    onProjectSceneListOpened?.();
+  }, [projectSceneListRequested, onProjectSceneListOpened]);
   const [inspectorTabByContext, setInspectorTabByContext] = useWorkspaceState<Partial<Record<RoomInspectorContextKind, RoomInspectorTabID>>>("rooms.inspectorTabByContext", {});
   const appliedFocusRequestKey = useWorkspaceRef<string | null>("rooms.appliedFocusRequestKey", null);
   const appliedEventFocusRequestID = useWorkspaceRef<number | null>("rooms.appliedEventFocusRequestID", null);
@@ -8344,6 +8411,7 @@ export function RoomsWorkspace({
     y: activeSelectedCanvasCell?.roomID === activeRoom.id ? Math.floor(activeSelectedCanvasCell.cellIndex / activeRoom.width) : 1
   } : null;
   const projectTreeName = projectDisplayName(projectPath);
+  const sceneCountLabel = (count: number) => ui(count === 1 ? "{0} cena" : "{0} cenas", { 0: count });
   const sceneOrganization = deriveEditorSceneOrganization(
     presentation.rooms,
     projectData?.editorState
@@ -8893,7 +8961,7 @@ export function RoomsWorkspace({
       sceneGroupSceneIDs: selectedIDs,
       defaultName: "Novo grupo",
       fieldLabel: "Nome do grupo",
-      title: selectedIDs.length > 0 ? `Agrupar ${selectedIDs.length} cenas` : "Novo grupo de cenas",
+      title: selectedIDs.length > 0 ? ui(selectedIDs.length === 1 ? "Agrupar 1 cena" : "Agrupar {0} cenas", { 0: selectedIDs.length }) : "Novo grupo de cenas",
       confirmLabel: selectedIDs.length > 0 ? "Agrupar cenas" : "Criar grupo"
     });
   }
@@ -9234,7 +9302,7 @@ export function RoomsWorkspace({
           }}
         >
           <summary
-            aria-label={ui("{0}, {1} cenas", { 0: group.name, 1: groupSceneIDs.length })}
+            aria-label={`${group.name}, ${sceneCountLabel(groupSceneIDs.length)}`}
             className="editor-tree-row scene-tree-group-row"
             onDragOver={(event) => {
               if (!draggedSceneID) return;
@@ -9253,7 +9321,7 @@ export function RoomsWorkspace({
             <Folder aria-hidden="true" className="editor-tree-icon folder" size={17} strokeWidth={2.2} />
             <span>
               <strong>{group.name}</strong>
-              <small>{groupSceneIDs.length} {ui(" cenas")}</small>
+              <small>{sceneCountLabel(groupSceneIDs.length)}</small>
             </span>
           </summary>
           <div className="editor-tree-children scene-tree-group-children">
@@ -9794,7 +9862,7 @@ export function RoomsWorkspace({
                   <Check aria-hidden="true" size={14} />
                 </button>
                 <button
-                  aria-label={selectedSceneIDs.size > 0 ? ui("Agrupar {0} cenas selecionadas", { 0: selectedSceneIDs.size }) : ui("Novo grupo de cenas")}
+                  aria-label={selectedSceneIDs.size > 0 ? ui(selectedSceneIDs.size === 1 ? "Agrupar 1 cena selecionada" : "Agrupar {0} cenas selecionadas", { 0: selectedSceneIDs.size }) : ui("Novo grupo de cenas")}
                   onClick={openCreateSceneGroupPrompt}
                   title={selectedSceneIDs.size > 0 ? ui("Criar grupo com as cenas selecionadas") : ui("Novo grupo de cenas")}
                   type="button"
@@ -9817,7 +9885,7 @@ export function RoomsWorkspace({
                 <Folder aria-hidden="true" className="editor-tree-icon folder" size={18} strokeWidth={2.4} />
                 <span>
                   <strong>{projectTreeName}</strong>
-                  <small>{presentation.summary.roomCount} {ui(" cenas")}</small>
+                  <small>{sceneCountLabel(presentation.summary.roomCount)}</small>
                 </span>
               </button>
               {railExpanded.project ? (
@@ -9841,10 +9909,10 @@ export function RoomsWorkspace({
                             moveSceneIntoGroup(draggedSceneID ?? "", null);
                           }}
                         >
-                          <summary aria-label={ui("Sem grupo, {0} cenas", { 0: ungroupedSceneIDs.length })} className="editor-tree-row scene-tree-group-row">
+                          <summary aria-label={`${ui("Sem grupo")}, ${sceneCountLabel(ungroupedSceneIDs.length)}`} className="editor-tree-row scene-tree-group-row">
                             <ChevronRight aria-hidden="true" className="editor-tree-chevron" size={16} strokeWidth={2.4} />
                             <Folder aria-hidden="true" className="editor-tree-icon folder" size={17} strokeWidth={2.2} />
-                            <span><strong>{ui("Sem grupo")}</strong><small>{ungroupedSceneIDs.length} {ui(" cenas")}</small></span>
+                            <span><strong>{ui("Sem grupo")}</strong><small>{sceneCountLabel(ungroupedSceneIDs.length)}</small></span>
                           </summary>
                           <div className="editor-tree-children scene-tree-group-children">
                             {ungroupedSceneIDs.map((sceneID) => {
@@ -10177,7 +10245,7 @@ export function RoomsWorkspace({
                           <span>{ui("Nova cena")}</span>
                           <small>{ui("Em branco")}</small>
                         </button>
-                        <EditorPopover label={ui("Modelos")} ariaLabel={ui("Modelos de cena")} closeOnAction>
+                        <EditorPopover label={ui("Modelos")} ariaLabel={ui("Modelos de cena")} closeOnAction topLayer>
                           {ROOM_PRESETS.map((preset) => <button key={preset.id} type="button"
                             onClick={() => createRoomFromPreset(preset.id)} title={ui(preset.description)}>{ui(preset.label)}</button>)}
                         </EditorPopover>
@@ -10747,7 +10815,12 @@ export function RoomsWorkspace({
               </div>
             </>
           ) : (
-            <p className="muted">{ui("Crie uma cena para abrir o editor visual.")}</p>
+            <div className="room-first-scene">
+              <p className="muted">{ui("Crie uma cena para abrir o editor visual.")}</p>
+              <button className="primary-button" onClick={() => createRoomFromEditor()} type="button">
+                <Plus size={16} aria-hidden="true" />{ui("Criar primeira cena")}
+              </button>
+            </div>
           )}
         </section>
 

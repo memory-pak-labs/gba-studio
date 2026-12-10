@@ -163,6 +163,21 @@
   display: none;
 }
 
+.workspace-focus-label {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  transform: translateX(-50%);
+  padding: 5px 9px;
+  border: 1px solid var(--studio-color-border-strong);
+  border-radius: var(--studio-radius-control);
+  background: var(--studio-color-surface-raised);
+  color: var(--studio-color-text-primary);
+  box-shadow: var(--studio-shadow-control);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .workspace-list .workspace.active:hover:not(:disabled) {
   color: var(--studio-color-on-accent);
 }
@@ -344,6 +359,7 @@
 }
 
 @media (max-width: 900px) {
+  .app-topbar:has(.workspace:focus-visible) > .workspace-focus-label { display: block; }
   .app-shell {
     grid-template-rows: 52px minmax(0, 1fr) auto;
   }
@@ -515,6 +531,7 @@
 }
 
 @media (max-width: 1350px) {
+  .native-macos-titlebar:has(.workspace:focus-visible) > .workspace-focus-label { display: block; }
   .native-macos-titlebar .workspace > span:not(.workspace-icon) {
     display: none;
   }

@@ -2696,8 +2696,11 @@ describe("RoomsWorkspace React smoke", () => {
       />
     );
 
-    await user.click(screen.getByLabelText("Modelos de cena"));
-    await user.click(screen.getByRole("button", { name: "Interior" }));
+    const models = screen.getByRole("button", { name: "Modelos de cena" });
+    await user.click(models);
+    const interior = screen.getByRole("button", { name: "Interior" });
+    expect(interior.closest("[popover]")).toHaveAttribute("id", models.getAttribute("popovertarget"));
+    await user.click(interior);
     await user.click(screen.getByRole("button", { name: "Criar cena" }));
 
     expect(onCreateRoom).toHaveBeenCalledWith(undefined, expect.any(String), "interior");
@@ -4910,6 +4913,14 @@ describe("RoomsWorkspace React smoke", () => {
     expect(actorButton).not.toBeNull();
     await user.click(actorButton!);
     expect(screen.queryByText("Atributos do ator")).not.toBeInTheDocument();
+    const cells = container.querySelectorAll<HTMLButtonElement>(".is-focused-scene-editor .room-stage-cell");
+    expect([...cells].filter(cell => cell.tabIndex === 0)).toHaveLength(1);
+    cells[0].focus();
+    await user.keyboard("{ArrowRight}{Enter}");
+    expect(cells[1]).toHaveFocus();
+    expect(handlers.onCreateActor).toHaveBeenCalledTimes(1);
+    await user.tab();
+    expect(document.activeElement).not.toHaveClass("room-stage-cell");
   });
 
   it("keeps the selected entity when switching to the selector move tool", async () => {

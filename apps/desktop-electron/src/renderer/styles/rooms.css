@@ -6948,6 +6948,19 @@ body.room-scene-map-card-dragging .room-stage-card-frame.is-dragging {
   padding: 12px;
 }
 
+.room-first-scene {
+  grid-area: 1 / 1 / -1 / -1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  align-self: stretch;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+}
+.room-first-scene p { margin: 0; }
+.room-first-scene button { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; }
+
 .room-entity-empty-state {
   background: var(--studio-color-surface-muted);
   border: 1px dashed var(--studio-color-border);
@@ -8034,6 +8047,12 @@ body.room-scene-map-card-dragging .room-stage-card-frame.is-dragging {
   left: 2px;
   right: auto;
   top: auto;
+}
+
+.room-stage-cell:focus-visible {
+  outline: 2px solid var(--studio-color-accent, #6d2bf1);
+  outline-offset: -2px;
+  z-index: 1;
 }
 
 .room-stage-cell.has-isometric-foreground::after {
@@ -11088,7 +11107,11 @@ body.room-scene-map-card-dragging .room-stage-card-frame.is-dragging {
 }
 
 .rooms-canvas-stage:not(.has-scene-actions) .room-editor-tool-rail.is-scene-map .room-editor-tool-rail-zoom strong {
+  flex: 0 0 auto;
+  height: auto;
   min-width: 42px;
+  overflow: visible;
+  position: static;
   width: auto;
 }
 
@@ -11124,6 +11147,7 @@ body.room-scene-map-card-dragging .room-stage-card-frame.is-dragging {
     flex-wrap: nowrap;
     overflow-x: auto;
     padding-inline: 36px;
+    scroll-padding-inline: 36px;
   }
 
   .rooms-canvas-stage:not(.has-scene-actions) .room-editor-tool-rail.is-scene-map .room-editor-tool-rail-actions {
