@@ -1,4 +1,5 @@
 import type { RoomScaleProfileID } from "../shared/roomScaleProfiles";
+import { writeExplorerRailCollapsed } from "../shared/workspaceExplorerRail";
 import { DialogueComposerDialog } from "./DialogueComposerDialog";
 import { createAuthoredDialogue, type AuthoredDialogue, type DialogueEventTarget } from "../shared/dialogueAuthoring";
 import { WorkspaceSessionScope, WorkspaceScrollMemory } from "./workspaceSessionState";
@@ -431,6 +432,7 @@ function App(): React.ReactElement {
   const [settingsPathValidation, setSettingsPathValidation] = useState<ValidateSettingsPathsResult | null>(null);
   const [settingsPathValidationRunning, setSettingsPathValidationRunning] = useState(false);
   const [selectedWorkspace, setSelectedWorkspace] = useState<WorkspaceName>("Arquivos");
+  const [projectSceneSearch, setProjectSceneSearch] = useState<string | null>(null);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [problemsOpen, setProblemsOpen] = useState(false);
   const [testingDiagnosticsOpen, setTestingDiagnosticsOpen] = useState(false);
@@ -3625,6 +3627,8 @@ function App(): React.ReactElement {
             />
           ) : selectedWorkspace === "Editor" ? (
             <RoomsWorkspace
+              requestedSceneSearch={projectSceneSearch}
+              onSceneSearchOpened={() => setProjectSceneSearch(null)}
               getEventsPresentation={getEventsPresentation}
               onCreateLogicVariable={createVariable}
               onUpdateLogicValue={updateLogicValue}
@@ -3875,7 +3879,12 @@ function App(): React.ReactElement {
             <SettingsWorkspace key={selectedWorkspace}
               cartridgeProject={session?.project ?? null}
               scope={selectedWorkspace === "Cenas" ? "scene" : selectedWorkspace === "Exportar" ? "export" : "global"}
-              title={selectedWorkspace === "Cenas" ? ui("Cenas") : selectedWorkspace === "Exportar" ? ui("Exportar") : ui("Ajustes")}
+              title={t(workspaceLabelKey(selectedWorkspace))}
+              onOpenProjectScenes={query => {
+                writeExplorerRailCollapsed("rooms-explorer", false);
+                setProjectSceneSearch(query);
+                setSelectedWorkspace("Editor");
+              }}
               onOpenPluginCatalog={selectedWorkspace === "Ajustes" ? () => setPluginCatalogOpen(true) : undefined}
               advancedTools={selectedWorkspace === "Exportar" && projectData ? (
                 <WorkspaceAdvancedTools

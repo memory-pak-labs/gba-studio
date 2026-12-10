@@ -394,9 +394,14 @@ describe("SettingsWorkspace React", () => {
     const user = userEvent.setup();
     const presentation = deriveSettingsWorkspacePresentation({ settings: {} });
 
-    render(<SettingsWorkspace scope="scene" title="Cenas" presentation={presentation} {...settingsHandlers()} />);
+    const openScenes = vi.fn();
+    render(<SettingsWorkspace scope="scene" onOpenProjectScenes={openScenes} presentation={presentation} {...settingsHandlers()} />);
 
-    expect(screen.getByRole("heading", { level: 3, name: "Cenas" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "Tipos de cena" })).toBeInTheDocument();
+    await user.type(screen.getByRole("searchbox"), "Praia");
+    await user.click(screen.getByRole("button", { name: "Abrir cenas do projeto" }));
+    expect(openScenes).toHaveBeenCalledWith("Praia");
+    await user.clear(screen.getByRole("searchbox"));
     expect(screen.getByRole("region", { name: "Editar Top-down" })).toBeInTheDocument();
     expect(screen.getByLabelText("Jogador padrão · Aventura / Top-down")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Seção de ajustes: Jogadores e fundos" }));
@@ -702,7 +707,7 @@ describe("SettingsWorkspace React", () => {
     const onUpdateSetting = vi.fn();
     const presentation = deriveSettingsWorkspacePresentation({ settings: { platformer: { gravity: 0.51, jumpButton: "Start" } } });
     render(<SettingsWorkspace scope="scene" presentation={presentation} {...settingsHandlers({ onUpdateSetting })} />);
-    const navigation = screen.getByLabelText("Seções de cenas");
+    const navigation = screen.getByLabelText("Seções de tipos de cena");
     const names = within(navigation).getAllByRole("button").map(button => button.getAttribute("aria-label")!);
     for (const name of names) {
       await user.click(screen.getByRole("button", { name }));
