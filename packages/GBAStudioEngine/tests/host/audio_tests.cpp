@@ -1454,18 +1454,21 @@ void test_prepared_mix_maps_match_the_scalar_path_through_pitch_and_gain_changes
     intervals[count++] = { 2u * 65536, previous };
     const gbs::PcmInterpolationMap map { gbs::pcm_interpolation_mix_key(15, 12, 15, 32, 20, true), intervals, count, 0 };
     gbs::PcmAsset sample { source, 2, 8363, true };
-    gbs::TrackerStep steps[4] {};
-    const uint8_t gains[] = { 32, 0, 32, 63 };
-    for (int i = 0; i < 4; ++i) {
+    const uint32_t rates[] = { 31536, 8363, 9363, 10363, 11363, 31536 };
+    const uint8_t gains[] = { 32, 32, 0, 32, 63, 32 };
+    gbs::TrackerStep steps[6] {};
+    // Begin aligned at the mixer rate, then return to that rate with a
+    // fractional position accumulated during playback at other rates.
+    for (int i = 0; i < 6; ++i) {
         steps[i] = { 1, 440, 3, 15, 2 };
         steps[i].sample_only = true; steps[i].sample_index = 0;
-        steps[i].sample_rate_hz = 8363 + i * 1000; steps[i].sample_gain = gains[i];
+        steps[i].sample_rate_hz = rates[i]; steps[i].sample_gain = gains[i];
         steps[i].pan = 20; steps[i].sample_linear_pan = true; steps[i].sample_continue = i != 0;
     }
-    const gbs::TrackerPattern pattern { steps, 4 };
+    const gbs::TrackerPattern pattern { steps, 6 };
     const uint8_t order[] = { 0 };
     const gbs::TrackerAsset song { &pattern, 1, order, 1, false, &sample, 1, true };
-    static int8_t expected[16][2][528];
+    static int8_t expected[20][2][528];
     for (int prepared = 0; prepared <= 1; ++prepared) {
         sample.interpolation_maps = prepared ? &map : nullptr; sample.interpolation_map_count = prepared ? 1 : 0;
         sample.interpolation_source_bytes = prepared ? 12u + static_cast<uint32_t>(count) * 8u : 0;
@@ -1477,7 +1480,7 @@ void test_prepared_mix_maps_match_the_scalar_path_through_pitch_and_gain_changes
         assert(gbs::is_valid_pcm_asset(sample));
         gbs::audio_init(); assert(gbs::set_audio_channel_volume(gbs::AudioChannel::Music, 12));
         assert(gbs::play_tracker_music(song));
-        for (int frame = 0; frame < 16; ++frame) {
+        for (int frame = 0; frame < 20; ++frame) {
             gbs::audio_update(); const int8_t* sides[] = { last_pcm_samples, last_pcm_right_samples };
             for (int side = 0; side < 2; ++side) for (int i = 0; i < 528; ++i) {
                 if (prepared) assert(sides[side][i] == expected[frame][side][i]); else expected[frame][side][i] = sides[side][i];
