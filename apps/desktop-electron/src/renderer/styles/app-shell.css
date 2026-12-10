@@ -174,7 +174,6 @@
   background: var(--studio-color-surface-raised);
   color: var(--studio-color-text-primary);
   box-shadow: var(--studio-shadow-control);
-  font-size: var(--studio-font-size-sm);
   white-space: nowrap;
   pointer-events: none;
 }
