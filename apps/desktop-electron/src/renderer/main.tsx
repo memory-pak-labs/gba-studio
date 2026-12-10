@@ -1696,7 +1696,7 @@ function App(): React.ReactElement {
       ?? currentRooms.find((room) => room.isActive)?.name
       ?? null;
     const promptedName = roomName === undefined
-      ? await prompt("Nome da nova room", uniqueDefaultRoomName(currentRooms.map((room) => room.name)))
+      ? await prompt(ui("Nome da cena"), uniqueDefaultRoomName(currentRooms.map((room) => room.name)))
       : roomName;
     if (promptedName === null) return;
     const trimmedName = promptedName.trim();
@@ -1725,7 +1725,9 @@ function App(): React.ReactElement {
     const nextData = setActiveRoomInProject(connectedData, newRoomID);
     if (nextData !== session.project.data) {
       updateProjectData(nextData);
-      notifySuccess(activeRoomName ? `Room criada e conectada: ${activeRoomName} -> ${trimmedName}.` : `Room criada: ${trimmedName}.`);
+      notifySuccess(activeRoomName && connectedData !== createdData
+        ? ui("Cena criada e conectada: {0} → {1}.", { 0: activeRoomName, 1: trimmedName })
+        : ui("Cena criada: {0}.", { 0: trimmedName }));
       return newRoomID;
     }
     setStatus(ui("Não foi possível criar a cena. Verifique o nome informado."));

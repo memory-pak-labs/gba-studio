@@ -8412,6 +8412,7 @@ export function RoomsWorkspace({
     y: activeSelectedCanvasCell?.roomID === activeRoom.id ? Math.floor(activeSelectedCanvasCell.cellIndex / activeRoom.width) : 1
   } : null;
   const projectTreeName = projectDisplayName(projectPath);
+  const sceneCountLabel = (count: number) => ui(count === 1 ? "{0} cena" : "{0} cenas", { 0: count });
   const sceneOrganization = deriveEditorSceneOrganization(
     presentation.rooms,
     projectData?.editorState
@@ -8961,7 +8962,7 @@ export function RoomsWorkspace({
       sceneGroupSceneIDs: selectedIDs,
       defaultName: "Novo grupo",
       fieldLabel: "Nome do grupo",
-      title: selectedIDs.length > 0 ? `Agrupar ${selectedIDs.length} cenas` : "Novo grupo de cenas",
+      title: selectedIDs.length > 0 ? ui(selectedIDs.length === 1 ? "Agrupar 1 cena" : "Agrupar {0} cenas", { 0: selectedIDs.length }) : "Novo grupo de cenas",
       confirmLabel: selectedIDs.length > 0 ? "Agrupar cenas" : "Criar grupo"
     });
   }
@@ -9302,7 +9303,7 @@ export function RoomsWorkspace({
           }}
         >
           <summary
-            aria-label={ui("{0}, {1} cenas", { 0: group.name, 1: groupSceneIDs.length })}
+            aria-label={`${group.name}, ${sceneCountLabel(groupSceneIDs.length)}`}
             className="editor-tree-row scene-tree-group-row"
             onDragOver={(event) => {
               if (!draggedSceneID) return;
@@ -9321,7 +9322,7 @@ export function RoomsWorkspace({
             <Folder aria-hidden="true" className="editor-tree-icon folder" size={17} strokeWidth={2.2} />
             <span>
               <strong>{group.name}</strong>
-              <small>{groupSceneIDs.length} {ui(" cenas")}</small>
+              <small>{sceneCountLabel(groupSceneIDs.length)}</small>
             </span>
           </summary>
           <div className="editor-tree-children scene-tree-group-children">
@@ -9862,7 +9863,7 @@ export function RoomsWorkspace({
                   <Check aria-hidden="true" size={14} />
                 </button>
                 <button
-                  aria-label={selectedSceneIDs.size > 0 ? ui("Agrupar {0} cenas selecionadas", { 0: selectedSceneIDs.size }) : ui("Novo grupo de cenas")}
+                  aria-label={selectedSceneIDs.size > 0 ? ui(selectedSceneIDs.size === 1 ? "Agrupar 1 cena selecionada" : "Agrupar {0} cenas selecionadas", { 0: selectedSceneIDs.size }) : ui("Novo grupo de cenas")}
                   onClick={openCreateSceneGroupPrompt}
                   title={selectedSceneIDs.size > 0 ? ui("Criar grupo com as cenas selecionadas") : ui("Novo grupo de cenas")}
                   type="button"
@@ -9885,7 +9886,7 @@ export function RoomsWorkspace({
                 <Folder aria-hidden="true" className="editor-tree-icon folder" size={18} strokeWidth={2.4} />
                 <span>
                   <strong>{projectTreeName}</strong>
-                  <small>{presentation.summary.roomCount} {ui(" cenas")}</small>
+                  <small>{sceneCountLabel(presentation.summary.roomCount)}</small>
                 </span>
               </button>
               {railExpanded.project ? (
@@ -9909,10 +9910,10 @@ export function RoomsWorkspace({
                             moveSceneIntoGroup(draggedSceneID ?? "", null);
                           }}
                         >
-                          <summary aria-label={ui("Sem grupo, {0} cenas", { 0: ungroupedSceneIDs.length })} className="editor-tree-row scene-tree-group-row">
+                          <summary aria-label={`${ui("Sem grupo")}, ${sceneCountLabel(ungroupedSceneIDs.length)}`} className="editor-tree-row scene-tree-group-row">
                             <ChevronRight aria-hidden="true" className="editor-tree-chevron" size={16} strokeWidth={2.4} />
                             <Folder aria-hidden="true" className="editor-tree-icon folder" size={17} strokeWidth={2.2} />
-                            <span><strong>{ui("Sem grupo")}</strong><small>{ungroupedSceneIDs.length} {ui(" cenas")}</small></span>
+                            <span><strong>{ui("Sem grupo")}</strong><small>{sceneCountLabel(ungroupedSceneIDs.length)}</small></span>
                           </summary>
                           <div className="editor-tree-children scene-tree-group-children">
                             {ungroupedSceneIDs.map((sceneID) => {

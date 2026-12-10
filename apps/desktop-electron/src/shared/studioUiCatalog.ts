@@ -1,5 +1,13 @@
 /** Application copy only. Tuple order: pt-BR, en-US, es-ES. Keep project data out of this catalog. */
 export const studioUiMessages: Record<string, readonly [string, string, string]> = {
+  "Cena criada: {0}.": ["Cena criada: {0}.", "Scene created: {0}.", "Escena creada: {0}."],
+  "Cena criada e conectada: {0} → {1}.": ["Cena criada e conectada: {0} → {1}.", "Scene created and connected: {0} → {1}.", "Escena creada y conectada: {0} → {1}."],
+  "Agrupar 1 cena": ["Agrupar 1 cena", "Group 1 scene", "Agrupar 1 escena"],
+  "Agrupar {0} cenas": ["Agrupar {0} cenas", "Group {0} scenes", "Agrupar {0} escenas"],
+  "Agrupar 1 cena selecionada": ["Agrupar 1 cena selecionada", "Group 1 selected scene", "Agrupar 1 escena seleccionada"],
+  "1 pendência": ["1 pendência", "1 issue", "1 incidencia"],
+  "1 pendência de referência": ["1 pendência de referência", "1 reference issue", "1 incidencia de referencia"],
+  "{0} pendências de referências": ["{0} pendências de referências", "{0} reference issues", "{0} incidencias de referencia"],
   "Criar primeira cena": ["Criar primeira cena", "Create first scene", "Crear primera escena"],
   "Abrir cenas do projeto": ["Abrir cenas do projeto", "Open project scenes", "Abrir escenas del proyecto"],
   "A ROM final fica ao lado do arquivo do projeto.": ["A ROM final fica ao lado do arquivo do projeto.", "The final ROM is saved next to the project file.", "La ROM final se guarda junto al archivo del proyecto."],
