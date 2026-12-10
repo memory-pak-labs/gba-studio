@@ -747,7 +747,10 @@ function SpriteFrameThumbnail({ frame, sourceURL, imageSize }: {
   frame: SpriteMetaspriteFramePresentation; sourceURL: string | null; imageSize: { width: number; height: number } | null;
 }): React.ReactElement {
   const ui = useStudioUiText();
-  return <span aria-hidden="true" className="sprite-composer-frame-thumbnail" style={{ aspectRatio: `${frame.width} / ${frame.height}` }}>
+  const backing = frame.tileCount === 0
+    ? metaspriteReferenceFrameStyle(frame, frame.frameIndex, sourceURL, imageSize)
+    : {};
+  return <span aria-hidden="true" className="sprite-composer-frame-thumbnail" style={{ aspectRatio: `${frame.width} / ${frame.height}`, ...backing }}>
     {sourceURL && imageSize ? frame.tiles.map((tile) => <span key={tile.tileIndex} className="sprite-frame-thumbnail-tile" style={{
       left: `${(spriteCanvasDefaultOriginX(frame.width) + tile.x) / frame.width * 100}%`,
       top: `${(frame.height - tile.y - tile.tileHeight) / frame.height * 100}%`,
@@ -778,8 +781,7 @@ function metaspriteCanvas(
   const hasSelectedTile = selectedTile.tileIndex >= 0;
   const selectedTileIndexSet = new Set(normalizeMetaspriteTileSelection(frame, selectedTileIndexes));
   const referenceFrameStyle = metaspriteReferenceFrameStyle(frame, frameIndex, sourceURL, imageSize);
-  const hasReferenceFrame = Object.keys(referenceFrameStyle).length > 0;
-  const shouldShowReferenceFrame = hasReferenceFrame && activeSpriteMode === "paint" && frame.tileCount === 0;
+  const shouldShowReferenceFrame = frame.tileCount === 0 && Boolean(referenceFrameStyle.backgroundImage);
   const stagePadding = 24;
   const boundedMaxWidth = containerSize
     ? Math.max(64, containerSize.width - stagePadding)
@@ -998,7 +1000,7 @@ function metaspriteCanvas(
         <span
           aria-hidden="true"
           className="sprite-metasprite-reference-frame"
-          style={referenceFrameStyle}
+          style={{ ...referenceFrameStyle, ...(activeSpriteMode !== "paint" ? { opacity: 1 } : {}) }}
         />
       ) : null}
       <button
@@ -2074,6 +2076,22 @@ export function SpritesWorkspace({
   const paletteImageKey = paletteSource?.kind === "reference" && paletteSource.referenceId
     ? `ref:${paletteSource.referenceId}`
     : resolvedActiveSheet?.name ?? "sheet";
+  const activeSheetName = resolvedActiveSheet?.name;
+  const activeSourceURL = resolvedActiveSheet
+    ? resolveSpriteAssetURL(projectPath, resolvedActiveSheet.source, resolvedActiveSheet.bundledDefaultAsset)
+    : null;
+
+  useEffect(() => {
+    if (!activeSheetName || !activeSourceURL) return;
+    const image = new Image();
+    if (isDesktopAssetURL(activeSourceURL)) image.crossOrigin = "anonymous";
+    image.onload = () => setSheetImageSizes(current => ({
+      ...current,
+      [activeSheetName]: { width: image.naturalWidth, height: image.naturalHeight }
+    }));
+    image.src = activeSourceURL;
+    return () => { image.onload = null; };
+  }, [activeSheetName, activeSourceURL]);
 
   useEffect(() => {
     setPaletteSourceKind("sheet");
@@ -2162,7 +2180,6 @@ export function SpritesWorkspace({
       selectedTile: activePreviewMetaspriteTile
     })
     : null;
-  const activeSourceURL = activeSheet ? resolveSpriteAssetURL(projectPath, activeSheet.source, activeSheet.bundledDefaultAsset) : null;
   const activeImageSize = activeSheet ? sheetImageSizes[activeSheet.name] ?? null : null;
   const canvasDisplayOptions: SpriteCanvasDisplayOptions = {
     showGrid: showSpriteGrid,
@@ -2351,7 +2368,17 @@ export function SpritesWorkspace({
           className={activeSpriteMode === "paint" ? "sprites-canvas-stage paint-mode" : "sprites-canvas-stage"}
           aria-label={ui("Canvas de sprites")}
         >
-          <header className="sprites-document-heading"><h2>{activeSheet ? spriteSheetLabel(activeSheet.name) : ui("Sprites")}</h2><p>{activeSheet?.name ?? ui("Selecione um sprite")}{activePreviewAnimation ? ui(" · {0} × {1} px", { 0: activePreviewAnimation.frameWidth, 1: activePreviewAnimation.frameHeight }) : ""}</p></header>
+          <header className="sprites-document-heading">
+            <h2>{activeSheet ? spriteSheetLabel(activeSheet.name) : ui("Sprites")}</h2>
+            <p>
+              {activeSheet?.name ?? ui("Selecione um sprite")}
+              {activeImageSize ? <> · {ui("Imagem")}{ui(" · {0} × {1} px", { 0: activeImageSize.width, 1: activeImageSize.height })}</> : null}
+              {activePreviewAnimation ? <> · {ui("Quadro")}{ui(" · {0} × {1} px", {
+                0: activePreviewMetaspriteFrame?.width ?? activePreviewAnimation.frameWidth,
+                1: activePreviewMetaspriteFrame?.height ?? activePreviewAnimation.frameHeight
+              })}</> : null}
+            </p>
+          </header>
           <WorkspaceContextToolbar
             className="sprites-tool-strip is-compact"
             aria-label={ui("Ferramentas do animador")}

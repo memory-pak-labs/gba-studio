@@ -167,6 +167,7 @@ export interface ImportAssetsRequest {
 
 export interface ImportedAssetFile {
   id: string;
+  imageSize?: { width: number; height: number };
   metadata?: Record<string, unknown>;
   name: string;
   relativePath: string;

@@ -206,6 +206,22 @@ describe("SpritesWorkspace React smoke", () => {
     expect(onImportSpriteSheets).toHaveBeenCalledTimes(1);
   });
 
+  it("exibe a arte do quadro importado sem exigir tiles pintados", () => {
+    const presentation = deriveSpritesWorkspacePresentation({
+      assets: [{ id: "sprite", name: "hero.png", kind: "Sprite", metadata: { source: "Assets/sprites/hero.png" } }],
+      animations: [{ id: "idle", name: "idle_down", spriteSheet: "hero.png", frameWidth: 48, frameHeight: 16, frameCount: 1 }]
+    });
+    const { container } = render(<SpritesWorkspace presentation={presentation} projectPath="/qa/demo.gba-project" {...spritesWorkspaceHandlers()} />);
+
+    const image = screen.getByAltText("Sprite sheet hero.png");
+    Object.defineProperties(image, { naturalWidth: { value: 48 }, naturalHeight: { value: 16 } });
+    fireEvent.load(image);
+
+    expect(container.querySelector(".sprite-metasprite-reference-frame")).toHaveStyle({ opacity: "1" });
+    expect(container.querySelector(".sprite-composer-frame-thumbnail")?.getAttribute("style")).toContain("hero.png");
+    expect(container.querySelector(".sprites-document-heading")).toHaveTextContent("Quadro · 48 × 16 px");
+  });
+
   it("abre o menu contextual do ator e da animacao", () => {
     const onRenameSpriteSheet = vi.fn();
     const onDuplicateSpriteSheet = vi.fn();
