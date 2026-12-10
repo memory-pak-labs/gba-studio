@@ -3,6 +3,7 @@ import {
   deriveProjectHealthReport,
   type ProjectHealthOptions,
   type ProjectHealthReport,
+  type ProjectDiagnostic,
   type ProjectDiagnosticSeverity,
   type ProjectDiagnosticWorkspace
 } from "./projectHealth.js";
@@ -11,6 +12,7 @@ export type ProjectProblemWorkspace = ProjectDiagnosticWorkspace;
 export type ProjectProblemSeverity = ProjectDiagnosticSeverity;
 
 export interface ProjectProblem {
+  translationTarget?: ProjectDiagnostic["translationTarget"];
   id: string;
   code?: string;
   message: string;
@@ -45,6 +47,7 @@ export function projectProblemsFromHealthReport(report: ProjectHealthReport): Pr
       workspace: diagnostic.workspace,
       targetID: diagnostic.targetID,
       targetName: diagnostic.targetName,
+      translationTarget: diagnostic.translationTarget,
       targetField: diagnostic.targetField, sceneName: diagnostic.sceneName
     }))
     .sort((left, right) => (

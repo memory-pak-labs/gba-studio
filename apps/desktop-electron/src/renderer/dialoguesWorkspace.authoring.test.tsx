@@ -15,6 +15,21 @@ vi.mock("./offlineTranslator.js", () => ({
 describe("DialoguesWorkspace authoring modes", () => {
   afterEach(cleanup);
 
+  it.each(["text", "choices"] as const)("focuses the missing %s translation without editing the project", field => {
+    const update = vi.fn();
+    const presentation = deriveDialoguesWorkspacePresentation({
+      localization: { sourceLocale: "en", defaultLocale: "pt-BR", enabledLocales: ["en", "pt-BR", "es"] },
+      dialogues: [{ key: "arrival", text: "Enter?", choices: ["Yes"] }]
+    });
+    render(<StudioI18nProvider><DialoguesWorkspace presentation={presentation} focusedDialogueKey="arrival"
+      focusRequestID={1} translationTarget={{ locale: "es", field }}
+      onUpdateDialogue={update} onExportDialogue={vi.fn()} onOpenDialogueEvent={vi.fn()}
+    /></StudioI18nProvider>);
+    expect(screen.getByLabelText("Idioma de arrival")).toHaveValue("es");
+    expect(screen.getByLabelText(field === "text" ? "Tradução de arrival" : "Tradução das escolhas de arrival")).toHaveFocus();
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it("offers creation directly in an empty dialogue library", async () => {
     const create = vi.fn(async () => "new_dialogue");
     render(<StudioI18nProvider><DialoguesWorkspace

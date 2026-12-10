@@ -9,6 +9,7 @@ import {
   filterDialoguesWorkspaceDialogues
 } from "../shared/dialoguesWorkspace";
 import type {
+  DialogueTranslationTarget,
   DialoguesWorkspaceDialogue,
   DialoguesWorkspacePresentation,
   DialoguesWorkspaceStatusFilter,
@@ -32,6 +33,7 @@ interface DialoguesWorkspaceProps {
   projectData?: GBAProjectData;
   projectPath?: string;
   focusedDialogueKey?: string | null;
+  translationTarget?: DialogueTranslationTarget;
   focusRequestID?: number | null;
   onCreateDialogue?(): Promise<string | null>;
   onEditDialogue?(key: string, sceneID?: string): void;
@@ -137,6 +139,7 @@ export function DialoguesWorkspace({
   projectData,
   projectPath,
   focusedDialogueKey,
+  translationTarget,
   focusRequestID,
   onCreateDialogue,
   onOpenDialogueEvent,
@@ -151,6 +154,8 @@ export function DialoguesWorkspace({
   const [characterFilter, setCharacterFilter] = useWorkspaceState("dialogues.characterFilter", "");
   const [selectedKey, setSelectedKey] = useWorkspaceState<string | null>("dialogues.selectedKey", null);
   const appliedFocusRequest = useWorkspaceRef<string | null>("dialogues.appliedFocusRequest", null);
+  const [requestedTranslation, setRequestedTranslation] = useState<(DialogueTranslationTarget & { key: string }) | null>(null);
+  const translationInput = useRef<HTMLTextAreaElement>(null);
   const [validationOpen, setValidationOpen] = useWorkspaceState("dialogues.validationOpen", false);
   const [authoringMode, setAuthoringMode] = useWorkspaceState<"review" | "translation">("dialogues.authoringMode", "review");
   const [translationBusyKey, setTranslationBusyKey] = useState<string | null>(null);
@@ -185,7 +190,17 @@ export function DialoguesWorkspace({
     setStatusFilter("all");
     setCharacterFilter("");
     setSelectedKey(dialogue.key);
-  }, [focusedDialogueKey, focusRequestID, presentation]);
+    if (translationTarget && presentation.localization.enabledLocales.includes(translationTarget.locale)) {
+      setAuthoringMode("translation");
+      setPreviewLocale(translationTarget.locale);
+      setRequestedTranslation({ ...translationTarget, key: dialogue.key });
+    } else {
+      setRequestedTranslation(null);
+    }
+  }, [focusedDialogueKey, focusRequestID, presentation, translationTarget]);
+  useEffect(() => {
+    if (requestedTranslation) translationInput.current?.focus();
+  }, [requestedTranslation]);
   const activeDialogue =
     visibleDialogues.find((dialogue) => dialogue.key === selectedKey) ??
     visibleDialogues[0] ?? null;
@@ -415,8 +430,15 @@ export function DialoguesWorkspace({
                 <span>{visibleDialogues.length} {ui(" diálogo(s) visível(is) · ")}{t("dialogues.translationComplete", { completion: presentation.summary.translationCompletion })}</span>
               </header>
               {translationError ? <p role="alert">{ui(translationError)}</p> : null}
-              {visibleDialogues.map((dialogue) => (
-                <details
+              {visibleDialogues.map((original) => {
+                const target = requestedTranslation?.key === original.key ? requestedTranslation : null;
+                const dialogue = target ? {
+                  ...original,
+                  translationLanguageCode: target.locale,
+                  translation: original.translations[target.locale] ?? "",
+                  choiceTranslations: original.choiceTranslationsByLocale[target.locale] ?? []
+                } : original;
+                return <details
                   className="dialogues-translation-row"
                   key={dialogue.key}
                   open={dialogue.key === activeDialogue?.key}
@@ -433,19 +455,23 @@ export function DialoguesWorkspace({
                     <label>
                       <span>{t("dialogues.field.translation")}</span>
                       <textarea
+                        ref={target?.field === "text" ? translationInput : undefined}
                         aria-label={ui("Tradução de {0}", { 0: dialogue.key })}
                         onChange={(event) => onUpdateDialogue(dialogue.key, { translationLanguageCode: dialogue.translationLanguageCode, translation: event.currentTarget.value })}
                         rows={3}
                         value={dialogue.translation}
                       />
                     </label>
-                    {dialogue.choices.length ? <label><span>{t("dialogues.field.choiceTranslations")}</span><textarea aria-label={ui("Tradução das escolhas de {0}", { 0: dialogue.key })} rows={3} value={choiceTranslationsText(dialogue)} onChange={event => onUpdateDialogue(dialogue.key, { translationLanguageCode: dialogue.translationLanguageCode, choiceTranslations: event.currentTarget.value.split("\n") })} /></label> : null}
+                    {dialogue.choices.length ? <label><span>{t("dialogues.field.choiceTranslations")}</span><textarea ref={target?.field === "choices" ? translationInput : undefined} aria-label={ui("Tradução das escolhas de {0}", { 0: dialogue.key })} rows={3} value={choiceTranslationsText(dialogue)} onChange={event => onUpdateDialogue(dialogue.key, { translationLanguageCode: dialogue.translationLanguageCode, choiceTranslations: event.currentTarget.value.split("\n") })} /></label> : null}
                     <div className="dialogues-translation-actions">
                       <label>
                         <span>{t("dialogues.field.translationLanguage")}</span>
                         <select
                           aria-label={ui("Idioma de {0}", { 0: dialogue.key })}
-                          onChange={(event) => onUpdateDialogue(dialogue.key, { translationLanguageCode: event.currentTarget.value })}
+                          onChange={(event) => {
+                            if (target) setRequestedTranslation(null);
+                            onUpdateDialogue(dialogue.key, { translationLanguageCode: event.currentTarget.value });
+                          }}
                           value={dialogue.translationLanguageCode}
                         >
                           {resolvedPresentation.localization.enabledLocales
@@ -465,8 +491,8 @@ export function DialoguesWorkspace({
                       </button>
                     </div>
                   </div>
-                </details>
-              ))}
+                </details>;
+              })}
             </section>
           ) : (
             <p className="muted">{t(presentation.dialogues.length ? "dialogues.noMatches" : "dialogues.noDialogues")}</p>
