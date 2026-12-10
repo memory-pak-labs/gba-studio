@@ -89,10 +89,11 @@ describe("project budget presentation", () => {
     });
     expect(presentation.compression).toEqual([]);
     expect(presentation.fragmentation).toEqual([]);
+    expect(presentation.sceneMetrics.find((metric) => metric.id === "obj_tiles")).toMatchObject({ used: 32 });
     expect(presentation.dma).toMatchObject({
-      estimatedBytes: 296,
+      estimatedBytes: 1_192,
       budgetBytes: 32_768,
-      percent: 1,
+      percent: 4,
       tone: "ok"
     });
   });
