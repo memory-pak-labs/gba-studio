@@ -366,10 +366,14 @@ export function DialoguesWorkspace({
   if (presentation.dialogues.length === 0) {
     return (
       <section aria-label={t("dialogues.workspaceAria")} className="dialogues-workspace dialogues-first-line">
-        <WorkspaceEmptyState title={t("dialogues.noDialogues")} description={ui("Crie a primeira fala para escrever o texto, adicionar escolhas e testar a prévia.")} icon={MessageSquare} />
-        {onCreateDialogue ? <button className="welcome-primary ui-button" type="button" onClick={() => void createDialogue()}>
-          <Plus aria-hidden="true" size={18} />{t("dialogues.actions.create")}
-        </button> : null}
+        <WorkspaceEmptyState
+          title={t("dialogues.noDialogues")}
+          description={ui("Crie a primeira fala para escrever o texto, adicionar escolhas e testar a prévia.")}
+          icon={MessageSquare}
+          action={onCreateDialogue ? <button className="welcome-primary ui-button" type="button" onClick={() => void createDialogue()}>
+            <Plus aria-hidden="true" size={18} />{t("dialogues.actions.create")}
+          </button> : null}
+        />
       </section>
     );
   }

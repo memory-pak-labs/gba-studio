@@ -3006,8 +3006,8 @@
 .dialogues-preview-details dd { margin: 0; overflow-wrap: anywhere; }
 .dialogues-review-layout .dialogues-validation-panel { max-height: 140px; overflow: auto; flex-shrink: 0; margin: 0; border-radius: 0; }
 .dialogues-review-content > .muted { padding: 24px; grid-column: 1 / -1; }
-.dialogues-first-line { display: flex; flex-direction: column; align-items: center; gap: var(--studio-space-3); padding: var(--studio-space-6); }
-.dialogues-first-line .workspace-empty { margin: 0; }
+.dialogues-first-line { align-items: center; padding: var(--studio-space-6); }
+.dialogues-first-line .workspace-empty { width: min(100%, 440px); min-height: 0; margin: 0; }
 @media (max-width: 1250px) {
   .dialogues-review-layout .dialogues-review-header { flex-wrap: wrap; padding: 14px 18px; gap: 10px; }
   .dialogues-review-layout .dialogues-speaker-chip { display: none; }

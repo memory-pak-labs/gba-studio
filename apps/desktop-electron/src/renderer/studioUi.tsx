@@ -24,6 +24,7 @@ export interface WorkspaceEmptyStateProps {
   hint?: string;
   kind?: WorkspaceEmptyKind;
   icon?: LucideIcon;
+  action?: React.ReactNode;
 }
 
 const defaultIcons: Record<WorkspaceEmptyKind, LucideIcon> = {
@@ -352,7 +353,8 @@ export function WorkspaceEmptyState({
   description,
   hint,
   kind = "empty",
-  icon
+  icon,
+  action
 }: WorkspaceEmptyStateProps): React.ReactElement {
   const ui = useStudioUiText();
   const Icon = icon ?? defaultIcons[kind];
@@ -372,6 +374,7 @@ export function WorkspaceEmptyState({
         <p>{ui(description)}</p>
         {hint ? <small className="workspace-empty-hint">{ui(hint)}</small> : null}
       </div>
+      {action}
     </div>
   );
 }
