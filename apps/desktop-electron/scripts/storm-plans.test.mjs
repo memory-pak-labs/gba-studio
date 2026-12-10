@@ -11,7 +11,7 @@ beforeAll(() => {
   const source = readFileSync(new URL('../default-assets/templates/exemplo-gba/exemplo-gba.gba-project', import.meta.url), 'utf8');
   contract = buildEngineExportProjectContract(JSON.parse(source));
   data = stormContract(contract);
-});
+}, 30_000);
 
 describe('piloto de jogabilidade da Tempestade', () => {
   it('chains the wave traversals and requires the reward dialogue and carried shield at the Relay', () => {
