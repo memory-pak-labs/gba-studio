@@ -136,6 +136,27 @@
 .editor-popover > summary:focus-visible { outline: 2px solid var(--studio-color-accent); outline-offset: 2px; }
 .editor-popover[open] > summary, .editor-popover.is-active > summary { color: var(--studio-color-accent); border-color: var(--studio-color-accent); }
 .editor-popover-content { position: absolute; top: calc(100% + 5px); right: 0; z-index: 100; padding: 6px; min-width: 180px; max-width: min(70vw, 520px); border: 1px solid var(--studio-color-border); border-radius: 7px; background: var(--studio-color-surface); color: var(--studio-color-text-primary); box-shadow: var(--studio-shadow-sm); }
+.editor-popover:has(.editor-popover-top-layer:popover-open) > .editor-popover-trigger {
+  color: var(--studio-color-accent);
+  border-color: var(--studio-color-accent);
+}
+.editor-popover-top-layer {
+  position: fixed;
+  inset: auto;
+  position-area: block-end span-inline-end;
+  position-try-fallbacks: flip-inline, flip-block, flip-inline flip-block;
+  margin: 5px 0;
+  box-sizing: border-box;
+  max-height: 100%;
+  overflow: auto;
+  padding: 6px;
+  white-space: normal;
+}
+.editor-popover-top-layer:popover-open { display: grid; gap: 3px; }
+.room-editor-tool-rail.is-scene-map .editor-popover-top-layer > button {
+  justify-content: flex-start;
+  text-align: start;
+}
 .rooms-inspector-more .editor-popover-content { display: grid; gap: 3px; }
 .rooms-inspector-more .editor-popover-content button { width: 100%; justify-content: flex-start; text-align: left; }
 .rooms-editor-layout .room-editor-tool-rail .room-canvas-layer-toolbar {

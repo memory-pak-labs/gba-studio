@@ -10246,7 +10246,7 @@ export function RoomsWorkspace({
                           <span>{ui("Nova cena")}</span>
                           <small>{ui("Em branco")}</small>
                         </button>
-                        <EditorPopover label={ui("Modelos")} ariaLabel={ui("Modelos de cena")} closeOnAction>
+                        <EditorPopover label={ui("Modelos")} ariaLabel={ui("Modelos de cena")} closeOnAction topLayer>
                           {ROOM_PRESETS.map((preset) => <button key={preset.id} type="button"
                             onClick={() => createRoomFromPreset(preset.id)} title={ui(preset.description)}>{ui(preset.label)}</button>)}
                         </EditorPopover>

@@ -2696,8 +2696,11 @@ describe("RoomsWorkspace React smoke", () => {
       />
     );
 
-    await user.click(screen.getByLabelText("Modelos de cena"));
-    await user.click(screen.getByRole("button", { name: "Interior" }));
+    const models = screen.getByRole("button", { name: "Modelos de cena" });
+    await user.click(models);
+    const interior = screen.getByRole("button", { name: "Interior" });
+    expect(interior.closest("[popover]")).toHaveAttribute("id", models.getAttribute("popovertarget"));
+    await user.click(interior);
     await user.click(screen.getByRole("button", { name: "Criar cena" }));
 
     expect(onCreateRoom).toHaveBeenCalledWith(undefined, expect.any(String), "interior");
