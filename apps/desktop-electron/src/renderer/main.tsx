@@ -432,7 +432,7 @@ function App(): React.ReactElement {
   const [settingsPathValidation, setSettingsPathValidation] = useState<ValidateSettingsPathsResult | null>(null);
   const [settingsPathValidationRunning, setSettingsPathValidationRunning] = useState(false);
   const [selectedWorkspace, setSelectedWorkspace] = useState<WorkspaceName>("Arquivos");
-  const [projectSceneSearch, setProjectSceneSearch] = useState<string | null>(null);
+  const [projectSceneListRequested, setProjectSceneListRequested] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [problemsOpen, setProblemsOpen] = useState(false);
   const [testingDiagnosticsOpen, setTestingDiagnosticsOpen] = useState(false);
@@ -3629,8 +3629,8 @@ function App(): React.ReactElement {
             />
           ) : selectedWorkspace === "Editor" ? (
             <RoomsWorkspace
-              requestedSceneSearch={projectSceneSearch}
-              onSceneSearchOpened={() => setProjectSceneSearch(null)}
+              projectSceneListRequested={projectSceneListRequested}
+              onProjectSceneListOpened={() => setProjectSceneListRequested(false)}
               getEventsPresentation={getEventsPresentation}
               onCreateLogicVariable={createVariable}
               onUpdateLogicValue={updateLogicValue}
@@ -3882,9 +3882,9 @@ function App(): React.ReactElement {
               cartridgeProject={session?.project ?? null}
               scope={selectedWorkspace === "Cenas" ? "scene" : selectedWorkspace === "Exportar" ? "export" : "global"}
               title={t(workspaceLabelKey(selectedWorkspace))}
-              onOpenProjectScenes={query => {
+              onOpenProjectScenes={() => {
                 writeExplorerRailCollapsed("rooms-explorer", false);
-                setProjectSceneSearch(query);
+                setProjectSceneListRequested(true);
                 setSelectedWorkspace("Editor");
               }}
               onOpenPluginCatalog={selectedWorkspace === "Ajustes" ? () => setPluginCatalogOpen(true) : undefined}

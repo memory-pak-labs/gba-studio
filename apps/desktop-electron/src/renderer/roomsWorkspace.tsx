@@ -380,8 +380,8 @@ function invokeHistoryAware<Result>(
 }
 
 interface RoomsWorkspaceProps {
-  requestedSceneSearch?: string | null;
-  onSceneSearchOpened?(): void;
+  projectSceneListRequested?: boolean;
+  onProjectSceneListOpened?(): void;
   getEventsPresentation?(): EventsWorkspacePresentation | null;
   onCreateLogicVariable?(kind: ProjectVariableKind, valueType?: "number" | "text"): Promise<string | void> | string | void;
   onUpdateLogicValue?(name: string, kind: ProjectVariableKind, patch: LogicValuePatch): void;
@@ -7396,7 +7396,7 @@ function PrefabAuthoringNote({ prefab }: { prefab: ProjectPrefabRecord }): React
 }
 
 export function RoomsWorkspace({
-  requestedSceneSearch, onSceneSearchOpened,
+  projectSceneListRequested, onProjectSceneListOpened,
   getEventsPresentation, onCreateLogicVariable, onUpdateLogicValue, onRemoveLogicValue,
   projectData,
   presentation,
@@ -7585,13 +7585,12 @@ export function RoomsWorkspace({
   const [logicSelection, setLogicSelection] = useWorkspaceState<LogicSelection | null>("rooms.logicSelection", null);
   useWorkspaceChangeEffect(() => { setLogicSelection(null); setNavigatorTab("project"); }, [projectPath]);
   useLayoutEffect(() => {
-    if (requestedSceneSearch == null) return;
+    if (!projectSceneListRequested) return;
     setNavigatorTab("project");
     setRailExpanded(current => ({ ...current, project: true }));
     setFocusedSceneEditorRoomID(null);
-    setSceneSearchQuery(requestedSceneSearch);
-    onSceneSearchOpened?.();
-  }, [requestedSceneSearch, onSceneSearchOpened]);
+    onProjectSceneListOpened?.();
+  }, [projectSceneListRequested, onProjectSceneListOpened]);
   const [inspectorTabByContext, setInspectorTabByContext] = useWorkspaceState<Partial<Record<RoomInspectorContextKind, RoomInspectorTabID>>>("rooms.inspectorTabByContext", {});
   const appliedFocusRequestKey = useWorkspaceRef<string | null>("rooms.appliedFocusRequestKey", null);
   const appliedEventFocusRequestID = useWorkspaceRef<number | null>("rooms.appliedEventFocusRequestID", null);

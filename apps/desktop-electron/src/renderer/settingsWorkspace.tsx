@@ -122,7 +122,7 @@ interface SettingsWorkspaceProps {
   onGenerateRom?(): void;
   webExport?: WebExportAction;
   generatedRomPath?: string;
-  onOpenProjectScenes?(query: string): void;
+  onOpenProjectScenes?(): void;
   generateRomDisabled?: boolean;
   romRunning?: boolean;
   onPlayProject?(): void;
@@ -1634,7 +1634,7 @@ export function SettingsWorkspace({
             <span>{isGlobalWorkspace ? ui("{0} seções", { 0: visibleSections.length + DEVICE_SETTINGS_SECTIONS.length + (hasPluginsSection ? 1 : 0) }) : isExportWorkspace ? ui("{0} seções", { 0: visibleSections.length + 1 }) : ui("{0} seções", { 0: visibleSections.length })}</span>
           </div>
           {isSceneWorkspace && onOpenProjectScenes ? (
-            <button className="open-project-scenes" type="button" onClick={() => onOpenProjectScenes(searchQuery.trim())}>
+            <button className="open-project-scenes" type="button" onClick={() => onOpenProjectScenes()}>
               <Folder size={16} aria-hidden="true" />{ui("Abrir cenas do projeto")}
             </button>
           ) : null}

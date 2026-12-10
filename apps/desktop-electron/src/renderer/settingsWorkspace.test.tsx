@@ -398,9 +398,9 @@ describe("SettingsWorkspace React", () => {
     render(<SettingsWorkspace scope="scene" onOpenProjectScenes={openScenes} presentation={presentation} {...settingsHandlers()} />);
 
     expect(screen.getByRole("heading", { level: 3, name: "Tipos de cena" })).toBeInTheDocument();
-    await user.type(screen.getByRole("searchbox"), "Praia");
+    await user.type(screen.getByRole("searchbox"), "Plataforma");
     await user.click(screen.getByRole("button", { name: "Abrir cenas do projeto" }));
-    expect(openScenes).toHaveBeenCalledWith("Praia");
+    expect(openScenes).toHaveBeenCalledExactlyOnceWith();
     await user.clear(screen.getByRole("searchbox"));
     expect(screen.getByRole("region", { name: "Editar Top-down" })).toBeInTheDocument();
     expect(screen.getByLabelText("Jogador padrão · Aventura / Top-down")).toBeInTheDocument();
