@@ -2090,9 +2090,9 @@ describe("Preview Runtime", () => {
       animationFrame: {
         animationID: "animation-player-idle-down",
         animationName: "idle_down",
-        frameHeight: 16,
+        frameHeight: 64,
         frameIndex: 0,
-        frameWidth: 16,
+        frameWidth: 32,
         sourceSheets: ["player_topdown_4dir.png"],
         spriteSheet: "player_topdown_4dir.png",
         tileCount: 1
@@ -2502,8 +2502,8 @@ describe("Preview Runtime", () => {
         animationName: "idle_down",
         animationFrame: expect.objectContaining({
           animationName: "idle_down",
-          frameHeight: 16,
-          frameWidth: 16,
+          frameHeight: 64,
+          frameWidth: 32,
           tileCount: 1
         })
       }),
