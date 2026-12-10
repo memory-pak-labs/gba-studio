@@ -6,6 +6,7 @@ export interface TemplateSpriteAnimationSpec {
   loops: boolean;
   frameCount: number;
   sourceFrameIndexes?: number[];
+  flipX?: boolean;
 }
 
 export function bundledTemplateSpriteAsset(
@@ -61,7 +62,7 @@ export function horizontalTemplateSpriteAnimations(
           paletteIndex: 0,
           objPalette: "OBP0",
           priority: false,
-          flipX: false,
+          flipX: spec.flipX ?? false,
           flipY: false
         }]
       };

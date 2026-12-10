@@ -11,6 +11,8 @@ import { writeEngineSchemaExport } from "./engineProjectExport.js";
 import { writeAuthorStressFixtureAssets } from "./authorStressFixtureAssets.js";
 import { copyCurrentTechnicalAsset, currentTechnicalAssetSourcePath } from "./currentTechnicalAssets.js";
 import { buildAuthorStressProject } from "../shared/authorStressProject.js";
+import { summarizeGBAProject } from "../shared/projectFile.js";
+import { openProjectFile, saveProjectFileAtomically } from "./projectPersistence.js";
 
 const temporaryRoots: string[] = [];
 const appRoot = process.cwd();
@@ -39,12 +41,13 @@ const fixtureAssets = [
 async function materializeProject(projectRoot: string): Promise<string> {
   const projectPath = path.join(projectRoot, "observatorio_de_bruma_stress.gba-project");
   await mkdir(projectRoot, { recursive: true });
-  await writeFile(projectPath, JSON.stringify({ schemaVersion: 1, data: buildAuthorStressProject() }, null, 2), "utf8");
   await Promise.all(fixtureAssets.map(async (relativePath) => {
     const destination = path.join(projectRoot, "Assets", relativePath);
     await copyCurrentTechnicalAsset({ appRoot, relativePath, destinationPath: destination });
   }));
   await writeAuthorStressFixtureAssets(projectRoot);
+  const data = buildAuthorStressProject();
+  await saveProjectFileAtomically(projectPath, { data, summary: summarizeGBAProject(data) }, { appPath: appRoot });
   return projectPath;
 }
 
@@ -79,7 +82,10 @@ describe("ROM do projeto autoral de stress", () => {
         .not.toBe(createHash("sha256").update(fixtureTileset).digest("hex"));
       expect(createHash("sha256").update(stagedPlayer).digest("hex"))
         .not.toBe(createHash("sha256").update(fixturePlayer).digest("hex"));
-      const prepared = prepareEngineProjectExport(buildAuthorStressProject(), {
+      const opened = await openProjectFile(projectPath);
+      expect(opened.error).toBeUndefined();
+      expect(opened.project?.data.scenas).toHaveLength(6);
+      const prepared = prepareEngineProjectExport(opened.project!.data, {
         enginePackPath,
         enginePackVersion: "2.24.0"
       });

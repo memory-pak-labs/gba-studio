@@ -9,6 +9,8 @@ describe("projeto autoral de stress", () => {
     const rooms = Array.isArray(project.scenas) ? project.scenas : [];
     const actors = Array.isArray(project.actors) ? project.actors : [];
     const audio = Array.isArray(project.audioItems) ? project.audioItems : [];
+    const playerAnimations = (Array.isArray(project.animations) ? project.animations : [])
+      .filter(animation => animation.spriteSheet === "player_topdown_4dir.png");
     let runtime = createPreviewRuntime(project);
 
     for (let frame = 0; frame < 1_200; frame += 1) {
@@ -21,6 +23,8 @@ describe("projeto autoral de stress", () => {
     expect(rooms.reduce((total, room) => total + (room.tilemap?.length ?? 0), 0)).toBe(18_432);
     expect(actors).toHaveLength(577);
     expect(audio).toHaveLength(6);
+    expect(playerAnimations).toHaveLength(8);
+    expect(playerAnimations.every(animation => animation.frameWidth === 16 && animation.frameHeight === 16)).toBe(true);
     expect(runtime.currentRoom?.name).toBe("observatorio_01");
     expect(runtime.actors).toHaveLength(97);
   });
