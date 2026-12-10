@@ -41,6 +41,7 @@ import { hudPresetUsages, updateHudComponentGeometry } from "../shared/hudSceneA
 import { DialogueAppearanceInspector } from "./DialogueAppearanceInspector";
 import { DialogueScenePreview } from "./DialogueScenePreview";
 import { cloneElement, Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useModalFocus } from "./useModalFocus";
 import {
   AlertTriangle,
   Box,
@@ -4394,6 +4395,9 @@ function EditorExplorerContextMenu({
 }
 
 function RoomNamePromptDialog({ state, onCancel, onConfirm }: RoomNamePromptDialogProps): React.ReactElement {
+  const surface = useRef<HTMLFormElement>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
+  useModalFocus(surface, nameInput);
   const ui = useStudioUiText();
   const [name, setName] = useState(state.defaultName);
   const [sceneType, setSceneType] = useState("topdown");
@@ -4425,6 +4429,14 @@ function RoomNamePromptDialog({ state, onCancel, onConfirm }: RoomNamePromptDial
         aria-label={ui(state.title)}
         aria-modal="true"
         className="room-name-prompt"
+        ref={surface}
+        onKeyDown={event => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            onCancel();
+          }
+        }}
         onMouseDown={(event) => event.stopPropagation()}
         onSubmit={handleSubmit}
         role="dialog"
@@ -4439,7 +4451,7 @@ function RoomNamePromptDialog({ state, onCancel, onConfirm }: RoomNamePromptDial
           <span>{state.fieldLabel ?? ui("Nome da cena")}</span>
           <input
             aria-label={state.fieldLabel ?? ui("Nome da cena")}
-            autoFocus
+            ref={nameInput}
             onChange={(event) => setName(event.currentTarget.value)}
             value={name}
           />
