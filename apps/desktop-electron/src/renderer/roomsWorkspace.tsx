@@ -10815,7 +10815,12 @@ export function RoomsWorkspace({
               </div>
             </>
           ) : (
-            <p className="muted">{ui("Crie uma cena para abrir o editor visual.")}</p>
+            <div className="room-first-scene">
+              <p className="muted">{ui("Crie uma cena para abrir o editor visual.")}</p>
+              <button className="primary-button" onClick={() => createRoomFromEditor()} type="button">
+                <Plus size={16} aria-hidden="true" />{ui("Criar primeira cena")}
+              </button>
+            </div>
           )}
         </section>
 

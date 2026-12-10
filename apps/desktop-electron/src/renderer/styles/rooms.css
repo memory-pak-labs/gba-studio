@@ -6948,6 +6948,19 @@ body.room-scene-map-card-dragging .room-stage-card-frame.is-dragging {
   padding: 12px;
 }
 
+.room-first-scene {
+  grid-area: 1 / 1 / -1 / -1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  align-self: stretch;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+}
+.room-first-scene p { margin: 0; }
+.room-first-scene button { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; }
+
 .room-entity-empty-state {
   background: var(--studio-color-surface-muted);
   border: 1px dashed var(--studio-color-border);

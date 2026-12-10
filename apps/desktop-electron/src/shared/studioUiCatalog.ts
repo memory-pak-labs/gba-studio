@@ -1,5 +1,6 @@
 /** Application copy only. Tuple order: pt-BR, en-US, es-ES. Keep project data out of this catalog. */
 export const studioUiMessages: Record<string, readonly [string, string, string]> = {
+  "Criar primeira cena": ["Criar primeira cena", "Create first scene", "Crear primera escena"],
   "Abrir cenas do projeto": ["Abrir cenas do projeto", "Open project scenes", "Abrir escenas del proyecto"],
   "A ROM final fica ao lado do arquivo do projeto.": ["A ROM final fica ao lado do arquivo do projeto.", "The final ROM is saved next to the project file.", "La ROM final se guarda junto al archivo del proyecto."],
   "Pasta de compilação": ["Pasta de compilação", "Build folder", "Carpeta de compilación"],
