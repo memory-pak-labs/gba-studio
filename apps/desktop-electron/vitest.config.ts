@@ -45,7 +45,6 @@ export default defineConfig({
         test: {
           name: "project-integration",
           include: projectFixtureTests,
-          hookTimeout: 30_000,
           pool: "threads",
           maxWorkers: 1,
           fileParallelism: false,
