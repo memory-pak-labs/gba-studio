@@ -107,7 +107,7 @@ async function hashEngineDependency(hash: ReturnType<typeof createHash>, depende
 
 export async function buildEngineCacheFingerprint(options: EngineBuildCacheFingerprintOptions): Promise<string> {
   const hash = createHash("sha256");
-  hash.update("export-snapshot-v2\0");
+  hash.update("export-snapshot-v3\0");
   hash.update(stableJson(options.contract));
   hash.update("\0audio\0");
   hash.update(stableJson(options.audio ?? null));

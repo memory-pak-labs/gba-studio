@@ -22,6 +22,7 @@ import { touchDiskCacheEntry } from "./diskCacheRetention.js";
 import { resolveEngineToolInvocation as toolInvocation } from "./engineToolInvocation.js";
 import { writeSceneVideoBudgetReport } from "./sceneVideoBudgetExport.js";
 import type { AssetPackVideoBudgetReport } from "../shared/assetPackVideoBudget.js";
+import { isAssetcCompatiblePng, withImportedPng } from "./assetImageImport.js";
 
 const execFileAsync = promisify(execFile);
 // Cold exports of the complete showcase can exceed five minutes while assetc
@@ -124,18 +125,37 @@ async function resolveGeneratedAssetSource(projectPath: string, asset: EnginePro
   return sourceFile;
 }
 
-async function copyGeneratedAsset(destination: string, projectPath: string, asset: EngineProjectExportAsset): Promise<string> {
+async function protectAssetSource(source: string, destination: string, message: string): Promise<void> {
+  const target = await stat(destination).catch(error => { if (error.code === "ENOENT") return null; throw error; });
+  if (!target) return;
+  const original = await stat(source);
+  if (original.dev === target.dev && original.ino === target.ino) throw new Error(message);
+}
+
+function imageExportDestinationError(asset: EngineProjectExportAsset): string {
+  return `Escolha uma pasta de exportação diferente do original da imagem "${asset.name}".`;
+}
+
+async function copyGeneratedAsset(
+  destination: string,
+  projectPath: string,
+  asset: EngineProjectExportAsset,
+  usedByAssetcAsPng = false
+): Promise<string> {
   const sourceFile = await resolveGeneratedAssetSource(projectPath, asset);
   const destinationFile = safeDestinationPath(destination, asset.output);
   await mkdir(path.dirname(destinationFile), { recursive: true });
   if (asset.wavEdit) {
-    const sourceInfo = await stat(sourceFile);
-    const destinationInfo = await stat(destinationFile).catch(error => { if (error.code === "ENOENT") return null; throw error; });
-    if (destinationInfo && sourceInfo.dev === destinationInfo.dev && sourceInfo.ino === destinationInfo.ino) {
-      throw new Error("Exporte o WAV editado para uma pasta diferente do original.");
-    }
+    await protectAssetSource(sourceFile, destinationFile, "Exporte o WAV editado para uma pasta diferente do original.");
   }
   const bytes = await readFile(sourceFile);
+  if (usedByAssetcAsPng && !isAssetcCompatiblePng(bytes)) {
+    await protectAssetSource(sourceFile, destinationFile, imageExportDestinationError(asset));
+    await withImportedPng(sourceFile, async png => {
+      await writeFileIfChanged(destinationFile, await readFile(png));
+    }, asset.name);
+    return destinationFile;
+  }
   if (asset.trackerModule && createHash("sha256").update(bytes).digest("hex") !== asset.trackerModule.trackerModule.sourceSha256) {
     throw new Error("A fonte do módulo foi alterada fora do editor. Importe uma nova cópia antes de exportar.");
   }
@@ -194,7 +214,19 @@ function cacheSnapshotCanBeCopied(destination: string, snapshotPath: string): bo
   return relative.startsWith("..") || path.isAbsolute(relative);
 }
 
-async function copyCachedExport(source: string, destination: string): Promise<void> {
+async function copyCachedExport(
+  source: string,
+  destination: string,
+  projectPath: string,
+  images: readonly EngineProjectExportAsset[]
+): Promise<void> {
+  for (const asset of images) {
+    const output = safeDestinationPath(destination, asset.output);
+    if (await pathExists(output)) {
+      const input = await resolveGeneratedAssetSource(projectPath, asset);
+      await protectAssetSource(input, output, imageExportDestinationError(asset));
+    }
+  }
   await mkdir(destination, { recursive: true });
   await copyTreeIfChanged(source, destination);
 }
@@ -285,6 +317,8 @@ async function writeLockedEngineSchemaExport(options: WriteEngineSchemaExportOpt
   const contract = options.cacheEnabled === false
     ? {...options.prepared.contract, build: {...options.prepared.contract.build, incremental_cache: false}}
     : options.prepared.contract;
+  const pngInputs = new Set(contract.asset_pack?.assets.map(asset => asset.png));
+  const exportImages = options.prepared.assets.filter(asset => pngInputs.has(asset.output));
   const bundledSourcePaths = options.projectPath
     ? await Promise.all(options.prepared.assets.filter(asset => asset.bundledDefaultAsset)
       .map(asset => resolveGeneratedAssetSource(options.projectPath as string, asset)))
@@ -320,6 +354,7 @@ async function writeLockedEngineSchemaExport(options: WriteEngineSchemaExportOpt
 
   if (
     cachePaths
+    && options.projectPath
     && fingerprint
     && matchingCache
     && matchingCache.files
@@ -332,7 +367,7 @@ async function writeLockedEngineSchemaExport(options: WriteEngineSchemaExportOpt
     )
     && await snapshotIntegrityMatches(cachePaths.snapshotPath, matchingCache.files)
   ) {
-    await copyCachedExport(cachePaths.snapshotPath, options.destination);
+    await copyCachedExport(cachePaths.snapshotPath, options.destination, options.projectPath, exportImages);
     await touchDiskCacheEntry(cachePaths.snapshotPath);
     if (fingerprintOptions && await buildEngineCacheFingerprint(fingerprintOptions) !== fingerprint) {
       throw new Error("Assets ou Engine Pack mudaram durante a exportação. Execute Play novamente.");
@@ -365,7 +400,7 @@ async function writeLockedEngineSchemaExport(options: WriteEngineSchemaExportOpt
       cacheSnapshotCanBeCopied(options.destination, previousSnapshot)
       && await snapshotIntegrityMatches(previousSnapshot, latestCache.files)
     ) {
-      await copyCachedExport(previousSnapshot, options.destination);
+      await copyCachedExport(previousSnapshot, options.destination, options.projectPath, exportImages);
     } else {
       // Without a trusted report assetc must regenerate, even if headers exist.
       await rm(path.join(options.destination, "asset_pack_report.json"), { force: true });
@@ -388,7 +423,7 @@ async function writeLockedEngineSchemaExport(options: WriteEngineSchemaExportOpt
     // Generic project assets can share an output path with an audio source.
     // Stage audio last so a raw copy cannot overwrite a processed WAV/module.
     for (const asset of [...options.prepared.assets, ...(options.prepared.audioPack?.sourceCopies ?? [])]) {
-      await copyGeneratedAsset(options.destination, options.projectPath, asset);
+      await copyGeneratedAsset(options.destination, options.projectPath, asset, pngInputs.has(asset.output));
     }
   }
 
@@ -441,7 +476,7 @@ async function writeLockedEngineSchemaExport(options: WriteEngineSchemaExportOpt
     && cacheSnapshotCanBeCopied(options.destination, cachePaths.snapshotPath)
   ) {
     await mkdir(cachePaths.snapshotPath, { recursive: true });
-    await copyCachedExport(options.destination, cachePaths.snapshotPath);
+    await copyCachedExport(options.destination, cachePaths.snapshotPath, options.projectPath, exportImages);
     const manifest = {
       schema: 1,
       fingerprint,

@@ -33,9 +33,21 @@ with Image.open(BytesIO(data), formats=formats) as image:
         with Image.open(BytesIO(data), formats=("PNG",)) as verified:
             verified.load()
         destination.write_bytes(data)
+    elif image.format == "PNG" and image.mode == "P" and data[24] in (1, 2, 4, 8):
+        image.save(destination, format="PNG", bits=data[24])
     else:
         ImageOps.exif_transpose(image).convert("RGBA").save(destination, format="PNG")
 `;
+
+const pngSignature = Buffer.from("89504e470d0a1a0a", "hex");
+
+export function isAssetcCompatiblePng(bytes: Buffer): boolean {
+  if (bytes.length < 33 || !bytes.subarray(0, 8).equals(pngSignature)
+    || bytes.readUInt32BE(8) !== 13 || bytes.toString("ascii", 12, 16) !== "IHDR") return false;
+  const [depth, color, compression, filter, interlace] = bytes.subarray(24, 29);
+  return compression === 0 && filter === 0 && interlace === 0
+    && ((color === 3 && [1, 2, 4, 8].includes(depth)) || (color === 6 && depth === 8));
+}
 
 function importPython(): string {
   const bundled = process.resourcesPath && path.join(process.resourcesPath, "Runtime", "Python",
@@ -49,18 +61,25 @@ export function pngAssetFilename(filename: string): string {
   return extension.toLowerCase() === ".png" ? filename : `${path.parse(filename).name}.png`;
 }
 
-export async function withImportedPng<Result>(sourcePath: string, usePng: (pngPath: string) => Promise<Result>): Promise<Result> {
+export async function withImportedPng<Result>(
+  sourcePath: string,
+  usePng: (pngPath: string) => Promise<Result>,
+  filename = path.basename(sourcePath)
+): Promise<Result> {
   const directory = await mkdtemp(path.join(tmpdir(), "gbastudio-import-png-"));
   const pngPath = path.join(directory, "image.png");
   try {
     try {
       await execFileAsync(importPython(), ["-I", "-X", "utf8", "-c", normalizePng, sourcePath, pngPath], { windowsHide: true });
     } catch (error) {
-      const filename = path.basename(sourcePath);
       if (error instanceof Error && "code" in error && error.code === 2) {
         throw new Error(`A imagem "${filename}" é animada. Importe um quadro estático ou use a importação de animações GIF.`, { cause: error });
       }
-      throw new Error(`Não foi possível converter a imagem "${filename}" para PNG.`, { cause: error });
+      const stderr = error instanceof Error && "stderr" in error ? String(error.stderr) : "";
+      const reason = /ModuleNotFoundError.*PIL/.test(stderr)
+        ? "Conversor de imagens indisponível."
+        : "Formato de imagem não reconhecido ou arquivo danificado.";
+      throw new Error(`Não foi possível converter a imagem "${filename}" para PNG. ${reason}`, { cause: error });
     }
     return await usePng(pngPath);
   } finally {

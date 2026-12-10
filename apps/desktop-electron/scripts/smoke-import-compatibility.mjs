@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createServer as createViteServer } from "vite";
 import {
-  cdpSession, createElectronSmokeEnv, electronExecutablePath, prepareElectronSmokeLocale,
+  cdpSession, copySmokeProject, createElectronSmokeEnv, electronExecutablePath, prepareElectronSmokeLocale,
   terminateChild, wait, waitForRenderedText
 } from "./lib/electron-smoke-helpers.mjs";
 
@@ -246,22 +246,46 @@ try {
       { command: "play_sfx " + JSON.stringify(name) }, { command: "wait 95" }
     ]);
     game.events = [{ id: "qa_play", name: "qa_play", category: "Cena", roomName: "qa", command: steps[0].command, steps }];
-    const project = { data: game, summary: summarizeGBAProject(game) };
-    const exported = await evaluate(`window.gbaStudio.exportEngineProject(${JSON.stringify({
-      project, projectPath, destinationRoot: join(workspace, "Exportação")
-    })})`);
-    assert(exported.destination && !exported.error, exported.error);
-    const built = await evaluate(`window.gbaStudio.runEnginePackBuild(${JSON.stringify(exported.destination)})`);
-    await writeFile(join(evidence, "build.json"), JSON.stringify(built, null, 2));
-    assert.equal(built.exitCode, 0, built.error || built.stderr);
-    const rom = await readFile(built.summary.romPath);
+    async function buildRom(data, filename, output, buildLog) {
+      const project = { data, summary: summarizeGBAProject(data) };
+      const exported = await evaluate(`window.gbaStudio.exportEngineProject(${JSON.stringify({
+        project, projectPath: filename, destinationRoot: join(workspace, output)
+      })})`);
+      assert(exported.destination && !exported.error, exported.error);
+      const built = await evaluate(`window.gbaStudio.runEnginePackBuild(${JSON.stringify(exported.destination)})`);
+      await writeFile(join(evidence, buildLog), JSON.stringify(built, null, 2));
+      assert.equal(built.exitCode, 0, built.error || built.stderr);
+      return readFile(built.summary.romPath);
+    }
+    const rom = await buildRom(game, projectPath, "Exportação", "build.json");
     await writeFile(join(evidence, "importacao.gba"), rom);
     assert.deepEqual(await Promise.all(names.map(async name => hash(await readFile(input(name))))), before);
     const replay = await verifyCartridge(rom);
+
+    const legacyRoot = join(workspace, "Projeto legado");
+    const legacyPath = join(legacyRoot, "legado.gba-project");
+    await copySmokeProject(dirname(projectPath), legacyRoot);
+    const jpegName = background + ".jpg";
+    const jpegSource = "Assets/backgrounds/" + jpegName;
+    const legacy = updateRoomFieldsInProject(game, "qa-room", { backgroundAssetName: jpegName });
+    legacy.assets = legacy.assets.map(asset => asset.name === background + ".png"
+      ? { ...asset, name: jpegName, metadata: { ...asset.metadata, source: jpegSource } }
+      : asset);
+    const legacyImage = join(legacyRoot, jpegSource);
+    await writeFile(legacyImage, await readFile(input(jpegName)));
+    await saveProjectFileAtomically(legacyPath, { data: legacy, summary: summarizeGBAProject(legacy) }, { appPath: appRoot });
+    const projectBeforeBuild = await readFile(legacyPath);
+    const legacyRom = await buildRom(legacy, legacyPath, "Exportação legada", "build-legado.json");
+    assert.equal(hash(await readFile(legacyImage)), before[0]);
+    assert.deepEqual(await readFile(legacyPath), projectBeforeBuild);
+    const legacyReplay = await verifyCartridge(legacyRom);
+    console.log("JPEG já salvo no projeto exportou uma ROM válida; imagem original e projeto preservados.");
+
     const result = {
       platform: process.platform, packaged, originalFilesUnchanged: true, image: background + ".png",
       audio: expectedEffects, invalidImageReported: true, invalidAudioReported: true,
-      rom: { bytes: rom.length, sha256: hash(rom) }, mgba: replay
+      rom: { bytes: rom.length, sha256: hash(rom) }, mgba: replay,
+      legacy: { bytes: legacyRom.length, sha256: hash(legacyRom), originalsUnchanged: true, mgba: legacyReplay }
     };
     await writeFile(join(evidence, "results.json"), JSON.stringify(result, null, 2) + "\n");
     console.log(JSON.stringify(result));

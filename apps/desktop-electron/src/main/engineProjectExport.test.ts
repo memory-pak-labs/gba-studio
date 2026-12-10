@@ -1,9 +1,10 @@
-import { chmod, copyFile, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { chmod, copyFile, link, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { execFile } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { crc32, deflateSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
 import { writeEngineProjectExport, writeEngineSchemaExport } from "./engineProjectExport.js";
 import { engineBuildCachePaths } from "./engineBuildCache.js";
@@ -109,6 +110,36 @@ function exportableProject(overrides: GBAProjectData): GBAProjectData {
       }
     }
   };
+}
+
+function interlacedBackgroundPng(): Buffer {
+  function chunk(tag: string, payload: Buffer): Buffer {
+    const bytes = Buffer.alloc(payload.length + 12);
+    bytes.writeUInt32BE(payload.length);
+    bytes.write(tag, 4, "ascii");
+    payload.copy(bytes, 8);
+    bytes.writeUInt32BE(crc32(bytes.subarray(4, -4)), bytes.length - 4);
+    return bytes;
+  }
+  const width = 240;
+  const height = 160;
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 6, 0, 0, 1], 8);
+  const passes = [[0, 0, 8, 8], [4, 0, 8, 8], [0, 4, 4, 8], [2, 0, 4, 4], [0, 2, 2, 4], [1, 0, 2, 2], [0, 1, 1, 2]];
+  const rows: Buffer[] = [];
+  for (const [x, y, dx, dy] of passes) {
+    const row = Buffer.alloc(1 + 4 * Math.ceil((width - x) / dx));
+    row.fill(Buffer.from([240, 70, 30, 255]), 1);
+    for (let line = y; line < height; line += dy) rows.push(row);
+  }
+  return Buffer.concat([
+    Buffer.from("89504e470d0a1a0a", "hex"),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(Buffer.concat(rows))),
+    chunk("IEND", Buffer.alloc(0))
+  ]);
 }
 
 async function materializeFunctionalP0ProjectTree(
@@ -271,6 +302,60 @@ afterEach(async () => {
 });
 
 describe("Engine project export writer", () => {
+  it("exports a legacy interlaced PNG from a build copy and preserves the saved project", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "gbastudio-legacy-png-export-"));
+    temporaryRoots.push(root);
+    const projectPath = path.join(root, "Game.gba-project");
+    const name = "Fundo ação.png";
+    const relativeSource = "Assets/backgrounds/" + name;
+    const source = path.join(root, relativeSource);
+    const original = interlacedBackgroundPng();
+    const project = exportableProject({
+      scenas: [{ id: "room", name: "start", width: 30, height: 20, sceneType: "topdown", backgroundAssetName: name }],
+      assets: [{ id: "background", name, kind: "Background", metadata: { source: relativeSource } }]
+    });
+    const serializedProject = JSON.stringify({ schemaVersion: 1, data: project });
+    await mkdir(path.dirname(source), { recursive: true });
+    await writeFile(projectPath, serializedProject);
+    await writeFile(source, original);
+
+    const enginePackPath = path.resolve("../../packages/GBAStudioEngine");
+    const assetcPath = path.join(enginePackPath, "tools", "assetc", "assetc.py");
+    const { generated } = prepareEngineProjectExport(project, { enginePackPath, enginePackVersion: "2.24.0" });
+    expect(generated).toBeDefined();
+    const output = generated!.assets.find(asset => asset.source === relativeSource)!.output;
+    expect(generated!.contract.asset_pack?.assets).toContainEqual(expect.objectContaining({ png: output }));
+    const options = { projectPath, prepared: generated!, assetcPath, cacheEnabled: true };
+
+    const destination = path.join(root, "export");
+    const first = await writeEngineSchemaExport({ ...options, destination });
+    const converted = await readFile(path.join(destination, output));
+    expect(converted[28]).toBe(0);
+    expect(converted).not.toEqual(original);
+    expect(first.files).toContain(path.join(destination, "gbastudio_project.json"));
+    const second = await writeEngineSchemaExport({ ...options, destination: path.join(root, "export again") });
+    expect(second.cache?.hit).toBe(true);
+    await expect(readFile(path.join(second.destination, output))).resolves.toEqual(converted);
+    await expect(readFile(source)).resolves.toEqual(original);
+    await expect(readFile(projectPath, "utf8")).resolves.toBe(serializedProject);
+
+    const aliasDestination = path.join(root, "aliased export");
+    const alias = path.join(aliasDestination, output);
+    await mkdir(path.dirname(alias), { recursive: true });
+    await link(source, alias);
+    for (const cacheEnabled of [true, false]) {
+      await expect(writeEngineSchemaExport({ ...options, destination: aliasDestination, cacheEnabled }))
+        .rejects.toThrow(/pasta de exportação diferente do original/);
+    }
+    await expect(readFile(source)).resolves.toEqual(original);
+
+    const corrupt = Buffer.from("invalid image");
+    await writeFile(source, corrupt);
+    await expect(writeEngineSchemaExport({ ...options, destination: path.join(root, "bad export") }))
+      .rejects.toThrow(/Fundo ação\.png.*imagem|imagem.*Fundo ação\.png/i);
+    await expect(readFile(source)).resolves.toEqual(corrupt);
+  });
+
   it("writes export_project.json and delegates package generation to assetc", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "gbastudio-electron-schema-export-"));
     temporaryRoots.push(root);
