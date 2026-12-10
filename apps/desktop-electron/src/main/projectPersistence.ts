@@ -16,6 +16,7 @@ import {
 import { projectSlug } from "../shared/projectPaths.js";
 import { resolvePluginPathWithinRoot } from "../shared/pluginPathContainment.js";
 import { importGBStudioProject } from "./gbStudioProjectImport.js";
+import { DEFAULT_TOPDOWN_ATLAS_SHA256, DEFAULT_TOPDOWN_PLAYER_SPRITE, repairLegacyTopdownFrames } from "../shared/newProject.js";
 
 export interface SaveProjectFileOptions {
   appPath?: string;
@@ -229,6 +230,19 @@ async function stageProjectAssets(sourceProjectPath: string, destination: string
   if (await fileExists(sourceAssets)) await copy(ASSETS_FOLDER_NAME);
 }
 
+async function restoreBundledTopdownFrameSizes(projectPath: string, project: ParsedGBAProject): Promise<ParsedGBAProject> {
+  const data = repairLegacyTopdownFrames(project.data);
+  if (data === project.data || !Array.isArray(data.assets)) return project;
+  const asset = data.assets.find(asset => isRecord(asset) && asset.name === DEFAULT_TOPDOWN_PLAYER_SPRITE);
+  const metadata = isRecord(asset) && isRecord(asset.metadata) ? asset.metadata : null;
+  if (metadata?.bundledDefaultAsset !== "topdown-player-4dir" || typeof metadata.source !== "string") return project;
+  const source = await resolvePluginPathWithinRoot(path.dirname(path.resolve(projectPath)), metadata.source).catch(() => null);
+  if (!source) return project;
+  const bytes = await readFile(source).catch(() => null);
+  if (!bytes || createHash("sha256").update(bytes).digest("hex") !== DEFAULT_TOPDOWN_ATLAS_SHA256) return project;
+  return { ...project, data };
+}
+
 export async function openProjectFile(projectPath: string): Promise<OpenProjectResult> {
   try {
     if (path.extname(projectPath).toLowerCase() === ".gbsproj") {
@@ -251,17 +265,13 @@ export async function openProjectFile(projectPath: string): Promise<OpenProjectR
     }
     const contents = await readFile(projectPath, "utf8");
     const raw = JSON.parse(contents) as unknown;
-    if (isSplitProjectManifest(raw)) {
-      return {
-        canceled: false,
-        path: projectPath,
-        project: await readSplitProject(projectPath, raw)
-      };
-    }
+    const project = isSplitProjectManifest(raw)
+      ? await readSplitProject(projectPath, raw)
+      : parseGBAProjectFile(JSON.stringify(expandProjectTilemaps(raw as Record<string, unknown>)));
     return {
       canceled: false,
       path: projectPath,
-      project: parseGBAProjectFile(JSON.stringify(expandProjectTilemaps(raw as Record<string, unknown>)))
+      project: await restoreBundledTopdownFrameSizes(projectPath, project)
     };
   } catch (error) {
     return {
