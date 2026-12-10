@@ -525,6 +525,7 @@ function categoryLabel(kind: string, t: FilesTranslate): string {
   if (["sprite", "sprites", "ator"].includes(normalized)) return t("workspace.sprites");
   if (["font", "fonte"].includes(normalized)) return t("files.summary.fonts");
   if (["ui", "dialogo", "frame", "cursor"].includes(normalized)) return t("files.navigation.interface");
+  if (normalized === "portrait" || normalized === "retrato") return ui("Retrato");
   if (normalized === "audio") return t("workspace.audio");
   return kind;
 }
@@ -762,7 +763,7 @@ function groupFilesWorkspaceAssetsForRail(assets: FilesWorkspaceAsset[], t: File
 
     const extraGroup = extraGroups.get(categoryID) ?? {
       id: categoryID,
-      label: asset.kind,
+      label: categoryLabel(asset.kind, t),
       emptyLabel: t("files.group.emptyFiles"),
       icon: railGroupIcon(categoryID),
       assets: []

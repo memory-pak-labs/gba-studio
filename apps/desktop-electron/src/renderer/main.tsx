@@ -376,6 +376,7 @@ function App(): React.ReactElement {
   const { pushToast } = useStudioToast();
   const readyStatusRef = useRef(t("app.readyToOpen"));
   const workspaceListRef = useRef<HTMLElement | null>(null);
+  const [workspaceFocusLabel, setWorkspaceFocusLabel] = useState<{ text: string; x: number } | null>(null);
 
   const confirmDiscard = useCallback(async (): Promise<boolean> => {
     await finishInputRecordingRef.current();
@@ -3421,6 +3422,11 @@ function App(): React.ReactElement {
                 aria-label={t("shell.workspaceAria", { workspace: workspaceLabel })}
                 aria-current={selectedWorkspace === item ? "page" : undefined}
                 title={workspaceLabel}
+                onFocus={event => {
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  setWorkspaceFocusLabel({ text: workspaceLabel, x: rect.left + rect.width / 2 });
+                }}
+                onBlur={() => setWorkspaceFocusLabel(null)}
                 onClick={() => startTransition(() => {
                   setNavigationTrail(null);
                   if (item !== "Editor" && status.startsWith("Evento aberto no inspetor")) {
@@ -3437,6 +3443,9 @@ function App(): React.ReactElement {
             );
           })}
         </nav>
+        {workspaceFocusLabel ? <span aria-hidden="true" className="workspace-focus-label" style={{ left: workspaceFocusLabel.x }}>
+          {workspaceFocusLabel.text}
+        </span> : null}
 
         <div className="topbar-actions">
           <button

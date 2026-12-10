@@ -15571,22 +15571,22 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
     "Carga de exportación: {0}."
   ],
   "Paths com pendências": [
-    "Paths com pendências",
-    "Paths with a backsplies",
-    "Caminos con una espalda"
+    "Caminhos com pendências",
+    "Paths with issues",
+    "Rutas con incidencias"
   ],
   "Paths de Ajustes validados.": [
-    "Paths de Ajustes validados.",
-    "Paths of Validated Adjustments.",
-    "Caminos de Ajustes Validados."
+    "Caminhos verificados.",
+    "Paths verified.",
+    "Rutas verificadas."
   ],
   "Paths não verificados": [
-    "Paths não verificados",
+    "Caminhos ainda não verificados",
     "Paths not verified",
     "Caminos no verificados"
   ],
   "Paths validados": [
-    "Paths validados",
+    "Caminhos verificados",
     "Validated paths",
     "Vías validadas"
   ],
@@ -17823,7 +17823,7 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
     "Revisión de fondos y capas"
   ],
   "Revisar paths": [
-    "Revisar paths",
+    "Revisar caminhos",
     "Review paths",
     "Revisar rutas"
   ],
@@ -18978,7 +18978,7 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
     "hoja"
   ],
   "Sheet": [
-    "Sheet",
+    "Folha",
     "Sheet",
     "Hoja"
   ],
@@ -19288,7 +19288,7 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
     "El marcador de posición de Sprite {0} se limitó a marco {1} x {2} y cuatro fichas por bastidor para el actual tiempo de ejecución de GBA."
   ],
   "Sprite sheet {0}": [
-    "Sprite sheet {0}",
+    "Folha de sprites {0}",
     "Sprite sheet {0}",
     "Hoja de Sprite {0}"
   ],

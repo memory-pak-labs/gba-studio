@@ -213,7 +213,7 @@ describe("SpritesWorkspace React smoke", () => {
     });
     const { container } = render(<SpritesWorkspace presentation={presentation} projectPath="/qa/demo.gba-project" {...spritesWorkspaceHandlers()} />);
 
-    const image = screen.getByAltText("Sprite sheet hero.png");
+    const image = screen.getByAltText("Folha de sprites hero.png");
     Object.defineProperties(image, { naturalWidth: { value: 48 }, naturalHeight: { value: 16 } });
     fireEvent.load(image);
 
@@ -293,8 +293,8 @@ describe("SpritesWorkspace React smoke", () => {
 
     await user.click(screen.getByRole("button", { name: "player_topdown_4dir.png" }));
     await user.click(screen.getByText("Folha de origem"));
-    await user.click(screen.getByRole("combobox", { name: "Sheet" }));
-    await user.type(screen.getByRole("searchbox", { name: "Buscar Sheet" }), "point");
+    await user.click(screen.getByRole("combobox", { name: "Folha" }));
+    await user.type(screen.getByRole("searchbox", { name: "Buscar Folha" }), "point");
     await user.click(screen.getByRole("option", { name: /actor_point_click\.png/ }));
 
     expect(onUpdateAnimationFields).toHaveBeenCalledWith(expect.any(String), {
@@ -356,7 +356,7 @@ describe("SpritesWorkspace React smoke", () => {
 
     await user.click(screen.getByRole("button", { name: "player_topdown_4dir.png" }));
     await user.click(screen.getByText("Folha de origem"));
-    await user.click(screen.getByRole("combobox", { name: "Sheet" }));
+    await user.click(screen.getByRole("combobox", { name: "Folha" }));
     await user.click(screen.getByRole("button", { name: "Importar sprite sheet" }));
 
     expect(onImportSpriteSheets).toHaveBeenCalledTimes(1);
