@@ -106,6 +106,9 @@ export function WavSampleEditor({ source, projectPath, onChange, onEditing }: Pr
   const x = (frame: number) => (frame - start) / viewCount * 1000;
   const loop = dragLoop ?? state?.wav?.loop;
   const error = loadError || state?.error;
+  const edit = state?.edit;
+  const hasTrim = edit && (edit.trimStart > 0 || edit.trimEnd < edit.sourceFrames);
+  const effectCount = edit?.operations.length ?? 0;
   return <section className="wav-sample-editor" aria-label={ui("Editor de samples")}>
     <header><div><h4>{ui("Editor de samples")}</h4><p>{source.name}</p></div><div className="wav-editor-zoom">
       <button type="button" onClick={() => { onEditing(); setReload(r => r + 1); }}>{ui("Recarregar WAV")}</button>
@@ -152,7 +155,14 @@ export function WavSampleEditor({ source, projectPath, onChange, onEditing }: Pr
         <button type="button" onClick={() => setLoop(null)}>{ui("Remover região de loop")}</button>
       </div> : null}
       <p className="wav-editor-help">{ui("O loop é usado quando Repetir está ativado no áudio ou na faixa. Use Tocar para ouvir o resultado pela engine.")}</p>
-      <footer><span>{state.wav.sampleRate.toLocaleString()} Hz · {paths.length === 1 ? "Mono" : ui("Estéreo")} · {(count * 1000 / state.wav.sampleRate).toFixed(1)} ms · {state.edit.operations.length} {ui("operações")}</span><span>{ui("Desfazer e refazer: controles do projeto.")}</span></footer>
+      <footer>
+        <span>
+          {state.wav.sampleRate.toLocaleString()} Hz · {paths.length === 1 ? "Mono" : ui("Estéreo")} · {(count * 1000 / state.wav.sampleRate).toFixed(1)} ms
+          {hasTrim ? <> · {ui("Recorte aplicado")}</> : null}
+          {effectCount > 0 ? <> · {ui(effectCount === 1 ? "1 efeito aplicado" : "{0} efeitos aplicados", { 0: effectCount })}</> : null}
+        </span>
+        <span>{ui("Desfazer e refazer: controles do projeto.")}</span>
+      </footer>
     </>}
     {source.edit ? <button className="wav-editor-reset" type="button" onClick={() => commit(null)}>{ui("Remover edições do WAV")}</button> : null}
   </section>;

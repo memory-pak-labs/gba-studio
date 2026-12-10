@@ -40,6 +40,16 @@ describe("visual WAV editing", () => {
     expect(editing).toHaveBeenCalledTimes(5); expect(update).toHaveBeenCalledTimes(5);
     fireEvent.click(screen.getByRole("button", { name: "Remover edições do WAV" })); expect(update).toHaveBeenLastCalledWith("wav", null);
   });
+  it("confirms a trim when no sample effects are applied", async () => {
+    setup();
+    await screen.findByRole("group", { name: "Forma de onda WAV e seleção" });
+    field("Fim da seleção", "50");
+    fireEvent.click(screen.getByRole("button", { name: "Recortar à seleção" }));
+    expect(screen.getByText(/50\.0 ms · Recorte aplicado/)).toBeInTheDocument();
+    expect(screen.queryByText(/0 operações/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remover edições do WAV" }));
+    expect(screen.queryByText(/Recorte aplicado/)).not.toBeInTheDocument();
+  });
   it("supports keyboard loop handles and numeric endpoints with one commit per interaction", async () => {
     const { update } = setup(); await screen.findByRole("group", { name: "Forma de onda WAV e seleção" });
     fireEvent.click(screen.getByRole("button", { name: "Definir loop pela seleção" }));
