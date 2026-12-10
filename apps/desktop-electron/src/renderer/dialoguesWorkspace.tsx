@@ -344,12 +344,33 @@ export function DialoguesWorkspace({
     }
   };
 
+  async function createDialogue(): Promise<void> {
+    const key = await onCreateDialogue?.();
+    if (!key) return;
+    setSearchQuery("");
+    setStatusFilter("all");
+    setCharacterFilter("");
+    setSelectedKey(key);
+    setAuthoringMode("review");
+    setPreviewLocale(sourceLocale);
+  }
+
   if (!presentation) {
     return (
       <WorkspaceEmptyState
         title={t("dialogues.empty.title")}
         description={t("dialogues.empty.description")}
       />
+    );
+  }
+  if (presentation.dialogues.length === 0) {
+    return (
+      <section aria-label={t("dialogues.workspaceAria")} className="dialogues-workspace dialogues-first-line">
+        <WorkspaceEmptyState title={t("dialogues.noDialogues")} description={ui("Crie a primeira fala para escrever o texto, adicionar escolhas e testar a prévia.")} icon={MessageSquare} />
+        {onCreateDialogue ? <button className="welcome-primary ui-button" type="button" onClick={() => void createDialogue()}>
+          <Plus aria-hidden="true" size={18} />{t("dialogues.actions.create")}
+        </button> : null}
+      </section>
     );
   }
   const resolvedPresentation = presentation;
@@ -359,7 +380,7 @@ export function DialoguesWorkspace({
         <aside className="dialogues-rail" aria-label={t("dialogues.library")}>
           <div className="dialogues-panel-title">
             <h3>{t("workspace.dialogues")}</h3><span>{presentation.dialogues.length}</span>
-            {onCreateDialogue ? <button aria-label={t("dialogues.actions.create")} className="dialogues-create-button" title={t("dialogues.actions.create")} type="button" onClick={async () => { const key = await onCreateDialogue(); if (key) { setSearchQuery(""); setStatusFilter("all"); setCharacterFilter(""); setSelectedKey(key); setAuthoringMode("review"); setPreviewLocale(sourceLocale); } }}><Plus aria-hidden="true" size={18}/></button> : null}
+            {onCreateDialogue ? <button aria-label={t("dialogues.actions.create")} className="dialogues-create-button" title={t("dialogues.actions.create")} type="button" onClick={() => void createDialogue()}><Plus aria-hidden="true" size={18}/></button> : null}
           </div>
           <label className="dialogues-search dialogues-review-search"><Search aria-hidden="true" size={16}/><input aria-label={t("dialogues.search")} onChange={event => setSearchQuery(event.currentTarget.value)} placeholder={t("dialogues.searchPlaceholder")} type="search" value={searchQuery}/></label>
           <select className="dialogues-character-filter" aria-label={t("dialogues.filter.character")} onChange={event => setCharacterFilter(event.currentTarget.value)} value={characterFilter}>
@@ -495,7 +516,7 @@ export function DialoguesWorkspace({
               })}
             </section>
           ) : (
-            <p className="muted">{t(presentation.dialogues.length ? "dialogues.noMatches" : "dialogues.noDialogues")}</p>
+            <p className="muted">{t("dialogues.noMatches")}</p>
           )}
 
           {activeDialogue ? <section className="dialogues-preview-panel dialogues-review-preview" aria-label={t("dialogues.preview.title")}>
@@ -508,7 +529,7 @@ export function DialoguesWorkspace({
                   boxImageURL={projectAssetURL(projectData, projectPath, dialogueSettings.boxImage)} boxSource={projectAssetURL(projectData, projectPath, dialogueSettings.boxImage)}
                   choices={shownChoices} emoteAlt={t("dialogues.field.emote")} emoteImageURL={dialogueEmoteURL}
                   fontImageURL={projectAssetURL(projectData, projectPath, dialogueSettings.font)} noDialogueLabel={t("dialogues.review.previewText", { character: previewSpeaker, text: shownText })}
-                  overflowLabel={t("dialogues.preview.overflow")} portraitAlt={t("dialogues.field.portrait")}
+                  overflowLabel={ui("Parte do conteúdo foi abreviada para caber na caixa.")} portraitAlt={t("dialogues.field.portrait")}
                   portraitImageURL={dialoguePortraitURL} portraitFrameWidth={dialoguePortraitFrame?.width} portraitFrameHeight={dialoguePortraitFrame?.height}
                   portraitSlot={previewPortraitSlot} selectorImageURL={projectAssetURL(projectData, projectPath, dialogueSettings.selectorImage)} settings={dialogueSettings}
                   speaker={previewSpeaker} text={shownText} transparentBackground={Boolean(backgroundURL)} pageIndex={currentPage} visibleCharacters={visibleCharacters}/>
