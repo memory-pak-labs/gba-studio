@@ -11107,7 +11107,11 @@ body.room-scene-map-card-dragging .room-stage-card-frame.is-dragging {
 }
 
 .rooms-canvas-stage:not(.has-scene-actions) .room-editor-tool-rail.is-scene-map .room-editor-tool-rail-zoom strong {
+  flex: 0 0 auto;
+  height: auto;
   min-width: 42px;
+  overflow: visible;
+  position: static;
   width: auto;
 }
 
@@ -11143,6 +11147,7 @@ body.room-scene-map-card-dragging .room-stage-card-frame.is-dragging {
     flex-wrap: nowrap;
     overflow-x: auto;
     padding-inline: 36px;
+    scroll-padding-inline: 36px;
   }
 
   .rooms-canvas-stage:not(.has-scene-actions) .room-editor-tool-rail.is-scene-map .room-editor-tool-rail-actions {
