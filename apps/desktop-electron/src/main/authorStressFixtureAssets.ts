@@ -1,6 +1,11 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { deflateSync } from "node:zlib";
+import {
+  AUTHOR_STRESS_PLAYER_FRAME_COUNT,
+  AUTHOR_STRESS_PLAYER_FRAME_SIZE,
+  AUTHOR_STRESS_PLAYER_SPRITE
+} from "../shared/authorStressProject.js";
 
 type Rgba = readonly [number, number, number, number];
 
@@ -84,9 +89,10 @@ function stressPlayerPng(): Buffer {
   const suit: Rgba = [35, 124, 164, 255];
   const skin: Rgba = [244, 202, 150, 255];
   const visor: Rgba = [221, 246, 241, 255];
-  return createRgbaPng(96, 16, (x, y) => {
-    const frame = Math.floor(x / 16);
-    const localX = x % 16;
+  const frameSize = AUTHOR_STRESS_PLAYER_FRAME_SIZE;
+  return createRgbaPng(AUTHOR_STRESS_PLAYER_FRAME_COUNT * frameSize, frameSize, (x, y) => {
+    const frame = Math.floor(x / frameSize);
+    const localX = x % frameSize;
     const offset = frame % 2;
     if (localX >= 5 && localX <= 10 && y >= 2 && y <= 6) return skin;
     if (localX >= 6 && localX <= 9 && y === 3 + offset) return visor;
@@ -102,5 +108,5 @@ function stressPlayerPng(): Buffer {
 /** Escreve os dois assets visuais do playtest sem reutilizar fixtures de ícones genéricos. */
 export async function writeAuthorStressFixtureAssets(projectRoot: string): Promise<void> {
   await writeFile(path.join(projectRoot, "Assets", "tiles", "tiles_topdown_sandbox.png"), stressTilesetPng());
-  await writeFile(path.join(projectRoot, "Assets", "sprites", "player_topdown_4dir.png"), stressPlayerPng());
+  await writeFile(path.join(projectRoot, "Assets", "sprites", AUTHOR_STRESS_PLAYER_SPRITE), stressPlayerPng());
 }

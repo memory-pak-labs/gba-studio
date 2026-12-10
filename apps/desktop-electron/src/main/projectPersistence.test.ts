@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { openProjectFile, resolveProjectSaveDestination, saveProjectFileAtomically } from "./projectPersistence.js";
 import { parseGBAProjectFile, summarizeGBAProject } from "../shared/projectFile.js";
 import { buildProjectFromTemplate } from "../shared/projectTemplates.js";
+import { createBlankProjectData } from "../shared/newProject.js";
 import { normalizeProjectTilemaps } from "../shared/projectResourceFormat.js";
 
 const temporaryRoots: string[] = [];
@@ -20,6 +21,38 @@ afterEach(async () => {
 });
 
 describe("project persistence", () => {
+  it("opens the stock top-down atlas with complete frames while preserving custom cuts and project bytes", async () => {
+    const root = await makeTemporaryRoot("gbastudio-starter-atlas-");
+    const destination = path.join(root, "Starter.gba-project");
+    const project = createBlankProjectData({ name: "Starter" });
+    const animations = project.animations as Record<string, unknown>[];
+    function oldClip(name: string, sliceX: number) {
+      const animation = animations.find(item => item.spriteSheet === "player_topdown_4dir.png" && item.name === name)!;
+      Object.assign(animation, {
+        frameWidth: 16, frameHeight: 16, frames: [{
+          frameIndex: 0, width: 16, height: 16, originX: 0, originY: 0,
+          tiles: [{ sourceSheet: "player_topdown_4dir.png", x: 0, y: 0, sliceX, sliceY: 0, tileWidth: 16, tileHeight: 16, flipX: false }]
+        }]
+      });
+      return animation;
+    }
+    const stock = oldClip("idle_up", 16);
+    const custom = oldClip("idle_right", 48);
+    await saveProjectFileAtomically(destination, parseGBAProjectFile(JSON.stringify(project)));
+    const bytes = await readFile(destination);
+    const repaired = (await openProjectFile(destination)).project?.data.animations as Record<string, unknown>[];
+    expect(repaired.find(item => item.id === stock.id)).toMatchObject({
+      frameWidth: 32, frameHeight: 64,
+      frames: [{ width: 32, height: 64, tiles: [{ sliceX: 32, sliceY: 0, tileWidth: 32, tileHeight: 64 }] }]
+    });
+    expect(repaired.find(item => item.id === custom.id)).toEqual(custom);
+    expect(await readFile(destination)).toEqual(bytes);
+
+    await writeFile(path.join(root, "Assets", "sprites", "player_topdown_4dir.png"), "User replacement");
+    const replaced = (await openProjectFile(destination)).project?.data.animations as Record<string, unknown>[];
+    expect(replaced.find(item => item.id === stock.id)).toEqual(stock);
+  });
+
   it("honors the filename selected by Save As while keeping a self-contained folder", () => {
     const gamesDirectory = path.join(path.parse(process.cwd()).root, "games");
     const chosenFile = path.join(gamesDirectory, "hud_authoring_qa.gba-project");

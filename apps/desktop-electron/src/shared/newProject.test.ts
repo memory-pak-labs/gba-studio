@@ -151,6 +151,8 @@ describe("createBlankProjectData", () => {
     expect(topdownPlayerAnimations).toHaveLength(8);
     for (const animation of topdownPlayerAnimations) {
       expect(animation).toMatchObject({
+        frameWidth: 32,
+        frameHeight: 64,
         originX: 0,
         originY: 0,
         hitboxX: 0,
@@ -162,6 +164,10 @@ describe("createBlankProjectData", () => {
         expect(frame).toMatchObject({ originX: 0, originY: 0 });
       }
     }
+    expect(topdownPlayerAnimations.find(animation => animation.name === "walk_right")?.frames).toMatchObject([
+      { width: 32, height: 64, tiles: [{ sliceX: 224, sliceY: 0, tileWidth: 32, tileHeight: 64 }] },
+      { width: 32, height: 64, tiles: [{ sliceX: 256, sliceY: 0, tileWidth: 32, tileHeight: 64 }] }
+    ]);
     expect((project.animations as Record<string, unknown>[]).find(
       (animation) => animation.spriteSheet === "actor_point_click.png"
     )).toMatchObject({

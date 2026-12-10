@@ -55,18 +55,7 @@ import {
 } from "./vertice-showcase-assets.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const initialMenuBackgroundAssetcReportPath = path.join(
-  repositoryRoot,
-  "tools",
-  "gba-sprite-prep",
-  "production",
-  "exemplo-gba-menu-inicial-v6-light-harbor-16banks-actors",
-  "reports",
-  "background-preparation.json"
-);
-const initialMenuBackgroundAssetcReport = existsSync(initialMenuBackgroundAssetcReportPath)
-  ? JSON.parse(readFileSync(initialMenuBackgroundAssetcReportPath, "utf8"))
-  : null;
+const exampleTemplateRoot = path.join(repositoryRoot, "apps", "desktop-electron", "default-assets", "templates", "exemplo-gba");
 const dialogueFontPath = path.join(
   repositoryRoot,
   "apps",
@@ -202,18 +191,42 @@ describe("assets de corrida de Vértice", () => {
     expect(VERTICE_LUTA_ASSET_LAYOUT.some(({ name }) => name === "fight-ui.png")).toBe(false);
   });
 
-  it.skipIf(!initialMenuBackgroundAssetcReport)("mantém o background do Menu Inicial dentro do orçamento 4 BPP", () => {
-    expect(initialMenuBackgroundAssetcReport).toMatchObject({
-      bank_count: 16,
-      height: 160,
-      prepared_color_count: expect.any(Number),
-      requires_visual_review: true,
-      runtime_bpp: 4,
-      status: "attention",
-      tile_count: 600,
-      width: 240
+  it("mantém o fundo da tela de título canônica dentro do orçamento 4 BPP", () => {
+    const project = JSON.parse(readFileSync(path.join(exampleTemplateRoot, "exemplo-gba.gba-project"), "utf8"));
+    const title = project.rooms.find(room => room.name === "titulo");
+    const background = project.assets.find(asset => asset.name === title?.backgroundAssetName);
+    expect(background?.kind).toBe("Background");
+    const metadata = background.metadata;
+    expect(metadata.colorMode).toBe("4bpp");
+    const image = decodePngRgba(readFileSync(path.join(exampleTemplateRoot, metadata.source)));
+    expect(image).toMatchObject({ width: 240, height: 160 });
+
+    const { banks, tile_palette_banks: tileBanks } = metadata.backgroundPaletteReferencePlan;
+    expect(banks).toHaveLength(metadata.paletteBankCount);
+    expect(banks.length).toBeLessThanOrEqual(16);
+    expect(banks.length).toBeLessThanOrEqual(metadata.backgroundPaletteBankBudget);
+    expect(tileBanks).toHaveLength(600);
+    const rgb555 = (red, green, blue) => (red >> 3) | ((green >> 3) << 5) | ((blue >> 3) << 10);
+    const palettes = banks.map(bank => {
+      expect(bank).toHaveLength(16);
+      expect(bank[0]).toBeNull();
+      return new Set(bank.slice(1).filter(Boolean).map(color => rgb555(...color)));
     });
-    expect(initialMenuBackgroundAssetcReport.prepared_color_count).toBeLessThanOrEqual(16 * 16 - 1);
+    for (const [tile, bank] of tileBanks.entries()) {
+      const colors = palettes[bank];
+      expect(colors, `Banco do tile ${tile}`).toBeDefined();
+      const tileX = (tile % 30) * 8;
+      const tileY = Math.floor(tile / 30) * 8;
+      for (let y = tileY; y < tileY + 8; y++) {
+        for (let x = tileX; x < tileX + 8; x++) {
+          const offset = (y * image.width + x) * 4;
+          const [red, green, blue, alpha] = image.pixels.subarray(offset, offset + 4);
+          if (alpha && !colors.has(rgb555(red, green, blue))) {
+            throw new Error(`Pixel (${x}, ${y}) fora do banco ${bank} no tile ${tile} do título.`);
+          }
+        }
+      }
+    }
   });
 
   it("mantém a célula U+0020 do atlas de diálogo vazia para preservar os espaços", () => {

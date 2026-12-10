@@ -1359,7 +1359,7 @@ describe("Rooms workspace presentation", () => {
             expectedWidth: 8,
             status: "not_applicable"
           },
-          actorPlacement: { blocked: [], outsideBounds: [] },
+          actorPlacement: { blocked: [], outsideBounds: [], spawnBlockers: [] },
           triggerPlacement: { blocked: [], outsideBounds: [] }
         },
         isActive: true,

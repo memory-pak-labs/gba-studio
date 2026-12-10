@@ -131,6 +131,25 @@ describe("short sound effect import", () => {
 });
 
 describe("asset import filesystem integration", () => {
+  it.each([[16, 16], [32, 64], [48, 16]])("initializes a %i × %i sprite with its full image in the first frame", async (width, height) => {
+    const root = await makeTemporaryRoot("gbastudio-import-sprite-size-");
+    const sourcePath = path.join(root, "character.png");
+    const projectPath = path.join(root, "project", "Demo.gba-project");
+    const source = encodeRgbaPng(width, height, new Uint8Array(width * height * 4).fill(255));
+    await writeFile(sourcePath, source);
+
+    const assets = await copyFilesIntoProjectAssets(projectPath, [sourcePath], () => "character", { scope: "sprite" });
+    const imported = appendImportedAssetsToProject({ assets: [], animations: [] }, assets);
+
+    expect(imported.animations).toEqual([expect.objectContaining({
+      spriteSheet: "character.png",
+      frameWidth: width,
+      frameHeight: height,
+      frameCount: 1
+    })]);
+    await expect(readFile(sourcePath)).resolves.toEqual(source);
+  });
+
   it("converts an RGB PNG to a non-interlaced RGBA PNG before saving the asset", async () => {
     const root = await makeTemporaryRoot("gbastudio-import-rgb-");
     const sourcePath = path.join(root, "fundo RGB.png");
@@ -188,6 +207,7 @@ describe("asset import filesystem integration", () => {
     expect(result).toEqual([
       {
         id: "asset-1",
+        imageSize: { width: 1, height: 1 },
         name: "hero.png",
         relativePath: "Assets/sprites/hero.png",
         kind: "Sprite",
@@ -221,7 +241,7 @@ describe("asset import filesystem integration", () => {
     const result = await copyFilesIntoProjectAssets(projectPath, sourcePaths, () => `asset-${nextID++}`);
 
     expect(result).toEqual([
-      { id: "asset-1", name: "hero.png", relativePath: "Assets/sprites/hero.png", kind: "Sprite", systemImage: "photo" },
+      { id: "asset-1", imageSize: { width: 1, height: 1 }, name: "hero.png", relativePath: "Assets/sprites/hero.png", kind: "Sprite", systemImage: "photo" },
       { id: "asset-2", name: "village.png", relativePath: "Assets/tilesets/village.png", kind: "Tileset", systemImage: "photo" },
       { id: "asset-3", name: "dialogue_box.png", relativePath: "Assets/ui/dialogue_box.png", kind: "UI", systemImage: "photo" },
       { id: "asset-4", name: "Smile.png", relativePath: "Assets/emotes/Smile.png", kind: "Emote", systemImage: "photo" },

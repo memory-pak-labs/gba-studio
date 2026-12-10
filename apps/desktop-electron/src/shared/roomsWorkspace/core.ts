@@ -31,7 +31,8 @@ import {
   type SceneMapPosition
 } from "../sceneMapLayout.js";
 import { findNextFreeCanvasPosition } from "../canvasWorkspace.js";
-import { gbaRenderLayers, resolveGbaActorSprite } from "../gbaRendering.js";
+import { gbaRenderLayers, gbaTopdownTilePointToPixels, resolveGbaActorSprite } from "../gbaRendering.js";
+import { buildEngineTopdownActorSizePx } from "../sceneRuntimeExport.js";
 import { renameSceneRouteTableReferences, sceneRouteTablesFromProject } from "../sceneRouteTables.js";
 import { deriveEventStructure, type EventStructureNode } from "../eventStructure.js";
 import {
@@ -141,6 +142,7 @@ export interface RoomGeometryDiagnostics {
   actorPlacement: {
     blocked: string[];
     outsideBounds: string[];
+    spawnBlockers: Array<{ id: string; name: string }>;
   };
   triggerPlacement: {
     blocked: string[];
@@ -2298,9 +2300,44 @@ function roomBackgroundExpectedDimensions(room: RoomsWorkspaceRoom): { width: nu
   return gridDimensions;
 }
 
+interface RoomPlayerSpawnOptions {
+  actorSizePx: number;
+  start?: { x: number; y: number };
+  playerName?: string;
+}
+
+function roomPlayerSpawnBlockers(
+  room: RoomsWorkspaceRoom,
+  actors: RoomsWorkspaceEntity[],
+  options?: RoomPlayerSpawnOptions
+): RoomGeometryDiagnostics["actorPlacement"]["spawnBlockers"] {
+  if (room.sceneType !== "topdown") return [];
+  const name = room.playerActorName ?? options?.playerName ?? "Player";
+  const player = actors.find(actor => actor.isPlayer) ?? actors.find(actor => actor.name === name);
+  if (!player) return [];
+
+  const size = options?.actorSizePx ?? buildEngineTopdownActorSizePx(undefined);
+  const rectAt = (actor: RoomsWorkspaceEntity, point: { x: number; y: number } = actor) => {
+    const position = gbaTopdownTilePointToPixels(point);
+    const box = actor.collisionBounds ?? { x: 0, y: 0, width: size, height: size };
+    return { x: position.x + box.x, y: position.y + box.y, width: box.width, height: box.height };
+  };
+  const spawn = rectAt(player, options?.start);
+  return actors.filter(actor => {
+    if (actor.id === player.id || actor.name === player.name) return false;
+    const actorMask = actor.collisionMask ?? 0xFFFF;
+    const playerMask = player.collisionMask ?? 0xFFFF;
+    if (!(actorMask & (1 << (player.collisionGroup ?? 0))) || !(playerMask & (1 << (actor.collisionGroup ?? 0)))) return false;
+    const rect = rectAt(actor);
+    return spawn.x < rect.x + rect.width && rect.x < spawn.x + spawn.width
+      && spawn.y < rect.y + rect.height && rect.y < spawn.y + spawn.height;
+  }).map(actor => ({ id: actor.id, name: roomGeometryEntityLabel(actor) }));
+}
+
 export function deriveRoomGeometryDiagnostics(
   room: RoomsWorkspaceRoom,
-  entities: RoomsWorkspaceEntity[]
+  entities: RoomsWorkspaceEntity[],
+  topdown?: RoomPlayerSpawnOptions
 ): RoomGeometryDiagnostics {
   const expectedDimensions = roomBackgroundExpectedDimensions(room);
   const expectedWidth = expectedDimensions.width;
@@ -2318,11 +2355,15 @@ export function deriveRoomGeometryDiagnostics(
       : actualWidth === expectedWidth && actualHeight === expectedHeight
         ? "aligned"
         : "mismatch";
-  const actorPlacement = { blocked: [] as string[], outsideBounds: [] as string[] };
   const triggerPlacement = { blocked: [] as string[], outsideBounds: [] as string[] };
   const collisionEditingEnabled = sceneTypeProfile(room.sceneType).editorTools.includes("collision");
   const collisionChecksEnabled = collisionEditingEnabled && room.sceneType !== "worldMap";
   const roomActors = entities.filter((entity) => entity.roomName === room.name && entity.kind === "actor");
+  const actorPlacement = {
+    blocked: [] as string[],
+    outsideBounds: [] as string[],
+    spawnBlockers: roomPlayerSpawnBlockers(room, roomActors, topdown)
+  };
 
   for (const entity of entities) {
     if (entity.roomName !== room.name) continue;
@@ -2376,6 +2417,9 @@ export function roomGeometryDiagnosticWarnings(
   diagnostics.actorPlacement.blocked.forEach((name) => {
     warnings.push(`Ator inicia sobre colisão bloqueante: ${name}.`);
   });
+  for (const actor of diagnostics.actorPlacement.spawnBlockers) {
+    warnings.push(`Ator sobre a posição inicial do jogador: ${actor.name}.`);
+  }
   diagnostics.triggerPlacement.outsideBounds.forEach((name) => {
     warnings.push(`Trigger fora da grade da cena: ${name}.`);
   });
@@ -6152,10 +6196,19 @@ export function deriveRoomsWorkspacePresentation(data: GBAProjectData): RoomsWor
     };
   });
 
+  const roomSettings = isRecord(data.settings) ? data.settings : {};
+  const general = isRecord(roomSettings.general) ? roomSettings.general : {};
+  const actorSizePx = buildEngineTopdownActorSizePx(isRecord(roomSettings.topdown) ? roomSettings.topdown : null);
+  const playerName = nullableString(general.startPlayer) ?? "Player";
+  const explicitStart = typeof general.startX === "number" && Number.isFinite(general.startX)
+    && typeof general.startY === "number" && Number.isFinite(general.startY)
+    ? { x: Math.trunc(general.startX), y: Math.trunc(general.startY) }
+    : undefined;
   const presentedRoomsWithDiagnostics = presentedRooms.map((room) => {
     const geometryDiagnostics = deriveRoomGeometryDiagnostics(
       room,
-      workspaceEntities.filter((entity) => entity.roomName === room.name)
+      workspaceEntities.filter((entity) => entity.roomName === room.name),
+      { actorSizePx, playerName, start: room.isStart ? explicitStart : undefined }
     );
     return {
       ...room,

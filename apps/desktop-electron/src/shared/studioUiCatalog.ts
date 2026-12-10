@@ -4465,6 +4465,16 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
     "Dialogue actor or character",
     "Actor o personaje del diálogo"
   ],
+  "Ator sobre a posição inicial do jogador: {0}.": [
+    "Ator sobre a posição inicial do jogador: {0}.",
+    "Actor overlaps the player's starting position: {0}.",
+    "Actor sobre la posición inicial del jugador: {0}."
+  ],
+  "Este ator sobrepõe a posição inicial do jogador. Mova o ator ou ajuste a colisão.": [
+    "Este ator sobrepõe a posição inicial do jogador. Mova o ator ou ajuste a colisão.",
+    "This actor overlaps the player's starting position. Move the actor or adjust its collision.",
+    "Este actor se superpone a la posición inicial del jugador. Mueve el actor o ajusta su colisión."
+  ],
   "Ator sobre colisão bloqueante:": [
     "Ator sobre colisão bloqueante:",
     "Actor on blocking collision:",

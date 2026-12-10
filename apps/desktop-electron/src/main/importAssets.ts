@@ -8,6 +8,7 @@ import { normalizeSoundEffect, SFX_EXTENSIONS, type DecodeSoundEffect } from "./
 import { convertSoundFont } from "./soundFont.js";
 import { validateAssetReplacement } from "./assetReplacementFormat.js";
 import { IMAGE_IMPORT_EXTENSIONS, pngAssetFilename, withImportedPng } from "./assetImageImport.js";
+import { inspectAssetFile } from "./inspectAssetFile.js";
 import { resolvePluginPathWithinRoot } from "../shared/pluginPathContainment.js";
 
 const ASSETS_FOLDER_NAME = "Assets";
@@ -221,8 +222,10 @@ export async function copyFilesIntoProjectAssets(
       createdPaths.push(destination);
 
       const name = path.basename(destination);
+      const image = kind === "Sprite" ? await inspectAssetFile({ projectPath, source: destination }) : null;
       importedAssets.push({
         id: makeAssetID(),
+        ...(image?.width && image.height ? { imageSize: { width: image.width, height: image.height } } : {}),
         name,
         relativePath: assetsRelativePath(assetFolder, name),
         kind,

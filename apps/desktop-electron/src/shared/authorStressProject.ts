@@ -4,12 +4,16 @@ import {
 } from "./audioWorkspace.js";
 import { buildFunctionalP0Project } from "./functionalP0Project.js";
 import type { GBAProjectData } from "./projectFile.js";
+import { horizontalTemplateSpriteAnimations } from "./templateSpriteAssets.js";
 
 export const AUTHOR_STRESS_ROOM_COUNT = 6;
 export const AUTHOR_STRESS_ROOM_WIDTH = 64;
 export const AUTHOR_STRESS_ROOM_HEIGHT = 48;
 export const AUTHOR_STRESS_NPCS_PER_ROOM = 96;
 export const AUTHOR_STRESS_BG_TILE_COUNT = 720;
+export const AUTHOR_STRESS_PLAYER_SPRITE = "player_topdown_4dir.png";
+export const AUTHOR_STRESS_PLAYER_FRAME_SIZE = 16;
+export const AUTHOR_STRESS_PLAYER_FRAME_COUNT = 6;
 
 const LARGE_TILESET = "tiles_topdown_sandbox.png";
 const STRESS_AUDIO = [
@@ -19,6 +23,16 @@ const STRESS_AUDIO = [
   ["audio-stress-alarm", "stress_alarm.mod"],
   ["audio-stress-beacon", "stress_beacon.mod"]
 ] as const;
+const STRESS_PLAYER_POSES = [
+  { state: "idle", direction: "down", columns: [0] },
+  { state: "idle", direction: "up", columns: [1] },
+  { state: "idle", direction: "right", columns: [2] },
+  { state: "idle", direction: "left", columns: [2] },
+  { state: "walk", direction: "down", columns: [0, 3] },
+  { state: "walk", direction: "up", columns: [1, 4] },
+  { state: "walk", direction: "right", columns: [2, 5] },
+  { state: "walk", direction: "left", columns: [2, 5] }
+];
 
 function roomName(index: number): string {
   return `observatorio_${String(index + 1).padStart(2, "0")}`;
@@ -52,7 +66,7 @@ function stressActors(): Record<string, unknown>[] {
     roomName: roomName(0),
     x: 4,
     y: 4,
-    spriteSheet: "player_topdown_4dir.png",
+    spriteSheet: AUTHOR_STRESS_PLAYER_SPRITE,
     animationName: "idle_down"
   }];
 
@@ -64,12 +78,38 @@ function stressActors(): Record<string, unknown>[] {
         roomName: roomName(roomIndex),
         x: 8 + (npcIndex % 16) * 3,
         y: 8 + Math.floor(npcIndex / 16) * 6,
-        spriteSheet: "player_topdown_4dir.png",
+        spriteSheet: AUTHOR_STRESS_PLAYER_SPRITE,
         animationName: npcIndex % 2 === 0 ? "idle_left" : "idle_right"
       });
     }
   }
   return actors;
+}
+
+function stressPlayerAnimations(): Record<string, unknown>[] {
+  const frameSize = AUTHOR_STRESS_PLAYER_FRAME_SIZE;
+  return horizontalTemplateSpriteAnimations(
+    AUTHOR_STRESS_PLAYER_SPRITE,
+    frameSize,
+    frameSize,
+    STRESS_PLAYER_POSES.map(({ state, direction, columns }) => ({
+      name: `${state}_${direction}`,
+      state,
+      direction,
+      fps: 8,
+      loops: true,
+      frameCount: columns.length,
+      sourceFrameIndexes: columns,
+      flipX: direction === "left"
+    }))
+  ).map(animation => ({
+    ...animation,
+    id: `animation-player-${animation.state}-${animation.direction}`,
+    hitboxX: 0,
+    hitboxY: 0,
+    hitboxWidth: frameSize,
+    hitboxHeight: 8
+  }));
 }
 
 /** Projeto autoral para medir capacidade do editor e da ROM sem depender dos fixtures sintéticos da engine. */
@@ -113,11 +153,16 @@ export function buildAuthorStressProject(): GBAProjectData {
       .filter(([, name]) => !audioAssetNames.has(name))
       .map(([id, name]) => ({ id: `asset-${id}`, name, kind: "Audio" }))
   ];
+  const animations = Array.isArray(project.animations) ? project.animations : [];
 
   return {
     ...project,
     name: "Observatório de Bruma — Stress",
     assets: nextAssets,
+    animations: [
+      ...stressPlayerAnimations(),
+      ...animations.filter(animation => animation.spriteSheet !== AUTHOR_STRESS_PLAYER_SPRITE)
+    ],
     scenas: roomNames.map((name, index) => ({
       id: `room-stress-${index + 1}`,
       name,

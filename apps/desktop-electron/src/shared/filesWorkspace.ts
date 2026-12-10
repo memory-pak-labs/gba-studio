@@ -3,6 +3,8 @@ import { audioExportKeys, audioSourceAsset, availableAudioExportKey } from "./au
 import type { GBAProjectData } from "./projectFile.js";
 import type { ImportedAssetFile } from "./ipc.js";
 import { spriteColorMode } from "./spriteColorDepth.js";
+import { decomposeGbaMetaspriteFrame } from "./gbaMetaspriteLayout.js";
+import { gbaMetaspritePartLimit, gbaTileSizePx } from "./gbaRendering.js";
 
 export interface FilesWorkspaceAsset {
   id: string;
@@ -1114,12 +1116,17 @@ function makeSpriteAnimationForImportedAsset(asset: ImportedAssetFile, animation
     return null;
   }
 
+  const size = asset.imageSize;
+  const useWholeImage = size
+    && [size.width, size.height].every(value => value >= gbaTileSizePx && value <= 128 && value % gbaTileSizePx === 0)
+    && decomposeGbaMetaspriteFrame(size.width, size.height).length <= gbaMetaspritePartLimit;
+
   return {
     id: animationID,
     name: "idle_down",
     spriteSheet,
-    frameWidth: 16,
-    frameHeight: 32,
+    frameWidth: useWholeImage ? size.width : 16,
+    frameHeight: useWholeImage ? size.height : 32,
     originX: 0,
     originY: 0,
     fps: 8,

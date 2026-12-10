@@ -2165,7 +2165,8 @@ export function RoomGeometryDiagnosticsPanel({ room }: { room: RoomsWorkspaceRoo
     unknown: "Não verificado"
   };
   const background = diagnostics.backgroundAlignment;
-  const actorIssues = diagnostics.actorPlacement.blocked.length + diagnostics.actorPlacement.outsideBounds.length;
+  const actorIssues = diagnostics.actorPlacement.blocked.length + diagnostics.actorPlacement.outsideBounds.length
+    + diagnostics.actorPlacement.spawnBlockers.length;
   const triggerIssues = diagnostics.triggerPlacement.blocked.length + diagnostics.triggerPlacement.outsideBounds.length;
   const totalIssues = actorIssues + triggerIssues + (background.status === "mismatch" ? 1 : 0);
   const overallStatus = totalIssues > 0 ? "warning" : background.status === "unknown" ? "unknown" : "ready";
@@ -2217,6 +2218,11 @@ export function RoomGeometryDiagnosticsPanel({ room }: { room: RoomsWorkspaceRoo
       {diagnostics.actorPlacement.outsideBounds.map((name) => (
         <p className="room-geometry-diagnostic-warning" key={`actor-outside-${name}`} role="status">
           {ui("Ator fora da grade: ")}{name}.
+        </p>
+      ))}
+      {diagnostics.actorPlacement.spawnBlockers.map(actor => (
+        <p className="room-geometry-diagnostic-warning" key={`actor-spawn-${actor.id}`} role="status">
+          {ui("Ator sobre a posição inicial do jogador: {0}.", { 0: actor.name })}
         </p>
       ))}
       {diagnostics.triggerPlacement.blocked.map((name) => (
@@ -3753,6 +3759,11 @@ function RoomEntitiesEditor({
                   constraints={geometryFields?.limits} errors={geometryFields?.errors} unit={geometryFields?.unit}
                   values={{ x: selectedEntity.x, y: selectedEntity.y }}
                 />
+              ) : null}
+              {isPositionTab && room.geometryDiagnostics?.actorPlacement.spawnBlockers.some(actor => actor.id === selectedEntity.id) ? (
+                <p className="room-geometry-diagnostic-warning" role="status">
+                  {ui("Este ator sobrepõe a posição inicial do jogador. Mova o ator ou ajuste a colisão.")}
+                </p>
               ) : null}
               {activeTab === "area" || activeTab === "trigger" ? <InspectorNumber label="Largura" dataField="width" unit={geometryFields?.unit} preserveInvalidValue validationMessage={geometryFields?.errors.width} min={1} max={room.width} value={selectedEntity.width} onChange={value => onUpdateRoomEntity(selectedEntity.kind, selectedEntity.id, { width: value })} /> : null}
               {activeTab === "area" || activeTab === "trigger" ? <InspectorNumber label="Altura" dataField="height" unit={geometryFields?.unit} preserveInvalidValue validationMessage={geometryFields?.errors.height} min={1} max={room.height} value={selectedEntity.height} onChange={value => onUpdateRoomEntity(selectedEntity.kind, selectedEntity.id, { height: value })} /> : null}

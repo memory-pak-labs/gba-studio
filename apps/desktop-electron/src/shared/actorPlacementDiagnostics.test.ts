@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createBlankProjectData } from "./newProject.js";
+import { deriveProjectHealthReport } from "./projectHealth.js";
 import { deriveRoomGeometryDiagnostics, deriveRoomsWorkspacePresentation, updateRoomEntityInProject } from "./roomsWorkspace.js";
 
 function fixture() {
@@ -15,6 +16,28 @@ function fixture() {
 }
 
 describe("actor placement diagnostics", () => {
+  it("reports an actor blocking the top-down spawn in the editor and in preflight", () => {
+    const data = createBlankProjectData({ name: "Player start" });
+    const room = (data.scenas as Record<string, unknown>[])[0]!;
+    Object.assign(room, { name: "Praia", sceneType: "topdown", playerActorName: "Player" });
+    data.actors = [
+      { id: "player", name: "Player", roomName: room.name, x: 15, y: 10 },
+      { id: "guide", name: "Guia", roomName: room.name, x: 15, y: 11 }
+    ];
+    const view = deriveRoomsWorkspacePresentation(data);
+    expect(view.rooms[0]?.geometryDiagnostics?.actorPlacement).toMatchObject({
+      spawnBlockers: [{ id: "guide", name: "Guia" }]
+    });
+    expect(deriveProjectHealthReport(data).diagnostics).toContainEqual(expect.objectContaining({
+      workspace: "Editor", message: "Praia: Ator sobre a posição inicial do jogador: Guia.", severity: "warning"
+    }));
+
+    for (const edit of [{ y: 12 }, { collisionMask: 0 }]) {
+      const safe = updateRoomEntityInProject(data, "actor", "guide", edit);
+      expect(deriveRoomsWorkspacePresentation(safe).rooms[0]?.geometryDiagnostics?.actorPlacement.spawnBlockers).toEqual([]);
+    }
+  });
+
   it("uses an unconditional onInit box instead of the visual bottom of a platform", () => {
     const view = deriveRoomsWorkspacePresentation(fixture());
     expect(view.entities[0]?.collisionBounds).toEqual({ x: -32, y: -16, width: 64, height: 4 });

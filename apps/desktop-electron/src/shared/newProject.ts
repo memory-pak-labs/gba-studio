@@ -21,7 +21,20 @@ const INITIAL_ROOM_NAME = "cena_1";
 const INITIAL_ROOM_WIDTH = 30;
 const INITIAL_ROOM_HEIGHT = 20;
 const INITIAL_CELL_COUNT = INITIAL_ROOM_WIDTH * INITIAL_ROOM_HEIGHT;
-const DEFAULT_TOPDOWN_PLAYER_SPRITE = "player_topdown_4dir.png";
+export const DEFAULT_TOPDOWN_PLAYER_SPRITE = "player_topdown_4dir.png";
+export const DEFAULT_TOPDOWN_ATLAS_SHA256 = "d60684b930e4b210e1c6a07962e4ca2993b0c7ea8bd2f3fd1a83f6faf4c7875c";
+const DEFAULT_TOPDOWN_FRAME_WIDTH = 32;
+const DEFAULT_TOPDOWN_FRAME_HEIGHT = 64;
+const topdownPoses = [
+  { state: "idle", direction: "down", columns: [0], legacySlices: [0] },
+  { state: "idle", direction: "up", columns: [1], legacySlices: [16] },
+  { state: "idle", direction: "right", columns: [2], legacySlices: [32] },
+  { state: "idle", direction: "left", columns: [2], legacySlices: [32] },
+  { state: "walk", direction: "down", columns: [3, 4], legacySlices: [0, 48] },
+  { state: "walk", direction: "up", columns: [5, 6], legacySlices: [16, 64] },
+  { state: "walk", direction: "right", columns: [7, 8], legacySlices: [32, 80] },
+  { state: "walk", direction: "left", columns: [7, 8], legacySlices: [32, 80] }
+];
 const DEFAULT_PLATFORMER_PLAYER_SPRITE = "player_platformer.png";
 const DEFAULT_SHMUP_PLAYER_SPRITE = "player_shmup.png";
 const DEFAULT_ISOMETRIC_PLAYER_SPRITE = "actor_isometric.png";
@@ -204,39 +217,87 @@ function defaultSpriteAnimation(
   };
 }
 
-function defaultTopdownPlayerAnimation(
-  id: string,
-  name: string,
-  state: string,
-  direction: string,
-  sliceXs: number | number[],
-  flipX = false
-): Record<string, unknown> {
-  const animation = defaultSpriteAnimation(
-    id,
-    name,
-    DEFAULT_TOPDOWN_PLAYER_SPRITE,
-    state,
-    direction,
-    sliceXs,
-    flipX
-  );
-  const frames = Array.isArray(animation.frames) ? animation.frames as Record<string, unknown>[] : [];
+function defaultTopdownFrameSize() {
+  return { width: DEFAULT_TOPDOWN_FRAME_WIDTH, height: DEFAULT_TOPDOWN_FRAME_HEIGHT };
+}
 
+function defaultTopdownSourceRect(column: number) {
+  return { sliceX: column * DEFAULT_TOPDOWN_FRAME_WIDTH, tileWidth: DEFAULT_TOPDOWN_FRAME_WIDTH, tileHeight: DEFAULT_TOPDOWN_FRAME_HEIGHT };
+}
+
+function topdownAnimationID({ state, direction }: typeof topdownPoses[number]): string {
+  return `animation-player-${state}-${direction}`;
+}
+
+function defaultTopdownPlayerAnimation(pose: typeof topdownPoses[number]): Record<string, unknown> {
   return {
-    ...animation,
+    id: topdownAnimationID(pose),
+    name: `${pose.state}_${pose.direction}`,
+    spriteSheet: DEFAULT_TOPDOWN_PLAYER_SPRITE,
+    state: pose.state,
+    direction: pose.direction,
+    frameWidth: DEFAULT_TOPDOWN_FRAME_WIDTH,
+    frameHeight: DEFAULT_TOPDOWN_FRAME_HEIGHT,
+    colorMode: "4bpp",
+    fps: 8,
+    loops: true,
+    frameCount: pose.columns.length,
     originX: DEFAULT_TOPDOWN_PLAYER_ORIGIN,
     originY: DEFAULT_TOPDOWN_PLAYER_ORIGIN,
     hitboxX: 0,
     hitboxY: 0,
     hitboxWidth: DEFAULT_SPRITE_FRAME_SIZE,
     hitboxHeight: DEFAULT_TOPDOWN_PLAYER_HITBOX_HEIGHT,
-    frames: frames.map((frame) => ({
-      ...frame,
+    frames: pose.columns.map((column, frameIndex) => ({
+      ...defaultTopdownFrameSize(),
+      frameIndex,
       originX: DEFAULT_TOPDOWN_PLAYER_ORIGIN,
-      originY: DEFAULT_TOPDOWN_PLAYER_ORIGIN
+      originY: DEFAULT_TOPDOWN_PLAYER_ORIGIN,
+      tiles: [{
+        x: 0, y: 0, sliceY: 0, sourceSheet: DEFAULT_TOPDOWN_PLAYER_SPRITE,
+        ...defaultTopdownSourceRect(column),
+        flipX: pose.direction === "left", flipY: false, objPalette: "OBP0", paletteIndex: 0, priority: false
+      }]
     }))
   };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+// Call only after verifying that the project actually uses the bundled 32×64 atlas.
+export function repairLegacyTopdownFrames(data: GBAProjectData): GBAProjectData {
+  if (!Array.isArray(data.animations)) return data;
+  let repaired = false;
+  const animations = data.animations.map(animation => {
+    if (!isRecord(animation) || animation.spriteSheet !== DEFAULT_TOPDOWN_PLAYER_SPRITE
+      || animation.frameWidth !== 16 || animation.frameHeight !== 16) return animation;
+    const pose = topdownPoses.find(pose => animation.id === topdownAnimationID(pose));
+    const frames = animation.frames;
+    if (!pose || !Array.isArray(frames) || frames.length !== pose.legacySlices.length) return animation;
+    if (!frames.every((frame, index) => {
+      if (!isRecord(frame) || frame.width !== 16 || frame.height !== 16
+        || !Array.isArray(frame.tiles) || frame.tiles.length !== 1) return false;
+      const tile: unknown = frame.tiles[0];
+      return isRecord(tile) && tile.sourceSheet === DEFAULT_TOPDOWN_PLAYER_SPRITE
+        && tile.x === 0 && tile.y === 0 && tile.sliceX === pose.legacySlices[index] && tile.sliceY === 0
+        && tile.tileWidth === 16 && tile.tileHeight === 16
+        && Boolean(tile.flipX) === (pose.direction === "left") && !tile.flipY;
+    })) return animation;
+    repaired = true;
+    return {
+      ...animation,
+      frameWidth: DEFAULT_TOPDOWN_FRAME_WIDTH,
+      frameHeight: DEFAULT_TOPDOWN_FRAME_HEIGHT,
+      frames: frames.map((frame, index) => ({
+        ...frame, ...defaultTopdownFrameSize(),
+        frameIndex: index,
+        tiles: [{ ...frame.tiles[0], ...defaultTopdownSourceRect(pose.columns[index]) }]
+      }))
+    };
+  });
+  return repaired ? { ...data, animations } : data;
 }
 
 function defaultPointClickActorAnimation(): Record<string, unknown> {
@@ -299,14 +360,7 @@ function defaultPlatformerAnimations(): Record<string, unknown>[] {
 
 function defaultSpriteAnimations(): Record<string, unknown>[] {
   return [
-    defaultTopdownPlayerAnimation("animation-player-idle-down", "idle_down", "idle", "down", 0),
-    defaultTopdownPlayerAnimation("animation-player-idle-up", "idle_up", "idle", "up", 16),
-    defaultTopdownPlayerAnimation("animation-player-idle-right", "idle_right", "idle", "right", 32),
-    defaultTopdownPlayerAnimation("animation-player-idle-left", "idle_left", "idle", "left", 32, true),
-    defaultTopdownPlayerAnimation("animation-player-walk-down", "walk_down", "walk", "down", [0, 48]),
-    defaultTopdownPlayerAnimation("animation-player-walk-up", "walk_up", "walk", "up", [16, 64]),
-    defaultTopdownPlayerAnimation("animation-player-walk-right", "walk_right", "walk", "right", [32, 80]),
-    defaultTopdownPlayerAnimation("animation-player-walk-left", "walk_left", "walk", "left", [32, 80], true),
+    ...topdownPoses.map(defaultTopdownPlayerAnimation),
     defaultPointClickActorAnimation(),
     ...defaultPlatformerAnimations(),
     ...horizontalTemplateSpriteAnimations(DEFAULT_SHMUP_PLAYER_SPRITE, 32, 32, [
