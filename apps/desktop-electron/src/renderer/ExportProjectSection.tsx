@@ -1,5 +1,5 @@
 import { uiText as ui, useStudioUiText } from "./studioUiText";
-import { ChevronRight, CircleAlert, CircleCheck, Folder, FolderOpen, Hammer, Play, RotateCcw, Settings } from "lucide-react";
+import { ChevronRight, CircleAlert, CircleCheck, Folder, FolderOpen, Globe, Hammer, Play, RotateCcw, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import type { GBAProjectData } from "../shared/projectFile";
 import type { SettingsWorkspaceSection, SettingsEditableField } from "../shared/settingsWorkspace";
@@ -21,15 +21,19 @@ export function ExportSettingsHeader({ section, resetPending, onRequestReset, on
   </>;
 }
 
-export function ExportRomActions({ pathValidation, validating, running, onValidatePaths, onGenerateRom, onPlayProject, onShowPaths, generateDisabled, playDisabled }: {
+export interface WebExportAction { run(): void; disabled: boolean; reason?: string }
+
+export function ExportRomActions({ pathValidation, validating, running, onValidatePaths, onGenerateRom, onPlayProject, onShowPaths, generateDisabled, playDisabled, webExport }: {
   pathValidation: ValidateSettingsPathsResult | null; validating: boolean; running: boolean; onValidatePaths(): void; onGenerateRom?: () => void; onPlayProject?: () => void; onShowPaths?: () => void; generateDisabled: boolean; playDisabled: boolean;
+  webExport?: WebExportAction;
 }) {
   const ui = useStudioUiText();
   const StatusIcon = pathValidation?.ok ? CircleCheck : CircleAlert;
   return <div className="export-rom-footer">
     <div className={`export-path-status ${pathValidation?.ok ? "ok" : "warning"}`} role="status" aria-label={ui("Status dos caminhos")}><StatusIcon size={21} aria-hidden="true" /><span>{validating ? ui("Verificando caminhos...") : pathValidation ? pathValidation.ok ? ui("Caminhos verificados") : ui("Caminhos com pendências") : ui("Caminhos ainda não verificados")}</span>{pathValidation && onShowPaths ? <button onClick={onShowPaths} type="button">{ui("Ver detalhes")}</button> : null}</div>
-    <div className="export-rom-actions" aria-label={ui("Exportação da ROM")}>
+    <div className="export-rom-actions" aria-label={ui("Exportar")}>
       <button disabled={validating || running} onClick={onValidatePaths} type="button"><FolderOpen size={20} aria-hidden="true" />{validating ? ui("Verificando...") : ui("Verificar caminhos")}</button>
+      {webExport ? <button disabled={webExport.disabled} title={webExport.reason ? ui(webExport.reason) : undefined} onClick={webExport.run} type="button"><Globe size={19} aria-hidden="true" />{ui("Exportar Web / itch.io")}</button> : null}
       <button disabled={!onPlayProject || playDisabled} title={ui("Compila a versão atual do projeto e abre a ROM no Play integrado.")} onClick={onPlayProject} type="button"><Play size={19} aria-hidden="true" />{ui("Executar ROM")}</button>
       <button className="export-generate-rom" disabled={!onGenerateRom || generateDisabled} onClick={onGenerateRom} type="button"><Hammer size={20} aria-hidden="true" />{running ? ui("Gerando ROM...") : ui("Gerar ROM")}</button>
     </div>

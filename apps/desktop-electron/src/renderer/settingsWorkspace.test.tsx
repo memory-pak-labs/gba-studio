@@ -299,6 +299,7 @@ describe("SettingsWorkspace React", () => {
     const user = userEvent.setup();
     const onGenerateRom = vi.fn();
     const onPlayProject = vi.fn();
+    const onExportWeb = vi.fn();
     const presentation = deriveSettingsWorkspacePresentation({ settings: {} });
 
     render(
@@ -306,6 +307,7 @@ describe("SettingsWorkspace React", () => {
         scope="export"
         title="Exportar"
         presentation={presentation}
+        webExport={{ run: onExportWeb, disabled: false }}
         {...settingsHandlers({ onGenerateRom, onPlayProject })}
       />
     );
@@ -320,9 +322,11 @@ describe("SettingsWorkspace React", () => {
     expect(screen.queryByRole("region", { name: "Editar Interface" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Gerar ROM" }));
     await user.click(screen.getByRole("button", { name: "Executar ROM" }));
+    await user.click(screen.getByRole("button", { name: "Exportar Web / itch.io" }));
 
     expect(onGenerateRom).toHaveBeenCalledOnce();
     expect(onPlayProject).toHaveBeenCalledOnce();
+    expect(onExportWeb).toHaveBeenCalledOnce();
   });
 
   it("renders the shared preflight report and routes export diagnostics", async () => {
