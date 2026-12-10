@@ -8036,6 +8036,12 @@ body.room-scene-map-card-dragging .room-stage-card-frame.is-dragging {
   top: auto;
 }
 
+.room-stage-cell:focus-visible {
+  outline: 2px solid var(--studio-color-accent, #6d2bf1);
+  outline-offset: -2px;
+  z-index: 1;
+}
+
 .room-stage-cell.has-isometric-foreground::after {
   border: 1px solid rgba(74, 203, 255, 0.85);
   clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);

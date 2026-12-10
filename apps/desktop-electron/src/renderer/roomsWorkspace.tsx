@@ -5771,6 +5771,7 @@ function RoomTilemapEditor({
   const setRacingTechnicalMapOpen = onRacingMapViewChange ?? setLocalRacingMapOpen;
   const [backgroundPreviewError, setBackgroundPreviewError] = useState(false);
   const [hoverCellIndex, setHoverCellIndex] = useState<number | null>(null);
+  const [keyboardCell, setKeyboardCell] = useState(0);
   const [connectionZonePlacementStart, setConnectionZonePlacementStart] = useState<number | null>(null);
   const [connectionZonePlacementEnd, setConnectionZonePlacementEnd] = useState<number | null>(null);
   const [cameraZonePlacementStart, setCameraZonePlacementStart] = useState<number | null>(null);
@@ -6038,11 +6039,11 @@ function RoomTilemapEditor({
     return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
   }
 
-  function finalizeCameraZonePlacement(endCellIndex: number): void {
-    if (cameraZonePlacementStart === null || !onCreateCameraZone) return;
+  function finalizeCameraZonePlacement(endCellIndex: number, start = cameraZonePlacementStart): void {
+    if (start === null || !onCreateCameraZone) return;
     invokeHistoryAware(
       onCreateCameraZone,
-      [deriveTriggerPlacementFromCells(room.width, cameraZonePlacementStart, endCellIndex)],
+      [deriveTriggerPlacementFromCells(room.width, start, endCellIndex)],
       canvasHistoryGroupID.current ?? undefined
     );
     resetCameraZonePlacement();
@@ -6056,14 +6057,14 @@ function RoomTilemapEditor({
     return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
   }
 
-  function finalizeConnectionZonePlacement(endCellIndex: number): void {
-    if (connectionZonePlacementStart === null || !connectionZoneSide) return;
+  function finalizeConnectionZonePlacement(endCellIndex: number, start = connectionZonePlacementStart): void {
+    if (start === null || !connectionZoneSide) return;
     const selectedZone = connectionZones.find((zone) => (
       zone.connectionIndex === selectedConnectionIndex && zone.side === connectionZoneSide
     ));
-    const rect = connectionZonePlacementStart === endCellIndex && selectedZone
+    const rect = start === endCellIndex && selectedZone
       ? moveRoomConnectionAreaToCell(selectedZone.area, room.width, room.height, endCellIndex)
-      : deriveTriggerPlacementFromCells(room.width, connectionZonePlacementStart, endCellIndex);
+      : deriveTriggerPlacementFromCells(room.width, start, endCellIndex);
     if (selectedConnectionIndex === null) {
       if (!onCreateRoomWarpConnection || !connectionZoneTargetRoomName || connectionZoneSide !== "exit") return;
       const createdConnectionIndex = invokeHistoryAware(
@@ -6621,6 +6622,46 @@ function RoomTilemapEditor({
     endCanvasHistoryGroup();
   }
 
+  function handleCellKey(event: React.KeyboardEvent<HTMLButtonElement>, index: number): void {
+    if (readOnlyPreview || event.altKey || event.ctrlKey || event.metaKey) return;
+    const x = index % room.width;
+    const offsets: Record<string, number> = {
+      ArrowLeft: x > 0 ? -1 : 0,
+      ArrowRight: x < room.width - 1 ? 1 : 0,
+      ArrowUp: index >= room.width ? -room.width : 0,
+      ArrowDown: index + room.width < displayCells.length ? room.width : 0
+    };
+    if (Object.hasOwn(offsets, event.key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(
+        `[data-tile-index="${index + offsets[event.key]}"]`
+      )?.focus();
+      return;
+    }
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.repeat) return;
+    if (!isActiveRoom) onActivateRoom?.();
+    onSelectCanvasCell(room.id, index);
+    beginCanvasHistoryGroup();
+    if (connectionZonePlacementActive) finalizeConnectionZonePlacement(index, index);
+    else if (cameraZonePlacementActive) finalizeCameraZonePlacement(index, index);
+    else if (triggerPlacementActive && !canvasLayerLocks.triggers && !selectRoomEntityAtTile(canvasEntities, {
+      roomName: room.name, sceneType: room.sceneType, tileX: x, tileY: Math.floor(index / room.width),
+      visibleEntityKeys: canvasVisibleEntityKeys
+    })) {
+      const rect = deriveTriggerPlacementFromCells(room.width, index, index);
+      const created = invokeHistoryAware(onCreateTrigger, [{ ...rect, roomID: room.id }], canvasHistoryGroupID.current ?? undefined);
+      if (created) setSelectedEntityKeys([`trigger:${created}`]);
+    } else {
+      applyCanvasActions(index, null, event.shiftKey);
+    }
+    lastPaintCellIndex.current = null;
+    endCanvasHistoryGroup();
+  }
+
   function gridCellAriaLabel(index: number): string {
     const cellX = index % room.width;
     const cellY = Math.floor(index / room.width);
@@ -7043,6 +7084,10 @@ function RoomTilemapEditor({
                   selectedEditMode === "entities" && (actorCount > 0 || triggerCount > 0) ? "entity-mode" : ""
                 ].filter(Boolean).join(" ")}
                 key={`${room.id}-stage-tile-${index}`}
+                data-tile-index={index}
+                tabIndex={!readOnlyPreview && index === Math.min(keyboardCell, displayCells.length - 1) ? 0 : -1}
+                onFocus={() => setKeyboardCell(index)}
+                onKeyDown={event => handleCellKey(event, index)}
                 onPointerDown={(event) => handleGridPointerDown(event, index)}
                 onPointerEnter={(event) => handleGridPointerEnter(event, index)}
                 onPointerUp={(event) => handleGridPointerUp(event, index)}
