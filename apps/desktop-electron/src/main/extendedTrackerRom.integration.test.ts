@@ -60,9 +60,13 @@ describe.skipIf(!process.env.GBA_EXTENDED_TRACKER_QA_OUTPUT)("XM/IT native PCM R
           const physical = i - channelCount; song.trackerModule.channelMap.push(physical);
           song.patterns[0].channels.push({ id: `extra-${i}`, name: `Canal ${i + 1}`, type: "pcm", notes: Array(9).fill("---"), trackerCells: Array.from({ length: 9 }, () => ({ instrument: 0, effect: 0, parameter: 0 })) });
         }
+        // Identical, phase-aligned voices need headroom to measure the fundamental
+        // of their sum without clipping. Both formats use a volume of 4 out of 64.
+        const noteVolume = 4;
         for (const channel of song.patterns[0].channels) {
           channel.notes.fill("---"); channel.trackerCells = Array.from({ length: 9 }, () => ({ instrument: 0, effect: 0, parameter: 0 }));
-          channel.notes[0] = format === "XM" ? "C4" : "C5"; channel.trackerCells[0] = { instrument: 1, volume: format === "XM" ? 0x20 : 16, effect: 0, parameter: 0 };
+          channel.notes[0] = format === "XM" ? "C4" : "C5";
+          channel.trackerCells[0] = { instrument: 1, volume: format === "XM" ? 0x10 + noteVolume : noteVolume, effect: 0, parameter: 0 };
           channel.notes[8] = "OFF";
         }
         const original = writeTrackerModule(seed, song); song = parseTrackerModule(original, format, hash(original));
