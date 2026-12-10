@@ -14,7 +14,7 @@ let data;
 beforeAll(() => {
   const source = readFileSync(new URL('../default-assets/templates/exemplo-gba/exemplo-gba.gba-project', import.meta.url), 'utf8');
   data = raceContract(buildEngineExportProjectContract(JSON.parse(source)));
-}, 30_000);
+});
 
 describe('piloto de jogabilidade da Corrida Final', () => {
   it('links Arena preparation and both Farol runs to the results screen', () => {
