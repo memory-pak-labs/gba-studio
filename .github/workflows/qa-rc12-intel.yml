@@ -15,7 +15,6 @@ jobs:
       run:
         shell: bash
     env:
-      GBA_STUDIO_PACKAGED_APP_PATH: ${{ runner.temp }}/rc12-intel/gba-studio.app
       GBA_STUDIO_OFFLINE_SMOKE: '1'
       RC12_DMG_SHA256: a61e89e3eac451b4378f5086e588704d5ee5b57c01ce8a145260818a9f5d82ac
     steps:
@@ -30,6 +29,7 @@ jobs:
         id: install
         env:
           GH_TOKEN: ${{ github.token }}
+          GBA_STUDIO_PACKAGED_APP_PATH: ${{ runner.temp }}/rc12-intel/gba-studio.app
         run: |
           test "$(uname -m)" = x86_64
           test "$(node -p process.arch)" = x64
@@ -68,6 +68,7 @@ jobs:
           codesign --verify --deep --strict "$app"
           xcrun stapler validate "$app"
           spctl --assess --type execute --verbose=2 "$app"
+          printf 'GBA_STUDIO_PACKAGED_APP_PATH=%s\n' "$app" >> "$GITHUB_ENV"
       - name: Generate and play the complete ROM in mGBA
         id: play
         working-directory: apps/desktop-electron
