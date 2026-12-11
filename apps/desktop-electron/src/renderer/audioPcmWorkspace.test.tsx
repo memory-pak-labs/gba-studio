@@ -133,6 +133,16 @@ describe("visual PCM composer", () => {
     expect(onImportAudio).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
+  it("creates a MOD directly from the music menu", async () => {
+    const onCreateBlankMod = vi.fn(async () => true);
+    const onImportAudio = vi.fn();
+    render(<AudioWorkspace presentation={deriveAudioWorkspacePresentation(blank())} {...handlers({ onCreateBlankMod, onImportAudio })} />);
+    await userEvent.click(screen.getByRole("button", { name: "Criar música" }));
+    await userEvent.click(screen.getByRole("button", { name: "Música MOD" }));
+    expect(onCreateBlankMod).toHaveBeenCalledOnce();
+    expect(onImportAudio).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: "Assistente de criação de áudio" })).not.toBeInTheDocument();
+  });
   it.each([
     { button: "Criar música", choice: "Música PCM", name: "Primeira música" },
     { button: "Criar SFX", choice: "Efeito PCM", name: "Primeiro efeito" },

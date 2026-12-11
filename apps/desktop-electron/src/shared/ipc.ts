@@ -1,5 +1,5 @@
 import type { PrepareAudioPreviewRequest, EngineAudioPreviewResult } from "./audioPreview.js";
-import type { ReadTrackerModuleRequest, ReadTrackerModuleResult } from "./trackerModuleEditing.js";
+import type { CreateBlankModRequest, CreateBlankModResult, ReadTrackerModuleRequest, ReadTrackerModuleResult } from "./trackerModuleEditing.js";
 import type { AnalyzeSceneRequest, SceneAnalysisResult } from "./sceneAnalysis.js";
 import type { ParsedGBAProject } from "./projectFile.js";
 import type { WindowDocumentState } from "./windowDocumentState.js";
@@ -526,6 +526,7 @@ export interface GBAStudioDesktopAPI {
   launchRomInEmulator(request: LaunchRomInEmulatorRequest): Promise<LaunchRomInEmulatorResult>;
   prepareAudioPreview(request: PrepareAudioPreviewRequest): Promise<EngineAudioPreviewResult>;
   readTrackerModule(request: ReadTrackerModuleRequest): Promise<ReadTrackerModuleResult>;
+  createBlankMod(request: CreateBlankModRequest): Promise<CreateBlankModResult>;
   stopAudioPreview(requestID: string): Promise<void>;
   openRomPlayerWindow(request: OpenRomPlayerWindowRequest): Promise<OpenRomPlayerWindowResult>;
   controlRomPlayerRecording(request: { windowID: number; action: "begin" | "flush"; recordingID?: string }): Promise<{ ok: boolean; telemetry?: RomPlayerTelemetryEvent; error?: string }>;
@@ -580,6 +581,7 @@ export const ipcChannels = {
   launchRomInEmulator: "shell:launch-rom-in-emulator",
   prepareAudioPreview: "audio:prepare-engine-preview",
   readTrackerModule: "audio:read-tracker-module",
+  createBlankMod: "audio:create-blank-mod",
   stopAudioPreview: "audio:stop-engine-preview",
   openRomPlayerWindow: "rom-player:open-window",
   controlRomPlayerRecording: "rom-player:recording",

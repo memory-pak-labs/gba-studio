@@ -71,6 +71,7 @@ interface AudioWorkspaceProps {
   focusedAssetName?: string | null;
   focusRequestID?: number | null;
   onCreateAudio(kind?: "Musica" | "SFX" | "Audio", synthesis?: "PCM" | "PSG"): void;
+  onCreateBlankMod?(): Promise<boolean>;
   onUpdatePcmSfx?(audioID: string, config: PcmSfxConfig): void;
   onPrepareEnginePreview?(request: Omit<PrepareAudioPreviewRequest, "data" | "projectPath">): Promise<EngineAudioPreviewResult>;
   onStopEnginePreview?(id: string): unknown;
@@ -408,7 +409,7 @@ export function AudioWorkspace({
   sceneOptions = [],
   focusedAssetName,
   focusRequestID,
-  onCreateAudio, onUpdatePcmSfx, onPrepareEnginePreview, onStopEnginePreview,
+  onCreateAudio, onCreateBlankMod, onUpdatePcmSfx, onPrepareEnginePreview, onStopEnginePreview,
   onUpdateAudioFields,
   onUpdateAudioChannelFields,
   onRenameAudioChannel,
@@ -454,6 +455,7 @@ export function AudioWorkspace({
   const [playbackStepIndex, setPlaybackStepIndex] = useState<number | null>(null);
   const [auditionAudioID, setAuditionAudioID] = useState<string | null>(null);
   const [creationAssistantOpen, setCreationAssistantOpen] = useState(false);
+  const [creatingMod, setCreatingMod] = useState(false);
   const creationAnchorRef = useRef<HTMLButtonElement | null>(null);
   const creationPanelRef = useRef<HTMLElement | null>(null);
   const creationPanelID = useId();
@@ -683,6 +685,20 @@ export function AudioWorkspace({
         </div>
         <p>{ui("Escolha um ponto de partida. Você poderá ajustar tudo depois.")}</p>
         <button aria-label={ui("Música PCM")} onClick={() => createFromAssistant("Musica", "PCM")} type="button"><strong>{ui("Música PCM")}</strong><span>{ui("Até 16 faixas com instrumentos e samples WAV.")}</span></button>
+        {onCreateBlankMod ? (
+          <button aria-label={ui("Música MOD")} disabled={creatingMod} type="button" onClick={async () => {
+            setCreationAssistantOpen(false);
+            setCreatingMod(true);
+            try {
+              if (await onCreateBlankMod()) setComposerTab("piano");
+            } finally {
+              setCreatingMod(false);
+            }
+          }}>
+            <strong>{ui("Música MOD")}</strong>
+            <span>{ui("Padrão em branco com quatro canais e um sample inicial.")}</span>
+          </button>
+        ) : null}
         <button aria-label={ui("Efeito PCM")} onClick={() => createFromAssistant("SFX", "PCM")} type="button"><strong>{ui("Efeito PCM")}</strong><span>{ui("Desenhe efeitos com síntese, samples e envelope.")}</span></button>
         <button aria-label={ui("Importar áudio")} onClick={() => { onImportAudio(); setCreationAssistantOpen(false); }} type="button">
           <strong>{ui("Importar áudio")}</strong>

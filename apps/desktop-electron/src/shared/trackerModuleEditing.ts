@@ -1,10 +1,14 @@
 import type { GBAProjectData } from "./projectFile.js";
+import type { ImportedAssetFile } from "./ipc.js";
 import { audioRecords, audioSourceAsset, audioSourceFormat } from "./audioContract.js";
 import { isTrackerModule, trackerNotePeriod, validateTrackerModuleSong, type TrackerModuleSong, type TrackerModuleCell, type TrackerModuleChannel } from "./trackerModule.js";
 import { extendedNoteByte } from "./extendedTrackerModule.js";
 
 export interface ReadTrackerModuleRequest { projectPath: string; data: GBAProjectData; audioID: string }
 export interface ReadTrackerModuleResult { song?: TrackerModuleSong; error?: string }
+export interface CreateBlankModRequest { projectPath: string; reservedNames: string[] }
+export interface BlankModAsset { asset: ImportedAssetFile; song: TrackerModuleSong }
+export type CreateBlankModResult = BlankModAsset | { error: string };
 export type TrackerModuleEdit =
   | { type: "cell"; patternID: string; channelID: string; row: number; fields: Partial<TrackerModuleCell> & { note?: string; clear?: boolean; clearVolume?: boolean } }
   | { type: "move-cell"; patternID: string; channelID: string; row: number; direction: -1 | 1 }

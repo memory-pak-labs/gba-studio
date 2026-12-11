@@ -21,6 +21,7 @@ import { cartridgeWriterChannels, type CartridgeProgress } from "../shared/cartr
 
 const api: GBAStudioDesktopAPI = {
   readTrackerModule: request => ipcRenderer.invoke(ipcChannels.readTrackerModule, request),
+  createBlankMod: request => ipcRenderer.invoke(ipcChannels.createBlankMod, request),
   cartridgeWriter: {
     status: () => ipcRenderer.invoke(cartridgeWriterChannels.status),
     install: () => ipcRenderer.invoke(cartridgeWriterChannels.install),

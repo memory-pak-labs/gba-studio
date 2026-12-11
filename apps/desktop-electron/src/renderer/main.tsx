@@ -288,7 +288,7 @@ import { PluginCatalogModal } from "./PluginCatalogModal";
 import { saveNewProjectSession } from "./newProjectCreationFlow";
 import { saveExistingProjectSession } from "./projectSaveFlow";
 import { commitEditableTrackerImport, commitProjectAssetImport, commitProjectAssetReplacement, markProjectSessionSaved, reconcileProjectSessionSaved, restoreProjectSessionHistory, selectProjectSessionRoom, type ApplyImportedAssetUsage, type ProjectSession } from "./projectSession";
-import { editTrackerModuleInProject, type TrackerModuleEdit } from "../shared/trackerModuleEditing.js";
+import { editTrackerModuleInProject, prepareTrackerModuleForEditingInProject, type TrackerModuleEdit } from "../shared/trackerModuleEditing.js";
 import { copyName, uniqueDefaultRoomName, droppedFiles, statusText } from "./rendererHelpers";
 import { RoomsWorkspace } from "./roomsWorkspace";
 import { SettingsWorkspace } from "./settingsWorkspace";
@@ -2668,6 +2668,42 @@ function App(): React.ReactElement {
     }
   }
 
+  async function createBlankMod(): Promise<boolean> {
+    const requested = dialogueSessionRef.current;
+    if (!requested?.identity || !window.gbaStudio?.createBlankMod) return false;
+    try {
+      let current = requested;
+      if (!current.path) {
+        const snapshot = structuredClone(current.project.data);
+        const { result } = await saveExistingProjectSession(current, window.gbaStudio.saveProject);
+        publishFeedback(saveProjectFeedback(result));
+        if (result.canceled || result.error || !result.path) return false;
+        const saved = reconcileProjectSessionSaved(dialogueSessionRef.current, requested, result.path, snapshot);
+        if (saved?.identity !== requested.identity || !saved?.path) return false;
+        dialogueSessionRef.current = saved;
+        setSession(saved);
+        current = saved;
+      }
+      const projectPath = current.path;
+      if (!projectPath) return false;
+      const { assets, audioItems } = current.project.data;
+      const reservedNames = [assets, audioItems].flatMap(items => Array.isArray(items)
+        ? items.flatMap(item => typeof item?.name === "string" ? [item.name] : []) : []);
+      const result = await window.gbaStudio.createBlankMod({ projectPath, reservedNames });
+      if ("error" in result) { notifyError(ui(result.error)); return false; }
+      const { asset, song } = result;
+      if (!applyProjectAssetImport(requested, projectPath, [asset],
+        data => prepareTrackerModuleForEditingInProject(data, `audio-${asset.id}`, song))) return false;
+      setFocusedAssetRequest({ assetID: asset.id, assetName: asset.name, kind: "Musica", label: asset.name,
+        targetName: asset.name, workspace: "Audio", requestID: Date.now() });
+      notifySuccess(ui("Áudio criado: {0}.", { 0: asset.name }));
+      return true;
+    } catch (cause) {
+      notifyError(cause instanceof Error ? cause.message : String(cause));
+      return false;
+    }
+  }
+
   async function createAudioInstrument(audioID: string, channelID: string): Promise<void> {
     if (!session) return;
     const name = await prompt("Nome do instrumento compartilhado", "Novo instrumento");
@@ -3858,6 +3894,7 @@ function App(): React.ReactElement {
               onStopEnginePreview={id => window.gbaStudio?.stopAudioPreview(id)}
               onUpdatePcmSfx={(id, fields) => { if (session) updateProjectData(updatePcmSfxInProject(session.project.data, id, fields)); }}
               onCreateAudio={createAudio}
+              onCreateBlankMod={window.gbaStudio ? createBlankMod : undefined}
               onUpdateAudioFields={updateAudioFields}
               onUpdateAudioChannelFields={updateAudioChannelFields}
               onRenameAudioChannel={renameAudioChannel}

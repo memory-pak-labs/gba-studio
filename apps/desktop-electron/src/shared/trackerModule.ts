@@ -97,6 +97,30 @@ function makePattern(index: number, channels: number): TrackerModulePattern {
   return { id: `module-pattern-${index + 1}`, name: `Padrão ${String(index + 1).padStart(2, "0")}`, steps: 64,
     channels: Array.from({ length: channels }, (_, c) => makeChannel(index, c)) };
 }
+
+/** A four-channel ProTracker module with zeroed cells and an original looping sine. */
+export function createBlankModSource(): Uint8Array {
+  const patternOffset = 1084;
+  const sampleOffset = patternOffset + 64 * 4 * 4;
+  const sampleLength = 64;
+  const bytes = new Uint8Array(sampleOffset + sampleLength);
+  const header = view(bytes);
+  const encode = new TextEncoder();
+  bytes.set(encode.encode("GBA Studio"), 0);
+  bytes.set(encode.encode("Seno inicial"), 20);
+  header.setUint16(20 + 22, sampleLength / 2); // MOD stores sample lengths in words.
+  bytes[20 + 25] = 48;
+  header.setUint16(20 + 28, sampleLength / 2); // Loop the entire sample.
+  bytes[950] = 1;
+  bytes[951] = 0x7f;
+  bytes.set(encode.encode("M.K."), 1080);
+  const samples = new Int8Array(bytes.buffer, sampleOffset, sampleLength);
+  for (let index = 0; index < samples.length; index++) {
+    samples[index] = Math.round(88 * Math.sin(index * Math.PI / 16));
+  }
+  return bytes;
+}
+
 function modLayout(bytes: Uint8Array) {
   const count = modChannels(bytes); const length = bytes[950]; integer(length, 1, 128, "Sequência MOD");
   const orders = Array.from(bytes.slice(952, 952 + length)); const patternCount = Math.max(...orders) + 1;
