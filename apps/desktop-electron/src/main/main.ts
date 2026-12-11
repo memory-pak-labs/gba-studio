@@ -1,3 +1,4 @@
+import { registerFailureSharing } from "./failureSharingIpc.js";
 import { AudioPreviewSession } from "./engineAudioPreview.js";
 import type { PrepareAudioPreviewRequest } from "../shared/audioPreview.js";
 import type { OpenDialogOptions, SaveDialogOptions } from "electron";
@@ -73,6 +74,7 @@ import { runCli } from "../cli/runCli.js";
 import {
   ipcChannels,
   type AnalyzeProjectBudgetRequest,
+  type EnginePackInvocationOptions,
   type ExportAudioRequest,
   type ExportDialogueRequest,
   type FetchPluginRepositoryRequest,
@@ -204,6 +206,7 @@ function createWindow(): BrowserWindow {
     }
   });
   editorWindow = window;
+  watchEditorFailures(window);
   window.on("closed", () => {
     if (editorWindow === window) editorWindow = undefined;
   });
@@ -223,7 +226,7 @@ function createWindow(): BrowserWindow {
       event.preventDefault();
       return;
     }
-    if (appUpdates?.state().status !== "installing") closeGuard.handleClose(event);
+    if (!window.webContents.isCrashed() && appUpdates?.state().status !== "installing") closeGuard.handleClose(event);
   });
   windowCloseGuards.set(window, closeGuard);
 
@@ -759,16 +762,17 @@ ipcMain.handle(ipcChannels.generateSpriteReferenceAsset, async (_event, request:
 
 ipcMain.handle(ipcChannels.inspectEnginePack, (_event, preferredPath?: string) => inspectEnginePack({ preferredPath }));
 const playRomCache = new PlayRomCache();
-ipcMain.handle(ipcChannels.runEnginePackDoctor, async (_event, options) => {
+const {observe: observeFailure, watch: watchEditorFailures} = registerFailureSharing(targetWindow);
+ipcMain.handle(ipcChannels.runEnginePackDoctor, observeFailure("preflight", async (_event, options?: EnginePackInvocationOptions) => {
   const selectedPath = inspectEnginePack({ preferredPath: options?.enginePackPath }).selected?.path;
   const result = await runSelectedEnginePackDoctor(options);
   playRomCache.doctorCompleted(options?.projectDir, result, selectedPath);
   return result;
-});
+}, options => options?.preparingRom === true));
 ipcMain.handle(ipcChannels.runEnginePackBuildDryRun, (_event, projectDir: string, enginePackPath?: string) =>
   runSelectedEnginePackBuildDryRun(projectDir, enginePackPath)
 );
-ipcMain.handle(ipcChannels.runEnginePackBuild, async (
+ipcMain.handle(ipcChannels.runEnginePackBuild, observeFailure("build", async (
   _event,
   projectDir: string,
   enginePackPath?: string,
@@ -809,7 +813,7 @@ ipcMain.handle(ipcChannels.runEnginePackBuild, async (
   const changedInputs = await playRomCache.buildCompleted(projectDir, result, selectedPath);
   if (changedInputs) return { ran: true, exitCode: null, error: changedInputs };
   return result;
-});
+}));
 // Opt-in, user-owned credential, main process only. No key is persisted or bridged.
 const analyzeScene = createSceneAnalysisService({
   provider: process.env.GBA_STUDIO_JEV_ENABLED === "1" && process.env.TYPESAFE_API_KEY
@@ -877,7 +881,7 @@ ipcMain.handle(ipcChannels.analyzeProjectBudget, async (_event, request: Analyze
     projectPath: request.projectPath
   });
 });
-ipcMain.handle(ipcChannels.exportEngineProject, async (_event, request: ExportEngineProjectRequest) => {
+ipcMain.handle(ipcChannels.exportEngineProject, observeFailure("export", async (_event, request: ExportEngineProjectRequest) => {
   const preferredEnginePackPath = readProjectEnginePackPath(request.project.data);
   const enginePackStatus = inspectEnginePack({ preferredPath: preferredEnginePackPath });
   const selectedEnginePack = enginePackStatus.selected;
@@ -961,9 +965,9 @@ ipcMain.handle(ipcChannels.exportEngineProject, async (_event, request: ExportEn
       error: error instanceof Error ? error.message : String(error)
     };
   }
-});
+}));
 
-ipcMain.handle(ipcChannels.exportWebProject, async (_event, request: ExportWebProjectRequest) => {
+ipcMain.handle(ipcChannels.exportWebProject, observeFailure("web-export", async (_event, request: ExportWebProjectRequest) => {
   const prepared = prepareWebProjectExport(request.project.data);
   if (!prepared.generated) {
     return { canceled: false, error: prepared.error ?? "Falha ao preparar exportacao Web." };
@@ -1020,7 +1024,7 @@ ipcMain.handle(ipcChannels.exportWebProject, async (_event, request: ExportWebPr
       error: error instanceof Error ? error.message : String(error)
     };
   }
-});
+}));
 
 // Keep each headless invocation independent from the editor's single-instance lock.
 const singleInstanceLock = headlessMode || app.requestSingleInstanceLock();
