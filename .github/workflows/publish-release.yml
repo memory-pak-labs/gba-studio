@@ -1,0 +1,175 @@
+name: Publish release after updater QA
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Assembled draft release tag (including v)
+        required: true
+        type: string
+      source_version:
+        description: Published version to update from (without v)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-assets-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    name: Verify the draft and stage its exact installers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      # GitHub requires write access to download draft release assets.
+      contents: write
+    steps:
+      - name: Require the integration branch
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/develop ]; then
+            echo 'Dispatch release publication from develop.'
+            exit 1
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify checksums and feeds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: python3 scripts/release-qa/publish_release.py stage release-gate
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-draft-snapshot
+          path: release-gate/snapshot/draft.json
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-updater-windows
+          path: release-gate/windows/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-updater-linux
+          path: release-gate/linux/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-updater-macos
+          path: release-gate/macos/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  verify-updaters:
+    name: Installed updater (${{ matrix.platform }})
+    needs: stage
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            runner: windows-2022
+            package_group: windows
+            feed: latest.yml
+          - platform: linux-appimage
+            runner: ubuntu-24.04
+            package_group: linux
+            feed: latest-linux.yml
+          - platform: macos-arm64
+            runner: macos-15
+            package_group: macos
+            feed: latest-mac.yml
+          - platform: macos-intel
+            runner: macos-15-intel
+            package_group: macos
+            feed: latest-mac.yml
+    defaults:
+      run:
+        working-directory: apps/desktop-electron
+        shell: bash
+    env:
+      GBA_UPDATER_QA_ROOT: ${{ github.workspace }}/updater-qa
+      GBA_UPDATER_QA_CANDIDATE_ARTIFACTS: ${{ github.workspace }}/release-candidate
+      GBA_UPDATER_QA_RELEASE_FEED: ${{ github.workspace }}/release-candidate/${{ matrix.feed }}
+      GBA_UPDATER_QA_SOURCE_VERSION: ${{ inputs.source_version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/desktop-electron/package-lock.json
+      - name: Linux AppImage dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libgtk-3-0 libnss3 libasound2t64 libgbm1 libudev-dev libfuse2t64
+      - run: npm ci
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-updater-${{ matrix.package_group }}
+          path: release-candidate
+      - name: Prepare the published installation and verified draft feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          export GBA_UPDATER_QA_TARGET_VERSION="${RELEASE_TAG#v}"
+          node scripts/prepare-published-updater-qa.mjs
+      - name: Exercise the installed updater and project persistence
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a node scripts/smoke-installed-update.mjs
+          else
+            node scripts/smoke-installed-update.mjs
+          fi
+      - name: Upload updater evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-updater-evidence-${{ matrix.platform }}
+          path: updater-qa/evidence/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish the verified draft
+    needs: [stage, verify-updaters]
+    if: github.ref == 'refs/heads/develop' && needs.stage.result == 'success' && needs.verify-updaters.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-draft-snapshot
+          path: release-gate
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: release-updater-evidence-*
+          path: release-gate/evidence
+      - name: Confirm that the tested draft is unchanged and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          SOURCE_VERSION: ${{ inputs.source_version }}
+        run: python3 scripts/release-qa/publish_release.py publish release-gate/draft.json
