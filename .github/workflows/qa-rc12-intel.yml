@@ -1,0 +1,100 @@
+name: RC12 native Intel ROM QA
+
+on:
+  push:
+    branches: [codex/qa-rc12-intel]
+
+jobs:
+  intel-rom:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    permissions:
+      # Downloading a draft asset requires repository write access.
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      GBA_STUDIO_PACKAGED_APP_PATH: ${{ runner.temp }}/rc12-intel/gba-studio.app
+      GBA_STUDIO_OFFLINE_SMOKE: '1'
+      RC12_DMG_SHA256: a61e89e3eac451b4378f5086e588704d5ee5b57c01ce8a145260818a9f5d82ac
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install the signed RC12 Intel draft package
+        id: install
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(uname -m)" = x86_64
+          test "$(node -p process.arch)" = x64
+          test "$(sysctl -n machdep.cpu.vendor)" = GenuineIntel
+          test "$(sysctl -in sysctl.proc_translated)" != 1
+          test "${RUNNER_ARCH}" = X64
+          printf 'macOS %s, %s, %s\n' "$(sw_vers -productVersion)" "$(uname -m)" "$(sysctl -n machdep.cpu.brand_string)"
+
+          release="v0.1.0-rc.12"
+          source="76a099afb9160fe3514eb293b344da6c4e41114f"
+          artifact="GBA-Studio-0.1.0-rc.12-macOS-x64.dmg"
+          git merge-base --is-ancestor "$source" HEAD
+          gh release view "$release" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,targetCommitish,assets |
+            jq -e --arg source "$source" --arg file "$artifact" --arg hash "$RC12_DMG_SHA256" '
+              .isDraft and .isPrerelease and .targetCommitish == $source and
+              any(.assets[]; .name == $file and .state == "uploaded" and .digest == ("sha256:" + $hash))
+            '
+          destination="$(dirname "$GBA_STUDIO_PACKAGED_APP_PATH")"
+          mkdir -p "$destination"
+          gh release download "$release" --repo "$GITHUB_REPOSITORY" --pattern "$artifact" --dir "$destination"
+          dmg="$destination/$artifact"
+          test "$(shasum -a 256 "$dmg" | awk '{print $1}')" = "$RC12_DMG_SHA256"
+          unset GH_TOKEN
+
+          xcrun stapler validate "$dmg"
+          spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
+          mountpoint="$destination/mount"
+          mkdir "$mountpoint"
+          hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mountpoint"
+          trap 'hdiutil detach "$mountpoint"' EXIT
+          ditto "$mountpoint/gba-studio.app" "$GBA_STUDIO_PACKAGED_APP_PATH"
+          app="$GBA_STUDIO_PACKAGED_APP_PATH"
+          test "$(lipo -archs "$app/Contents/MacOS/gba-studio")" = x86_64
+          test "$(plutil -extract CFBundleVersion raw -o - "$app/Contents/Info.plist")" = 18
+          test "$(plutil -extract CFBundleShortVersionString raw -o - "$app/Contents/Info.plist")" = 0.1.0
+          codesign --verify --deep --strict "$app"
+          xcrun stapler validate "$app"
+          spctl --assess --type execute --verbose=2 "$app"
+      - name: Generate and play the complete ROM in mGBA
+        id: play
+        working-directory: apps/desktop-electron
+        env:
+          GBA_STUDIO_KEEP_SMOKE_TEMP: '1'
+        run: |
+          node scripts/smoke-play-window.mjs --packaged
+          result=artifacts/play-window/latest/play_window_smoke_evidence.json
+          jq -e '.ok and .packagedApp and .input.ok and .initial.frame.meaningful and .canvas == {"width":240,"height":160}' "$result"
+          rom="$(jq -er .romPath "$result")"
+          test -s "$rom"
+          test "$(od -An -j 178 -N 1 -tx1 "$rom" | tr -d '[:space:]')" = 96
+          echo '### ROM completa executada no Play integrado' >> "$GITHUB_STEP_SUMMARY"
+          {
+            printf -- '- ROM %s, %s bytes\n' "$(basename "$rom")" "$(stat -f %z "$rom")"
+            printf -- '- SHA-256 `%s`\n' "$(shasum -a 256 "$rom" | awk '{print $1}')"
+            printf -- '- mGBA com framebuffer válido de 240×160 e resposta às teclas.\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Repeat the sprite editing flow and compile from the saved template
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        timeout-minutes: 18
+        working-directory: apps/desktop-electron
+        env:
+          GBA_STUDIO_EXEMPLO_TEMPLATE_OUTPUT: ${{ runner.temp }}/rc12-intel/template-evidence
+        run: |
+          test -x "$GBA_STUDIO_PACKAGED_APP_PATH/Contents/MacOS/gba-studio"
+          node scripts/smoke-electron-exemplo-template.mjs --packaged
+          result="$GBA_STUDIO_EXEMPLO_TEMPLATE_OUTPUT/exemplo_template_evidence.json"
+          jq -e '.ok and .packagedApp and (.checked | index("play-full-project") != null) and (.spriteEdit.tilesAfter == .spriteEdit.tilesBefore + 1)' "$result"
+          jq '{spriteEdit, roms}' "$result"

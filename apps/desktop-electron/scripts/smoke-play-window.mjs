@@ -6,11 +6,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { assertCanonicalP0Source } from "./p0-source-catalog.mjs";
+import { activeBuildRomPaths } from "./exemplo-template-smoke-contract.mjs";
 import { buildPlayWindowCheckedFeatures } from "./play-window-smoke-evidence.mjs";
 import {
   cdpSession,
   createElectronSmokeEnv,
   electronExecutablePath,
+  prepareElectronSmokeLocale,
   renderedText,
   terminateChild,
   wait
@@ -211,7 +213,14 @@ async function main() {
     const mainCdp = cdpSession(mainTarget.webSocketDebuggerUrl);
     await mainCdp.ready;
     try {
+      await prepareElectronSmokeLocale(mainCdp);
       await waitForText(mainCdp, (text) => text.includes("O Último Farol") && text.includes("titulo"), "projeto exemplo P0 no Editor");
+      const preflightDeadline = Date.now() + 90_000;
+      while (!(await evaluate(mainCdp, `document.querySelector('button[aria-label="Executar ROM"]')?.disabled === false`))) {
+        assert(Date.now() < preflightDeadline, "Pré-validação do projeto não habilitou Executar ROM.");
+        await wait(250);
+      }
+      assert(!(await renderedText(mainCdp)).includes("A janela do editor parou de responder."), "O editor exibiu um aviso de falta de resposta antes da compilação.");
       const beforeIDs = new Set((await fetchTargets()).map((target) => target.id));
       await clickRunRom(mainCdp);
       await waitForText(mainCdp, (text) => text.includes("Compilando ROM...") || text.includes("Play Window aberto:"), "compilação da ROM canônica", 300_000);
@@ -263,7 +272,11 @@ async function main() {
     assert(lifecycle.ok, `Recursos retidos após destruir o Play: ${JSON.stringify(lifecycle)}`);
     const afterInput = await waitForPlayerReady(playerCdp);
     const fullscreen = await evaluate(playerCdp, "window.matchMedia('(display-mode: fullscreen)').matches");
-    const romPath = (await listFiles(engineExportRoot)).find((file) => file.endsWith(".gba")) ?? null;
+    const romPaths = activeBuildRomPaths(await listFiles(engineExportRoot));
+    assert(romPaths.length === 1, `Esperada uma ROM nova, encontradas ${romPaths.length}.`);
+    const [romPath] = romPaths;
+    const playedRom = new URL(playerTarget.url).searchParams.get("rom");
+    assert(playedRom && path.basename(playedRom) === path.basename(romPath), "O Player deve executar a ROM gerada neste teste.");
     const screenshot = await playerCdp.send("Page.captureScreenshot", { format: "png" });
     await writeFile(screenshotPath, Buffer.from(screenshot.data, "base64"));
 
