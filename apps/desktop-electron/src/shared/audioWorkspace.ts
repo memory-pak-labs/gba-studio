@@ -4,6 +4,7 @@ import { sceneChangeCommand, sceneChangeCommandParts } from "./sceneChangeComman
 import type { FilesWorkspaceUsageLink } from "./filesWorkspace.js";
 import { audioInstrumentBank, audioInstrumentUsageCount, resolveAudioInstrumentComposition } from "./audioInstruments.js";
 import type { GBAProjectData } from "./projectFile.js";
+import { trackerNotePeriod } from "./trackerModule.js";
 import { audioComposed, audioContractIssues, audioSampleAssets, audioPhysicalChannel, audioSourceAsset, audioSourceFormat } from "./audioContract.js";
 import {
   compileComposedMusicaToTracker,
@@ -2670,6 +2671,56 @@ export function deriveAudioPreviewPlaybackPlan(
     steps,
     totalDurationMs: stepCount * stepDurationMs
   };
+}
+
+export interface AudioNoteAudition {
+  voice: AudioPreviewPlaybackNote;
+  builtin?: { samples: number[]; rate: number };
+  mod?: { source: string; sourceSha256: string; instrument: number; rate: number };
+}
+
+export function deriveAudioNoteAudition(item: AudioWorkspaceItem, channelID: string, stepIndex: number, note: string): AudioNoteAudition | null {
+  const row = item.previewRows.find(candidate => candidate.id === channelID);
+  const pitch = note.trim().toUpperCase();
+  if (!row || row.isMuted || (!row.isSolo && item.soloChannelCount > 0)
+    || !pitch || ["---", "OFF", "CUT", "FADE"].includes(pitch)
+    || row.cells[stepIndex]?.note === pitch) return null;
+
+  if (item.trackerModule) {
+    if (item.trackerModule.format !== "MOD" || !item.source) return null;
+    const cell = row.trackerCells?.[stepIndex];
+    if (!cell) return null;
+    const previous = row.trackerCells?.slice(0, stepIndex).reverse().find(prior => prior.instrument)?.instrument;
+    const first = item.trackerModule.instruments.find(instrument => instrument.length > 0)?.number;
+    const selected = cell.instrument || previous || (row.cells[stepIndex]?.note ? undefined : first);
+    const instrument = item.trackerModule.instruments.find(candidate => candidate.number === selected && candidate.length > 0);
+    if (!instrument) return null;
+    const gain = cell.effect === 12 ? Math.min(cell.parameter, 64) : instrument.volume;
+    const volume = Math.min(15, (15 * gain * (item.volume ?? 100)) / 6400);
+    if (volume <= 0) return null;
+    const rate = Math.min(32768, 7093789 / (trackerNotePeriod(pitch) * 2));
+    return {
+      voice: { note: pitch, channelType: "pcm", frequency: null, channel: 1, oscillator: "square", isNoise: false,
+        duty: 0, volume, attackFrames: 0, releaseFrames: 1, waveform: 0 },
+      mod: { source: item.source, sourceSha256: item.trackerModule.sourceSha256, instrument: instrument.number, rate }
+    };
+  }
+
+  const channel = { ...row, volume: row.volume, instrument: row.instrument, envelope: row.envelope, notes: [pitch] };
+  const audio = { kind: item.kind, synthesis: item.synthesis, bpm: item.bpm, volume: item.volume,
+    patterns: [{ id: "note", steps: 1, channels: [channel] }] };
+  if (item.kind === "SFX") {
+    const compiled = compileComposedSfxToAssetc(audio, "note");
+    const voice = compiled && compiledSfxPreviewPlan(compiled, false)?.steps[0]?.notes[0];
+    return voice ? { voice } : null;
+  }
+  const compiled = compileComposedMusicaToTracker(audio, "note");
+  if (!compiled) return null;
+  const voice = compiledTrackerPreviewPlan(compiled, false, 0, item.sampleSources)?.steps[0]?.notes[0];
+  if (!voice) return null;
+  const sampleIndex = compiled.patterns?.[0]?.steps[0]?.sample_index;
+  const sample = sampleIndex === undefined ? undefined : compiled.samples?.[sampleIndex];
+  return { voice, ...(sample?.samples && sample.sample_rate_hz ? { builtin: { samples: sample.samples, rate: sample.sample_rate_hz } } : {}) };
 }
 
 export function deriveAudioWorkspaceFilterChips(

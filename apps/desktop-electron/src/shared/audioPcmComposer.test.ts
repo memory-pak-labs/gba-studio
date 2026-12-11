@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createBlankProjectData } from "./newProject.js";
 import { audioContractIssues } from "./audioContract.js";
-import { suggestAudioItemName, createAudioPatternInProject, createAudioItemInProject, createAudioChannelInProject, updateAudioChannelFieldsInProject, updateAudioChannelNoteInProject, deriveAudioWorkspacePresentation } from "./audioWorkspace.js";
+import { suggestAudioItemName, createAudioPatternInProject, createAudioItemInProject, createAudioChannelInProject, updateAudioChannelFieldsInProject, updateAudioChannelNoteInProject, deriveAudioWorkspacePresentation, deriveAudioNoteAudition } from "./audioWorkspace.js";
 import { buildAssetcAudioPackGeneration, compileComposedMusicaToTracker } from "./engineProjectExport.js";
 import { defaultPcmSfx, renderPcmSfx, updatePcmSfxInProject } from "./audioPcm.js";
 import { planAssetDeletion, resolveAssetDeletion } from "./assetDeletion.js";
@@ -12,6 +12,18 @@ function song() {
 }
 
 describe("PCM authored audio", () => {
+  it("derives the inserted pitch from the chosen PCM voice without mutating the project", () => {
+    const data = song();
+    const before = structuredClone(data);
+    const [item] = deriveAudioWorkspacePresentation(data).items;
+    const first = item.previewRows[0].id;
+    expect(deriveAudioNoteAudition(item, first, 1, "C5")).toMatchObject({
+      voice: { note: "C5", sample: { pitchRatio: 523 / 262, loop: true } },
+      builtin: { rate: 262 * 64, samples: expect.any(Array) }
+    });
+    expect(deriveAudioNoteAudition(item, first, 1, "---")).toBeNull();
+    expect(data).toEqual(before);
+  });
   it("starts a PCM song with one blank pattern and playable instruments", () => {
     let data = createAudioItemInProject(blank(), { id: "first", name: "nova_musica", kind: "Musica", synthesis: "PCM" });
     expect(suggestAudioItemName(data, "Musica", "PCM")).toBe("nova_musica_2");

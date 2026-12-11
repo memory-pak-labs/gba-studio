@@ -2688,14 +2688,15 @@ function App(): React.ReactElement {
       setStatus(ui("Música pronta para editar."));
     } catch (cause) { notifyError(cause instanceof Error ? cause.message : String(cause)); }
   }
-  function updateTrackerModule(audioID: string, edit: TrackerModuleEdit): void {
-    const current = dialogueSessionRef.current; if (!current) return;
+  function updateTrackerModule(audioID: string, edit: TrackerModuleEdit): boolean {
+    const current = dialogueSessionRef.current; if (!current) return false;
     try {
-      const data = editTrackerModuleInProject(current.project.data, audioID, edit); if (data === current.project.data) return;
+      const data = editTrackerModuleInProject(current.project.data, audioID, edit); if (data === current.project.data) return false;
       const history = pushProjectHistory({ present: current.project.data, undoStack: current.undoStack, redoStack: current.redoStack }, data);
       const next = { ...current, dirty: true, project: { data: history.present, summary: summarizeGBAProject(history.present) }, undoStack: history.undoStack, redoStack: history.redoStack };
       dialogueSessionRef.current = next; setSession(next); setStatus(ui("Música atualizada."));
-    } catch (cause) { notifyError(cause instanceof Error ? cause.message : String(cause)); }
+      return true;
+    } catch (cause) { notifyError(cause instanceof Error ? cause.message : String(cause)); return false; }
   }
   function updateAudioInstrument(id: string, fields: UpdateAudioInstrumentFields): void {
     if (!session) return;
@@ -2729,25 +2730,23 @@ function App(): React.ReactElement {
     }
   }
 
-  async function updateAudioChannelNote(audioID: string, channelID: string, stepIndex: number, currentNote: string | null): Promise<void> {
-    if (!session) return;
+  async function updateAudioChannelNote(audioID: string, channelID: string, stepIndex: number, currentNote: string | null): Promise<string | null> {
+    if (!session) return null;
     const nextNote = await prompt(`Nota do passo ${stepIndex + 1}`, currentNote ?? "");
-    if (nextNote === null) return;
-
-    setAudioChannelNote(audioID, channelID, stepIndex, nextNote);
+    return nextNote !== null && setAudioChannelNote(audioID, channelID, stepIndex, nextNote) ? nextNote : null;
   }
 
-  function setAudioChannelNote(audioID: string, channelID: string, stepIndex: number, note: string): void {
-    if (!session) return;
+  function setAudioChannelNote(audioID: string, channelID: string, stepIndex: number, note: string): boolean {
+    if (!session) return false;
     const nextData = updateAudioChannelNoteInProject(session.project.data, audioID, {
       channelID,
       stepIndex,
       note
     });
-    if (nextData !== session.project.data) {
-      updateProjectData(nextData);
-      setStatus(ui("Nota do tracker atualizada."));
-    }
+    if (nextData === session.project.data) return false;
+    updateProjectData(nextData);
+    setStatus(ui("Nota do tracker atualizada."));
+    return true;
   }
 
   function moveAudioChannelNote(audioID: string, channelID: string, stepIndex: number, direction: -1 | 1): void {

@@ -2,12 +2,20 @@ import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { parseTrackerModule, validateTrackerModuleSong, writeTrackerModule } from "./trackerModule.js";
+import { parseTrackerModule, readModInstrumentSample, validateTrackerModuleSong, writeTrackerModule } from "./trackerModule.js";
 import { makeEditableModFixture, makeEditableS3mFixture } from "./trackerModuleFixtures.js";
 
 const parse = (bytes: Uint8Array, format: "MOD" | "S3M") => parseTrackerModule(bytes, format, createHash("sha256").update(bytes).digest("hex"));
 
 describe("native tracker module editing", () => {
+  it("reads a signed instrument from the original MOD independently of its notes", () => {
+    const module = makeEditableModFixture(8);
+    const sample = readModInstrumentSample(module, 1);
+    expect(sample.samples).toHaveLength(64);
+    expect(sample.samples[24]).toBe(-90);
+    expect(sample.loop).toEqual({ start: 0, end: 64 });
+    expect(() => readModInstrumentSample(module.subarray(0, -1), 1)).toThrow(/truncado/i);
+  });
   it("rejects a S3M instrument number that would wrap around its one-byte cell", () => {
     const song = parse(makeEditableS3mFixture(), "S3M");
     const instrument = song.trackerModule.instruments[0];

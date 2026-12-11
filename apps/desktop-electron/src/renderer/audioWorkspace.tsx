@@ -2,6 +2,7 @@ import { useWorkspaceState, useWorkspaceRef, useWorkspaceChangeEffect } from "./
 import { PCM_INSTRUMENTS, type PcmSfxConfig } from "../shared/audioPcm.js";
 import type { PrepareAudioPreviewRequest, EngineAudioPreviewResult } from "../shared/audioPreview.js";
 import { startEngineAudioPreview } from "./engineAudioPreview.js";
+import { createAudioNotePlayer } from "./audioNoteAudition.js";
 import { PcmSfxEditor } from "./PcmSfxEditor.js";
 import { WavSampleEditor } from "./WavSampleEditor.js";
 import type { WavEdit } from "../shared/wavEditing.js";
@@ -12,17 +13,17 @@ import { wavSampleLoop } from "../shared/wavSampleLoop";
 import { Play, Square, Plus, Minus, Search, Upload, Music2, AudioLines, ListFilter, AlertTriangle, SlidersHorizontal, X } from "lucide-react";
 import { AudioGroovePiano, grooveTrackName, grooveHardwareLabel, grooveTrackTone } from "./AudioGroovePiano";
 import type { UpdateAudioInstrumentFields } from "../shared/audioInstruments.js";
-import { editedWavPreviewBytes, resolveAudioPreviewSourceURL, startComposedAudioPreview } from "./audioPreviewPlayback";
+import { editedWavPreviewBytes, playPreviewNoise, playPreviewSample, playPreviewTone, resolveAudioPreviewSourceURL, startComposedAudioPreview } from "./audioPreviewPlayback";
 import { type CSSProperties, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   deriveAudioChannelMixing,
   deriveAudioExportSummary,
+  deriveAudioNoteAudition,
   deriveAudioPreviewPlaybackPlan,
   deriveAudioStepToolbarState,
   deriveAudioWorkspaceFilterChips,
   filterAudioWorkspaceItems,
   type AudioComposerTab,
-  type AudioPreviewPlaybackNote,
   type AudioWorkspaceFilterStatus,
   type AudioWorkspaceItem,
   type AudioWorkspaceOriginFilter,
@@ -58,7 +59,7 @@ const composerTabs: { id: AudioComposerTab; label: string }[] = [
 interface AudioWorkspaceProps {
   onUpdateWavEdit?(assetID: string, edit: WavEdit | null): void;
   onCreateEditableTracker?(audioID: string): void | Promise<void>;
-  onUpdateTrackerModule?(audioID: string, edit: TrackerModuleEdit): void;
+  onUpdateTrackerModule?(audioID: string, edit: TrackerModuleEdit): boolean | void;
   onCreateAudioInstrument?(audioID: string, channelID: string): void;
   onUpdateAudioInstrument?(id: string, fields: UpdateAudioInstrumentFields): void;
   onRemoveAudioInstrument?(id: string): void;
@@ -79,12 +80,12 @@ interface AudioWorkspaceProps {
   onUpdateAudioChannelType(audioID: string, channelID: string, currentType: string): void;
   onCreateAudioChannel(audioID: string, patternID: string | null): void;
   onRemoveAudioChannel(audioID: string, channelID: string, currentName: string): void;
-  onSetAudioChannelNote(audioID: string, channelID: string, stepIndex: number, note: string): void;
+  onSetAudioChannelNote(audioID: string, channelID: string, stepIndex: number, note: string): boolean | void;
   onApplyAudioPatternPreset(audioID: string): void;
   onMoveAudioChannelNote(audioID: string, channelID: string, stepIndex: number, direction: -1 | 1): void;
   onTransposeAudioChannel(audioID: string, channelID: string, deltaSemitones: number): void;
   onTransposeAudioChannelNote(audioID: string, channelID: string, stepIndex: number, deltaSemitones: number): void;
-  onUpdateAudioChannelNote(audioID: string, channelID: string, stepIndex: number, currentNote: string | null): void;
+  onUpdateAudioChannelNote(audioID: string, channelID: string, stepIndex: number, currentNote: string | null): Promise<string | null> | void;
   onUpdateAudioPatternOrderSlot(audioID: string, slotIndex: number, patternID: string): void;
   onCreateAudioPattern(audioID: string): void;
   onRenameAudioPattern(audioID: string, patternID: string, currentName: string): void;
@@ -506,6 +507,13 @@ export function AudioWorkspace({
   const detailsButtonRef = useRef<HTMLButtonElement>(null);
   const detailsCloseRef = useRef<HTMLButtonElement>(null);
   const [previewScope, setPreviewScope] = useWorkspaceState<"pattern" | "sequence">("audio.previewScope", "pattern");
+  const [auditionNotes, setAuditionNotes] = useWorkspaceState("audio.auditionNotes", true);
+  const notePlayer = useRef<ReturnType<typeof createAudioNotePlayer> | null>(null);
+  useEffect(() => () => {
+    const current = notePlayer.current;
+    notePlayer.current = null;
+    if (current) void current.close().catch(() => undefined);
+  }, [projectPath, selectedAudioID, auditionNotes, previewStopRequest]);
   const playbackRef = useRef<{ context: AudioContext; stop(): void } | null>(null);
   const playbackRequest = useRef(0);
   const nativeRef = useRef<ReturnType<typeof startEngineAudioPreview> | null>(null);
@@ -790,7 +798,21 @@ export function AudioWorkspace({
   const playingItem = presentation.items.find(item => item.id === auditionAudioID) ?? activeItem;
   const previewPlan = playingItem ? deriveAudioPreviewPlaybackPlan(playingItem, { scope: previewScope }) : null;
 
+  function auditionNote(item: AudioWorkspaceItem, channelID: string, step: number, note: string): void {
+    if (!auditionNotes || !window.AudioContext) return;
+    try {
+      const audition = deriveAudioNoteAudition(item, channelID, step, note);
+      if (!audition) return;
+      const edit = presentation?.sampleInstruments?.find(sample => sample.source === audition.voice.sample?.source)?.edit;
+      const player = notePlayer.current ??= createAudioNotePlayer(new AudioContext());
+      void player.play(audition, projectPath, edit).catch(() => undefined);
+    } catch {
+      // Authoring remains available when the host cannot open audio.
+    }
+  }
+
   function stopAudioPreview(nextStatus = "Parado"): void {
+    notePlayer.current?.stop();
     playbackRequest.current += 1;
     nativeRef.current?.stop(); nativeRef.current = null;
     const current = playbackRef.current;
@@ -802,78 +824,6 @@ export function AudioWorkspace({
     setPlaybackStepIndex(null);
     setAuditionAudioID(null);
     setPlaybackStatus(nextStatus);
-  }
-
-  function pulsePeriodicWave(context: AudioContext, duty: number): PeriodicWave {
-    const dutyCycles = [0.125, 0.25, 0.5, 0.75];
-    const cycle = dutyCycles[Math.max(0, Math.min(3, duty))] ?? 0.5;
-    const harmonics = 32;
-    const real = new Float32Array(harmonics + 1);
-    const imaginary = new Float32Array(harmonics + 1);
-    for (let harmonic = 1; harmonic <= harmonics; harmonic += 1) {
-      real[harmonic] = 2 * Math.sin(Math.PI * harmonic * cycle) / (Math.PI * harmonic);
-      imaginary[harmonic] = 2 * (1 - Math.cos(2 * Math.PI * harmonic * cycle)) / (2 * Math.PI * harmonic);
-    }
-    return context.createPeriodicWave(real, imaginary, { disableNormalization: false });
-  }
-
-  function connectPreviewGain(context: AudioContext, gain: GainNode, note?: AudioPreviewPlaybackNote): void {
-    if (note?.pan !== undefined && typeof context.createStereoPanner === "function") {
-      const pan = context.createStereoPanner(); pan.pan.value = Math.max(-1, Math.min(1, note.pan / 127));
-      gain.connect(pan); pan.connect(context.destination);
-    } else gain.connect(context.destination);
-  }
-
-  function playTone(
-    context: AudioContext,
-    frequency: number,
-    startTime: number,
-    duration: number,
-    note?: AudioPreviewPlaybackNote
-  ): void {
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    if (note?.oscillator === "triangle") {
-      oscillator.type = note.waveform === 3 ? "sawtooth" : note.waveform === 2 ? "sine" : "triangle";
-    } else if (note?.oscillator === "square") {
-      oscillator.setPeriodicWave(pulsePeriodicWave(context, note.duty));
-    } else {
-      oscillator.type = "square";
-    }
-    oscillator.frequency.setValueAtTime(frequency, startTime);
-    const peak = Math.max(0.0001, 0.11 * ((note?.volume ?? 12) / 15));
-    const attack = Math.min(duration * 0.5, (note?.attackFrames ?? 1) / 60);
-    const release = Math.min(duration * 0.75, (note?.releaseFrames ?? 2) / 60);
-    gain.gain.setValueAtTime(0.0001, startTime);
-    gain.gain.exponentialRampToValueAtTime(peak, startTime + Math.max(0.005, attack));
-    gain.gain.setValueAtTime(peak, Math.max(startTime + Math.max(0.005, attack), startTime + duration - release));
-    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
-    oscillator.connect(gain);
-    connectPreviewGain(context, gain, note);
-    oscillator.start(startTime);
-    oscillator.stop(startTime + duration + 0.02);
-  }
-
-  function playNoise(context: AudioContext, startTime: number, duration: number, note?: AudioPreviewPlaybackNote): void {
-    const sampleRate = context.sampleRate;
-    const frameCount = Math.max(1, Math.floor(sampleRate * duration));
-    const buffer = context.createBuffer(1, frameCount, sampleRate);
-    const data = buffer.getChannelData(0);
-    let lfsr = note?.duty === 1 ? 0x7f : 0x7fff;
-    const bitMask = note?.duty === 1 ? 0x40 : 0x4000;
-    for (let index = 0; index < frameCount; index += 1) {
-      const feedback = (lfsr ^ (lfsr >> 1)) & 1;
-      lfsr = (lfsr >> 1) | (feedback ? bitMask : 0);
-      data[index] = (lfsr & 1 ? 1 : -1) * (1 - index / frameCount);
-    }
-    const source = context.createBufferSource();
-    const gain = context.createGain();
-    gain.gain.setValueAtTime(0.12 * ((note?.volume ?? 12) / 15), startTime);
-    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
-    source.buffer = buffer;
-    source.connect(gain);
-    connectPreviewGain(context, gain, note);
-    source.start(startTime);
   }
 
   async function playAudioPreview(item: AudioWorkspaceItem): Promise<void> {
@@ -946,21 +896,9 @@ export function AudioWorkspace({
           onStep: setPlaybackStepIndex, onEnded: ended,
           playNote: (note, when, duration) => {
             if (note.sample) {
-              const source = context.createBufferSource(); const gain = context.createGain();
-              source.buffer = sampleBuffers.get(note.sample.source)!; source.loop = note.sample.loop;
-              const loop = sampleLoops.get(note.sample.source);
-              if (loop) { source.loopStart = loop.start; source.loopEnd = loop.end; }
-              source.playbackRate.setValueAtTime(note.sample.pitchRatio, when);
-              const peak = 0.3 * note.volume / 15;
-              const attack = Math.min(duration, note.attackFrames / 60);
-              const release = Math.min(duration - attack, note.releaseFrames / 60);
-              gain.gain.setValueAtTime(attack ? 0 : peak, when);
-              if (attack) gain.gain.linearRampToValueAtTime(peak, when + attack);
-              gain.gain.setValueAtTime(peak, when + duration - release);
-              gain.gain.linearRampToValueAtTime(0, when + duration);
-              source.connect(gain); connectPreviewGain(context, gain, note); source.start(when); source.stop(when + duration);
-            } else if (note.isNoise) playNoise(context, when, duration, note);
-            else playTone(context, note.frequency ?? 440, when, duration, note);
+              playPreviewSample(context, sampleBuffers.get(note.sample.source)!, note, when, duration, sampleLoops.get(note.sample.source));
+            } else if (note.isNoise) playPreviewNoise(context, when, duration, note);
+            else playPreviewTone(context, note.frequency ?? 440, when, duration, note);
           }
         });
         playbackRef.current = { context, stop };
@@ -1094,13 +1032,22 @@ export function AudioWorkspace({
               <button type="button" aria-label={ui("Aumentar BPM")} disabled={!activeItem || !canEditTempo || moduleTempoLocked || (activeItem.bpm ?? 120) >= maxTempo} onClick={() => activeItem && onUpdateAudioFields(activeItem.id, { bpm: (activeItem.bpm ?? 120) + 1 })}><Plus size={14} /></button>
             </div> : null}
             <label className="audio-groove-switch"><input type="checkbox" aria-label={ui("Loop")} checked={activeItem?.loops ?? false} disabled={!activeItem || activeItem.kind === "SFX" && activeItem.origin === "Composto" && !activeItem.pcmSfx} onChange={event => activeItem && onUpdateAudioFields(activeItem.id, { loops: event.currentTarget.checked })} /><span>{ui("Repetir")}</span></label>
+            {activeItem && !activeItem.pcmSfx && (activeItem.trackerModule?.format === "MOD" || !activeItem.trackerModule && activeItem.origin === "Composto") ? (
+              <label className="audio-groove-switch">
+                <input type="checkbox" checked={auditionNotes} onChange={event => setAuditionNotes(event.currentTarget.checked)} />
+                <span>{ui("Ouvir ao inserir")}</span>
+              </label>
+            ) : null}
             {activeItem && (activeItem.origin === "Composto" || activeItem.trackerModule) && !activeItem.pcmSfx ? <div className="audio-groove-preview-scope" aria-label={ui("Trecho da prévia")}><span>{ui("Prévia")}</span><button type="button" aria-pressed={previewScope === "pattern"} onClick={() => setPreviewScope("pattern")}>{ui("Padrão")}</button><button type="button" aria-pressed={previewScope === "sequence"} onClick={() => setPreviewScope("sequence")}>{ui("Música")}</button></div> : null}
           </div>
           {activeItem?.pcmSfx ? <>
             <PcmSfxEditor key={activeItem.id} config={activeItem.pcmSfx} samples={presentation.sampleInstruments ?? []} sampleEditor={wavEditor} onChange={config => onUpdatePcmSfx?.(activeItem.id, config)} onEditing={() => { if (nativeRef.current) stopAudioPreview(); }} />
             <div className="audio-groove-dock"><label className="audio-groove-slider"><span>{ui("Volume geral")} <output>{activeItem.volume ?? 80}%</output></span><input aria-label={ui("Volume geral")} type="range" min={0} max={100} value={activeItem.volume ?? 80} onChange={event => onUpdateAudioFields(activeItem.id, { volume: event.currentTarget.valueAsNumber })} /></label><button ref={detailsButtonRef} type="button" aria-controls={detailsID} aria-expanded={detailsOpen} onClick={() => setDetailsOpen(!detailsOpen)}>{ui("Detalhes")}</button></div>
           </> : activeItem?.trackerModule ? <TrackerModuleComposer item={activeItem} mode={composerTab} onMode={setComposerTab}
-            selectedCell={selectedCell} onSelect={setSelectedCell} onEdit={edit => onUpdateTrackerModule?.(activeItem.id, edit)} onDetails={() => setDetailsOpen(!detailsOpen)} />
+            selectedCell={selectedCell} onSelect={setSelectedCell} onEdit={edit => {
+              if (!onUpdateTrackerModule || onUpdateTrackerModule(activeItem.id, edit) === false) return;
+              if (edit.type === "cell" && typeof edit.fields.note === "string") auditionNote(activeItem, edit.channelID, edit.row, edit.fields.note);
+            }} onDetails={() => setDetailsOpen(!detailsOpen)} />
           : activeItem?.origin === "Composto" ? <>
             <div className="audio-groove-patterns" aria-label={ui("Padrões de {0}", { 0: activeItem.name })}>
               {activeItem.patterns.map(pattern => <button type="button" key={pattern.id} aria-pressed={activeItem.activePatternID === pattern.id} className={activeItem.activePatternID === pattern.id ? "active" : ""} onClick={() => { setSelectedCell(null); onSetActivePattern(activeItem.id, pattern.id); }} onContextMenu={event => openPatternContextMenu(event, pattern.id, pattern.name)}>{pattern.name}</button>)}
@@ -1109,7 +1056,9 @@ export function AudioWorkspace({
             </div>
             {showWav ? sampleEditorView : null}
             {!showWav && composerTab === "piano" ? <AudioGroovePiano item={activeItem} instruments={presentation.instruments} samples={presentation.sampleInstruments} selectedCell={selectedCell} selectedChannelID={channelMixing.channelID} playbackStep={previewScope === "pattern" && auditionAudioID === activeItem.id ? playbackStepIndex : null}
-              onCreateChannel={() => onCreateAudioChannel(activeItem.id, activeItem.activePatternID)} onSelectCell={setSelectedCell} onSetNote={(channelID, step, note) => onSetAudioChannelNote(activeItem.id, channelID, step, note)} onUpdateChannel={(channelID, fields) => onUpdateAudioChannelFields(activeItem.id, channelID, fields)} /> : null}
+              onCreateChannel={() => onCreateAudioChannel(activeItem.id, activeItem.activePatternID)} onSelectCell={setSelectedCell} onSetNote={(channelID, step, note) => {
+                if (onSetAudioChannelNote(activeItem.id, channelID, step, note) !== false) auditionNote(activeItem, channelID, step, note);
+              }} onUpdateChannel={(channelID, fields) => onUpdateAudioChannelFields(activeItem.id, channelID, fields)} /> : null}
             {!showWav && composerTab === "tracker" ? audioStepTracker(activeItem, selectedCell, setSelectedCell, onApplyAudioPatternPreset, onMoveAudioChannelNote, onSetAudioChannelNote, previewScope === "pattern" && auditionAudioID === activeItem.id ? playbackStepIndex : null) : null}
             {!showWav && composerTab === "sequence" ? audioPatternSequence(activeItem, patternID => onSetActivePattern(activeItem.id, patternID), onUpdateAudioPatternOrderSlot, onDuplicatePattern, onClearPatternSequence, onMovePatternOrderSlot, onCreateAudioPattern, onRenameAudioPattern, onRemoveAudioPattern, openPatternContextMenu) : null}
             <div className={`audio-groove-dock groove-${grooveTrackTone(selectedRow?.type ?? "pulse1")}`} role="group" aria-label={ui("Controles da faixa")}>
@@ -1155,7 +1104,12 @@ export function AudioWorkspace({
             {activeItem.origin === "Composto" && !activeItem.pcmSfx && !activeItem.trackerModule ? <>
               <div className="audio-groove-note-tools" role="toolbar" aria-label={ui("Ferramentas do piano roll")}>
                 <button type="button" onClick={() => onApplyAudioPatternPreset(activeItem.id)}>{ui("Preset do pattern")}</button><button type="button" disabled={activeItem.previewRows.length >= (activeItem.synthesis === "PCM" ? 16 : activeItem.kind === "SFX" ? 1 : 4)} onClick={() => onCreateAudioChannel(activeItem.id, activeItem.activePatternID)}>{ui("Novo canal")}</button>
-                <button type="button" disabled={!selectedCell} onClick={() => selectedCell && onUpdateAudioChannelNote(activeItem.id, selectedCell.channelID, selectedCell.stepIndex, selectedRow?.cells[selectedCell.stepIndex]?.note ?? null)}>{ui("Editar nota")}</button>
+                <button type="button" disabled={!selectedCell} onClick={async () => {
+                  if (!selectedCell) return;
+                  const { channelID, stepIndex } = selectedCell;
+                  const note = await onUpdateAudioChannelNote(activeItem.id, channelID, stepIndex, selectedRow?.cells[stepIndex]?.note ?? null);
+                  if (typeof note === "string") auditionNote(activeItem, channelID, stepIndex, note);
+                }}>{ui("Editar nota")}</button>
                 <button type="button" disabled={!selectedCell} onClick={() => selectedCell && onSetAudioChannelNote(activeItem.id, selectedCell.channelID, selectedCell.stepIndex, "")}>{ui("Limpar nota")}</button>
                 {[-1, 1].map(delta => <button type="button" key={delta} disabled={!selectedCell} onClick={() => selectedCell && onTransposeAudioChannelNote(activeItem.id, selectedCell.channelID, selectedCell.stepIndex, delta)}>{ui("Nota ")}{delta > 0 ? "+1" : "-1"}</button>)}
               </div>

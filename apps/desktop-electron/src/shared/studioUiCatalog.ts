@@ -227,6 +227,7 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
   "Nova música PCM": ["Nova música PCM", "New PCM music", "Nueva música PCM"],
   "Este arquivo contém áudio gravado. Para compor com notas e instrumentos, crie uma Música PCM.": ["Este arquivo contém áudio gravado. Para compor com notas e instrumentos, crie uma Música PCM.", "This file contains recorded audio. To compose with notes and instruments, create PCM music.", "Este archivo contiene audio grabado. Para componer con notas e instrumentos, crea una música PCM."],
   "Reduzir zoom da forma de onda": ["Reduzir zoom da forma de onda", "Zoom out waveform", "Alejar forma de onda"],
+  "Ouvir ao inserir": ["Ouvir ao inserir", "Play notes as entered", "Oír al insertar"],
   "Ampliar forma de onda": ["Ampliar forma de onda", "Zoom in waveform", "Ampliar forma de onda"],
   "Lendo amostras WAV…": ["Lendo amostras WAV…", "Reading WAV samples…", "Leyendo samples WAV…"],
   "Arraste para selecionar um trecho. As edições afetam todos os usos deste sample no projeto; o arquivo original é preservado.": ["Arraste para selecionar um trecho. As edições afetam todos os usos deste sample no projeto; o arquivo original é preservado.", "Drag to select a range. Edits affect every use of this sample in the project; the original file is preserved.", "Arrastra para seleccionar un tramo. Las ediciones afectan a todos los usos del sample en el proyecto; el archivo original se conserva."],
