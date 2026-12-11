@@ -75,8 +75,11 @@ describe("PCM authored audio", () => {
     expect(deriveAudioWorkspacePresentation(data).items[0].previewRows).toHaveLength(16);
   });
 
-  it("renders six distinct built-in percussion samples as bounded, deterministic one-shots", () => {
-    const instruments = ["PCM Kick", "PCM Snare", "PCM Closed Hat", "PCM Open Hat", "PCM Clap", "PCM Tom"];
+  it("renders nine distinct built-in percussion samples as bounded, deterministic one-shots", () => {
+    const instruments = [
+      "PCM Kick", "PCM Snare", "PCM Closed Hat", "PCM Open Hat", "PCM Clap", "PCM Tom",
+      "PCM Shaker", "PCM Rimshot", "PCM Cowbell"
+    ];
     const kit = instruments.map(pcmInstrumentSource);
     expect(new Set(kit.map(sample => JSON.stringify(sample.samples))).size).toBe(instruments.length);
     kit.forEach((sample, index) => {
@@ -87,7 +90,7 @@ describe("PCM authored audio", () => {
       expect(Math.max(...sample.samples)).toBeGreaterThan(30);
       expect(Math.min(...sample.samples)).toBeGreaterThanOrEqual(-127);
     });
-    expect(kit[3].samples.length).toBeGreaterThan(kit[2].samples.length);
+    expect(pcmInstrumentSource("PCM Open Hat").samples.length).toBeGreaterThan(pcmInstrumentSource("PCM Closed Hat").samples.length);
   });
 
   it("puts kick and hi-hat in the same PCM row and auditions the same hi-hat sample", () => {

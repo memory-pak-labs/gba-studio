@@ -21982,6 +21982,9 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
   "Chimbal aberto": ["Chimbal aberto", "Open hi-hat", "Charles abierto"],
   "Clap": ["Clap", "Clap", "Palmas"],
   "Tom": ["Tom", "Tom", "Tom"],
+  "Chocalho": ["Chocalho", "Shaker", "Sonajero"],
+  "Aro de caixa": ["Aro de caixa", "Rimshot", "Golpe de aro"],
+  "Cowbell": ["Cowbell", "Cowbell", "Cencerro"],
   "Caixa": [
     "Caixa",
     "Snare",

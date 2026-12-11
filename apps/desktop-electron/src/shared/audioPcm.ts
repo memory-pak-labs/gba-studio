@@ -6,7 +6,13 @@ export const PCM_INSTRUMENTS = ["PCM Sine", "PCM Triangle", "PCM Square", "PCM S
 interface PcmPercussionInstrument {
   label: string;
   durationMs: number;
-  tone?: { startHz: number; endHz: number; gain: number; decayMs: number };
+  tone?: {
+    startHz: number;
+    endHz: number;
+    gain: number;
+    decayMs: number;
+    overtone?: { ratio: number; gain: number; decayMs: number };
+  };
   noise?: { gain: number; decayMs: number; highPass: number; burstsMs?: number[] };
 }
 
@@ -26,7 +32,16 @@ export const PCM_PERCUSSION_INSTRUMENTS: ReadonlyMap<string, PcmPercussionInstru
     noise: { gain: 1, decayMs: 32, highPass: 0.55, burstsMs: [0, 12, 25] } }],
   ["PCM Tom", { label: "Tom", durationMs: 200,
     tone: { startHz: 235, endHz: 112, gain: 0.89, decayMs: 67 },
-    noise: { gain: 0.15, decayMs: 12, highPass: 0.25 } }]
+    noise: { gain: 0.15, decayMs: 12, highPass: 0.25 } }],
+  ["PCM Shaker", { label: "Chocalho", durationMs: 125,
+    noise: { gain: 1.05, decayMs: 24, highPass: 0.72, burstsMs: [0, 16, 31, 47] } }],
+  ["PCM Rimshot", { label: "Aro de caixa", durationMs: 56,
+    tone: { startHz: 1240, endHz: 880, gain: 0.8, decayMs: 11 },
+    noise: { gain: 0.4, decayMs: 6, highPass: 0.3 } }],
+  ["PCM Cowbell", { label: "Cowbell", durationMs: 230,
+    tone: { startHz: 540, endHz: 540, gain: 0.54, decayMs: 65,
+      overtone: { ratio: 845 / 540, gain: 0.44, decayMs: 48 } },
+    noise: { gain: 0.12, decayMs: 5, highPass: 0.4 } }]
 ]);
 
 export const PCM_WAVEFORMS = ["sine", "triangle", "square", "saw", "noise"] as const;
@@ -116,7 +131,10 @@ function renderPcmPercussion({ durationMs, tone, noise }: PcmPercussionInstrumen
     if (tone) {
       const frequency = tone.endHz + (tone.startHz - tone.endHz) * Math.exp(-timeMs / 24);
       phase += frequency / PCM_PERCUSSION_SAMPLE_RATE;
-      value += Math.sin(phase * 2 * Math.PI) * tone.gain * Math.exp(-timeMs / tone.decayMs);
+      const angle = phase * 2 * Math.PI;
+      value += Math.sin(angle) * tone.gain * Math.exp(-timeMs / tone.decayMs);
+      const overtone = tone.overtone;
+      if (overtone) value += Math.sin(angle * overtone.ratio) * overtone.gain * Math.exp(-timeMs / overtone.decayMs);
     }
     if (noise) {
       const raw = random();
