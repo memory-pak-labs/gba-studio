@@ -62,6 +62,8 @@ def read_draft(repo, tag):
 def snapshot(release, tag):
     require(TAG.fullmatch(tag) and release["draft"] and release["tag_name"] == tag,
             "Expected a draft for the requested release tag")
+    require(release["prerelease"] == ("-" in tag),
+            "Draft release channel does not match its version tag")
     require(re.fullmatch(r"[a-f0-9]{40}", release["target_commitish"]),
             "Draft must target a full candidate commit SHA")
     assets = {}

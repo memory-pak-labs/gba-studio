@@ -96,6 +96,8 @@ class PublicationTests(unittest.TestCase):
         release = self.release()
         with self.assertRaisesRegex(ValueError, "Expected a draft"):
             gate.snapshot(dict(release, draft=False), self.tag)
+        with self.assertRaisesRegex(ValueError, "channel does not match"):
+            gate.snapshot(dict(release, prerelease=False), self.tag)
 
         verified = gate.snapshot(release, self.tag)
         with TemporaryDirectory() as temporary:

@@ -14,6 +14,10 @@ const github = `https://github.com/${repo}/releases`;
 const releasePath = `/${repo}/releases`;
 export const macBundleFiles = ['MacOS/gba-studio', 'Resources/app.asar', 'CodeResources'];
 
+export function stableUpdateRelease(version) {
+  return version.includes('-') ? null : { tag_name: `v${version}` };
+}
+
 export async function verifyPublishedMacBundle(app) {
   await run('/usr/bin/codesign', ['--verify', '--deep', '--strict', app]);
   if (!(await stat(path.join(app, 'Contents', 'CodeResources'))).size) throw new Error('Stapled macOS ticket is empty');
@@ -196,11 +200,15 @@ export async function startPublishedUpdaterFixture(root, fixture, requests) {
   const feed = fixture.releaseFeed ?? {
     version: fixture.targetVersion, files, path: files[0].url, sha512: files[0].sha512, releaseDate: fixture.releaseDate
   };
+  const stableRelease = stableUpdateRelease(fixture.targetVersion);
   const downloadPath = `${releasePath}/download/v${fixture.targetVersion}`;
   const server = createServer({ cert, key }, (req, res) => {
     const name = new URL(req.url, 'https://github.com').pathname;
     requests.push(name);
     if (name === `${releasePath}.atom`) return res.writeHead(200, { 'Content-Type': 'application/atom+xml' }).end(atom);
+    if (stableRelease && name === `/repos${releasePath}/latest`) {
+      return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(stableRelease));
+    }
     if (name === `${downloadPath}/${channel}`) return res.writeHead(200, { 'Content-Type': 'application/yaml' }).end(JSON.stringify(feed));
     if (name === `${downloadPath}/${target.url}`) {
       res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': target.size });

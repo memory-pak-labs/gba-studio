@@ -1,12 +1,18 @@
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { stableUpdateRelease } from './prepare-published-updater-qa.mjs';
 
 const require = createRequire(import.meta.url);
 const workflow = require('js-yaml').load(readFileSync(new URL('../../../.github/workflows/desktop-packages.yml', import.meta.url), 'utf8'));
 const publication = require('js-yaml').load(readFileSync(new URL('../../../.github/workflows/publish-release.yml', import.meta.url), 'utf8'));
 
 describe('installed updater QA workflow', () => {
+  it('advertises only stable candidates at the GitHub releases/latest endpoint', () => {
+    expect(stableUpdateRelease('1.0.0')).toEqual({ tag_name: 'v1.0.0' });
+    expect(stableUpdateRelease('1.0.0-rc.1')).toBeNull();
+  });
+
   it('keeps installer publication steps on the production job and isolates the QA matrix', () => {
     expect(workflow.jobs.desktop.steps.some((step) => step.name === 'Upload validated installer candidates')).toBe(true);
     const qa = workflow.jobs['installed-updater-qa'];
