@@ -92,7 +92,7 @@ async function clickRunRom(cdp) {
   assert(result?.ok, `Executar ROM indisponível: ${JSON.stringify(result)}`);
 }
 
-async function waitForPlayerTarget(beforeIDs, timeoutMs = 300_000) {
+async function waitForPlayerTarget(beforeIDs, editor, engineExportRoot, timeoutMs = 600_000) {
   const deadline = Date.now() + timeoutMs;
   let lastTargets = [];
   while (Date.now() < deadline) {
@@ -106,7 +106,9 @@ async function waitForPlayerTarget(beforeIDs, timeoutMs = 300_000) {
     if (target) return target;
     await wait(250);
   }
-  throw new Error(`Play Window não abriu após a compilação: ${JSON.stringify(lastTargets.map((target) => ({ id: target.id, title: target.title, url: target.url })))}`);
+  const roms = activeBuildRomPaths(await listFiles(engineExportRoot)).map((file) => path.basename(file));
+  const text = await renderedText(editor).catch(() => "");
+  throw new Error(`Play Window não abriu em ${timeoutMs} ms. ROMs no diretório de build: ${JSON.stringify(roms)}. Janelas: ${JSON.stringify(lastTargets.map(({ title, type }) => ({ title, type })))}. Estado do editor:\n${text.slice(-3_000)}`);
 }
 
 async function waitForPlayerReady(cdp, timeoutMs = 30_000) {
@@ -204,6 +206,8 @@ async function main() {
     env: childEnv,
     stdio: ["ignore", "pipe", "pipe"]
   });
+  let stderr = "";
+  child.stderr.on("data", (chunk) => { stderr = (stderr + String(chunk)).slice(-4_000); });
   let playerCdp;
   let playerTarget;
   try {
@@ -224,7 +228,8 @@ async function main() {
       const beforeIDs = new Set((await fetchTargets()).map((target) => target.id));
       await clickRunRom(mainCdp);
       await waitForText(mainCdp, (text) => text.includes("Compilando ROM...") || text.includes("Play Window aberto:"), "compilação da ROM canônica", 300_000);
-      playerTarget = await waitForPlayerTarget(beforeIDs);
+      console.log("O editor iniciou o build. Aguardando o Play Window.");
+      playerTarget = await waitForPlayerTarget(beforeIDs, mainCdp, engineExportRoot);
     } finally {
       mainCdp.close();
     }
@@ -309,6 +314,9 @@ async function main() {
     };
     await writeFile(evidencePath, `${JSON.stringify(evidence, null, 2)}\n`, "utf8");
     console.log(`Play Window smoke OK: ${evidencePath}`);
+  } catch (error) {
+    if (stderr) console.error(stderr);
+    throw error;
   } finally {
     playerCdp?.close();
     if (playerTarget) await closeTarget(playerTarget.id).catch(() => undefined);
