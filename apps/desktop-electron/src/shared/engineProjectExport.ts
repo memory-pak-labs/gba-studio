@@ -3026,6 +3026,17 @@ function trackerChannelForType(channelType: string): number {
   return 1;
 }
 
+const psgPercussionHits = new Map<string, { frequency: number; duty?: number }>([
+  ["H", { frequency: 64 }],
+  ["S", { frequency: 832 }],
+  // The short noise sequence gives the lower clock an audible kick.
+  ["K", { frequency: 3584, duty: 1 }]
+]);
+
+function psgPercussionHit(note: string, channelType: string) {
+  return channelType.toLowerCase().includes("noise") ? psgPercussionHits.get(note.toUpperCase()) : undefined;
+}
+
 function frequencyForEditorNote(note: string, channelType: string): number {
   const trimmed = note.trim();
   if (!trimmed || trimmed === "---") return 0;
@@ -3126,7 +3137,8 @@ function compilePatternChannelsToTrackerSteps(
       const note = typeof raw === "string" ? raw.trim() : "";
       if (!note || note === "---") continue;
       const channelType = stringField(channel, "type", "pulse1");
-      const frequency = frequencyForEditorNote(note, channelType);
+      const percussion = channel.sampleAssetID ? undefined : psgPercussionHit(note, channelType);
+      const frequency = percussion?.frequency ?? frequencyForEditorNote(note, channelType);
       if (frequency <= 0) continue;
       const instrument = stringField(channel, "instrument", defaultInstrumentForChannelType(channelType));
       const envelope = stringField(channel, "envelope", defaultEnvelopeForChannelType(channelType));
@@ -3136,7 +3148,7 @@ function compilePatternChannelsToTrackerSteps(
         frequency_hz: frequency,
         duration_frames: 0,
         volume: trackerVolumeFromAudioVolume(Math.max(0, Math.min(100, integerField(channel, "volume", 100))) * volume / 100),
-        duty: trackerDutyForInstrument(instrument, channelType),
+        duty: percussion?.duty ?? trackerDutyForInstrument(instrument, channelType),
         attack_frames: envelopeFrames.attack,
         release_frames: envelopeFrames.release,
         waveform: trackerWaveformForInstrument(instrument, channelType),
@@ -3295,7 +3307,8 @@ function compileChannelsToSfxTones(
       const note = typeof raw === "string" ? raw.trim() : "";
       if (!note || note === "---") continue;
       const channelType = stringField(channel, "type", "noise");
-      const frequency = frequencyForEditorNote(note, channelType);
+      const percussion = psgPercussionHit(note, channelType);
+      const frequency = percussion?.frequency ?? frequencyForEditorNote(note, channelType);
       if (frequency <= 0) continue;
       const isNoise = channelType.toLowerCase().includes("noise") || !/^([A-G])(#?)(-?\d+)$/i.test(note);
       const instrument = stringField(channel, "instrument", defaultInstrumentForChannelType(channelType));
@@ -3305,7 +3318,7 @@ function compileChannelsToSfxTones(
         frequency_hz: frequency,
         duration_frames: rowDurationFrames,
         volume: trackerVolumeFromAudioVolume(Math.max(0, Math.min(100, integerField(channel, "volume", 100))) * volume / 100),
-        duty: trackerDutyForInstrument(instrument, channelType),
+        duty: percussion?.duty ?? trackerDutyForInstrument(instrument, channelType),
         noise: isNoise,
         attack_frames: envelopeFrames.attack,
         release_frames: envelopeFrames.release,

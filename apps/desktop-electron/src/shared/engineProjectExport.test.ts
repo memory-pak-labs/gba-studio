@@ -3098,13 +3098,32 @@ describe("Engine project export", () => {
     ]);
   });
 
-  it("compiles composed SFX channel notes into inline assetc sfx tones", () => {
+  it("exports distinct chimbal, caixa and bumbo on the PSG noise channel without changing pattern timing", () => {
+    const song = compileComposedMusicaToTracker({
+      bpm: 120,
+      volume: 100,
+      patterns: [{
+        id: "drums",
+        steps: 5,
+        channels: [{ type: "noise", notes: ["H", "S", "K", "---", "Noise"] }]
+      }]
+    }, "drums");
+    expect(song?.patterns?.[0].steps).toEqual([
+      expect.objectContaining({ channel: 4, frequency_hz: 64, duty: 0, duration_frames: 15 }),
+      expect.objectContaining({ channel: 4, frequency_hz: 832, duty: 0, duration_frames: 15 }),
+      expect.objectContaining({ channel: 4, frequency_hz: 3584, duty: 1, duration_frames: 15 }),
+      expect.objectContaining({ volume: 0, duration_frames: 15 }),
+      expect.objectContaining({ channel: 4, frequency_hz: 64, duty: 0, duration_frames: 15 })
+    ]);
+  });
+
+  it("uses the same PSG percussion timbres for composed SFX", () => {
     const sfx = compileComposedSfxToAssetc({
       bpm: 120,
       volume: 100,
       patterns: [{
         id: "pattern-hit",
-        channels: [{ id: "noise", type: "noise", notes: ["K", "---"] }]
+        channels: [{ id: "noise", type: "noise", notes: ["H", "S", "K", "---"] }]
       }]
     }, "hit");
 
@@ -3112,9 +3131,11 @@ describe("Engine project export", () => {
       name: "hit",
       tones: [
         expect.objectContaining({ frequency_hz: 64, noise: true, duration_frames: 15 }),
+        expect.objectContaining({ frequency_hz: 832, noise: true, duration_frames: 15 }),
+        expect.objectContaining({ frequency_hz: 3584, duty: 1, noise: true, duration_frames: 15 }),
         expect.objectContaining({ frequency_hz: 64, volume: 0, duration_frames: 15 })
       ]
     });
-    expect(sfx?.tones.reduce((total, tone) => total + tone.duration_frames, 0)).toBe(30);
+    expect(sfx?.tones.reduce((total, tone) => total + tone.duration_frames, 0)).toBe(60);
   });
 });
