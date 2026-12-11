@@ -1,4 +1,5 @@
 import { isPcmAudio, defaultPcmSfx, createPcmPatternChannels, pcmSfxConfig, type PcmSfxConfig } from "./audioPcm.js";
+import { PSG_PERCUSSION } from "./audioPercussion.js";
 import { authoredEventCommandRecords } from "./authoredEventCommands.js";
 import { sceneChangeCommand, sceneChangeCommandParts } from "./sceneChangeCommand.js";
 import type { FilesWorkspaceUsageLink } from "./filesWorkspace.js";
@@ -161,7 +162,7 @@ const pulsePianoPitchRows = [
 const wavePianoPitchRows = [
   "C4", "B3", "A#3", "A3", "G#3", "G3", "F#3", "F3", "E3", "D#3", "D3", "C#3", "C3"
 ];
-const noisePianoPitchRows = ["H", "S", "K"];
+const noisePianoPitchRows = [...PSG_PERCUSSION.keys()];
 
 export function deriveAudioPianoPitchRows(channelType: string, currentNotes: Array<string | null> = []): string[] {
   const normalizedType = channelType.trim().toLowerCase();

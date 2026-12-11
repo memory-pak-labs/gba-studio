@@ -21977,11 +21977,10 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
     "Harmony",
     "Armonía"
   ],
-  "Chimbal": [
-    "Chimbal",
-    "Hi-hat",
-    "Charles"
-  ],
+  "Chimbal fechado": ["Chimbal fechado", "Closed hi-hat", "Charles cerrado"],
+  "Chimbal aberto": ["Chimbal aberto", "Open hi-hat", "Charles abierto"],
+  "Clap": ["Clap", "Clap", "Palmas"],
+  "Tom": ["Tom", "Tom", "Tom"],
   "Caixa": [
     "Caixa",
     "Snare",

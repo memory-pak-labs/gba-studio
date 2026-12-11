@@ -112,20 +112,19 @@ export function playPreviewNoise(context: AudioContext, startTime: number, durat
   const frameCount = Math.max(1, Math.floor(sampleRate * duration));
   const buffer = context.createBuffer(1, frameCount, sampleRate);
   const data = buffer.getChannelData(0);
-  let lfsr = note?.duty === 1 ? 0x7f : 0x7fff;
-  const bitMask = note?.duty === 1 ? 0x40 : 0x4000;
+  let lfsr = note?.duty === 1 ? 0x40 : 0x4000;
+  const feedbackMask = note?.duty === 1 ? 0x60 : 0x6000;
   // Resolve the same clock divider as SOUND4 before rendering the noise.
   let noiseValue = Math.max(64, Math.min(4095, note?.frequency ?? 64));
   let divider = 1;
   while (noiseValue > 256) { noiseValue = Math.floor(noiseValue / 2); divider *= 2; }
-  const clocksPerSample = 524288 / (divider * Math.min(7, Math.floor(noiseValue / 32)) * sampleRate);
+  const clocksPerSample = 524288 / (2 * divider * Math.min(7, Math.floor(noiseValue / 32)) * sampleRate);
   let clock = 0;
   for (let index = 0; index < frameCount; index += 1) {
     clock += clocksPerSample;
     let sum = 0, count = 0;
     while (clock >= 1) {
-      const feedback = (lfsr ^ (lfsr >> 1)) & 1;
-      lfsr = (lfsr >> 1) | (feedback ? bitMask : 0);
+      lfsr = (lfsr >> 1) ^ ((lfsr & 1) ? feedbackMask : 0);
       sum += lfsr & 1 ? 1 : -1;
       count += 1;
       clock -= 1;

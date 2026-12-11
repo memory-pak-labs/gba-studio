@@ -68,7 +68,7 @@ describe("Audio workspace presentation", () => {
       "C5", "B4", "A#4", "A4", "G#4", "G4", "F#4", "F4", "E4", "D#4", "D4", "C#4", "C4"
     ]);
     expect(deriveAudioPianoPitchRows("wave", ["C3"])).toContain("C3");
-    expect(deriveAudioPianoPitchRows("noise", ["K"])).toEqual(["H", "S", "K"]);
+    expect(deriveAudioPianoPitchRows("noise", ["K", "Noise"])).toEqual(["H", "OH", "S", "CL", "K", "T", "Noise"]);
 
     const project = {
       audioItems: [{

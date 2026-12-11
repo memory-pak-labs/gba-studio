@@ -1,6 +1,7 @@
 import { uiText as ui, useStudioUiText } from "./studioUiText";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
+import { PSG_PERCUSSION } from "../shared/audioPercussion.js";
 import { deriveAudioPianoPitchRows, type AudioWorkspaceItem } from "../shared/audioWorkspace.js";
 import { useWorkspaceState } from "./workspaceSessionState.js";
 
@@ -11,7 +12,7 @@ export const grooveTrackName = (label: string, type: string): string => {
 };
 export const grooveTrackTone = (type: string): string => /noise|sfx/i.test(type) ? "noise" : /wave/i.test(type) ? "wave" : /pulse2/i.test(type) ? "pulse2" : "pulse1";
 export const grooveHardwareLabel = (type: string): string => type === "pcm" ? "PCM" : /noise|sfx/i.test(type) ? "Noise" : /wave/i.test(type) ? "Wave" : /pulse2/i.test(type) ? "Pulse 2" : "Pulse 1";
-const percussionLabel = (pitch: string): string => pitch === "H" ? "Chimbal" : pitch === "S" ? "Caixa" : pitch === "K" ? "Bumbo" : pitch;
+const percussionLabel = (pitch: string): string => ui(PSG_PERCUSSION.get(pitch)?.label ?? pitch);
 
 const pitchNames = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const stepsAtZoom = [32, 24, 16, 12, 8];
@@ -150,19 +151,20 @@ export function AudioGroovePiano({ item, instruments, samples, selectedCell, sel
             </div>
           </div> : null}
           <div className="audio-groove-keys" aria-hidden="true">
-            {pitches.map(pitch => <span key={pitch} className={pitch.includes("#") ? "black" : "white"}>{/noise|sfx/i.test(row.type) ? ui(percussionLabel(pitch)) : pitch.startsWith("C") && !pitch.includes("#") ? pitch : ""}</span>)}
+            {pitches.map(pitch => <span key={pitch} className={pitch.includes("#") ? "black" : "white"}>{/noise|sfx/i.test(row.type) ? percussionLabel(pitch) : pitch.startsWith("C") && !pitch.includes("#") ? pitch : ""}</span>)}
           </div>
           <div className="audio-groove-grid" aria-label={ui("{0} notas em {1}", { 0: row.activeNoteCount, 1: row.label })}>
             {pitches.flatMap((pitch, pitchIndex) => cells.map(cell => {
               const note = cell.note === pitch;
+              const pitchLabel = percussionLabel(pitch);
               const isSelected = note && selectedCell?.audioID === item.id && selectedCell.channelID === row.id && selectedCell.stepIndex === cell.index;
               return <button key={`${pitch}-${cell.index}`} type="button"
-                aria-label={ui("{0} no passo {1} de {2}", { 0: note ? ui("Selecionar {0}", { 0: cell.note }) : cell.isActive ? ui("Substituir {0} por {1}", { 0: cell.note, 1: pitch }) : ui("Adicionar {0}", { 0: pitch }), 1: cell.index + 1, 2: row.label })}
+                aria-label={ui("{0} no passo {1} de {2}", { 0: note ? ui("Selecionar {0}", { 0: pitchLabel }) : cell.isActive ? ui("Substituir {0} por {1}", { 0: percussionLabel(cell.note ?? ""), 1: pitchLabel }) : ui("Adicionar {0}", { 0: pitchLabel }), 1: cell.index + 1, 2: row.label })}
                 aria-pressed={isSelected}
                 className={`audio-groove-cell ${note ? "has-note" : ""} ${isSelected ? "selected-note" : ""} ${playbackStep === cell.index ? "playing" : ""} ${cell.index % 4 === 0 ? "beat" : ""}`}
                 style={{ gridColumn: cell.index - firstStep + 1, gridRow: pitchIndex + 1 }}
                 onClick={() => { onSelectCell({ audioID: item.id, channelID: row.id, stepIndex: cell.index }); if (!note) onSetNote(row.id, cell.index, pitch); }}
-                title={ui("{0} · passo {1}", { 0: ui(percussionLabel(pitch)), 1: cell.index + 1 })}>
+                title={ui("{0} · passo {1}", { 0: pitchLabel, 1: cell.index + 1 })}>
                 {note ? <span aria-hidden="true" /> : null}
               </button>;
             }))}

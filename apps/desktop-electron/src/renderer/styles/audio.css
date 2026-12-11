@@ -2847,6 +2847,7 @@
 .audio-groove-track-dot { width: 14px; height: 14px; flex: 0 0 14px; background: var(--groove-color); border-radius: var(--studio-radius-pill); margin-top: 2px; }
 .audio-groove-track-switches button { min-width: 28px; min-height: 26px; padding: var(--studio-space-1); }
 .audio-groove-track-switches button[aria-pressed="true"] { color: var(--studio-color-accent); background: color-mix(in srgb, var(--studio-color-accent) 14%, var(--studio-color-surface)); }
+.audio-groove-piano:has(.groove-noise) { --groove-key-width: 104px; }
 .audio-groove-keys { display: grid; grid-template-rows: repeat(var(--groove-pitches), minmax(0, 1fr)); border-left: 1px solid var(--studio-color-border); }
 .audio-groove-keys > span { line-height: 1; color: var(--studio-color-text-secondary); border-bottom: 1px solid var(--studio-color-border); padding-left: var(--studio-space-1); display: flex; align-items: center; }
 .audio-groove-keys > .black { background: var(--studio-color-text-primary); width: 60%; }

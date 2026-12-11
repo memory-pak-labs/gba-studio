@@ -1,4 +1,5 @@
 import { isPcmAudio, pcmInstrumentSource, pcmSfxConfig, renderPcmSfx } from "./audioPcm.js";
+import { PSG_PERCUSSION } from "./audioPercussion.js";
 import {deriveHudPresetsWorkspacePresentation} from "./hudPresets.js";
 import { usesSinglePlaneBackground } from "./eventTransforms.js";
 import { assertSpriteScaleBudget } from "./spriteScale.js";
@@ -3026,15 +3027,8 @@ function trackerChannelForType(channelType: string): number {
   return 1;
 }
 
-const psgPercussionHits = new Map<string, { frequency: number; duty?: number }>([
-  ["H", { frequency: 64 }],
-  ["S", { frequency: 832 }],
-  // The short noise sequence gives the lower clock an audible kick.
-  ["K", { frequency: 3584, duty: 1 }]
-]);
-
 function psgPercussionHit(note: string, channelType: string) {
-  return channelType.toLowerCase().includes("noise") ? psgPercussionHits.get(note.toUpperCase()) : undefined;
+  return channelType.toLowerCase().includes("noise") ? PSG_PERCUSSION.get(note.toUpperCase()) : undefined;
 }
 
 function frequencyForEditorNote(note: string, channelType: string): number {
@@ -3150,7 +3144,7 @@ function compilePatternChannelsToTrackerSteps(
         volume: trackerVolumeFromAudioVolume(Math.max(0, Math.min(100, integerField(channel, "volume", 100))) * volume / 100),
         duty: percussion?.duty ?? trackerDutyForInstrument(instrument, channelType),
         attack_frames: envelopeFrames.attack,
-        release_frames: envelopeFrames.release,
+        release_frames: Math.min(percussion?.releaseFrames ?? envelopeFrames.release, rowDurationFrames),
         waveform: trackerWaveformForInstrument(instrument, channelType),
         note,
         ...(channel.pan !== undefined ? { pan: Math.max(-127, Math.min(127, Number(channel.pan))) } : {}),
@@ -3321,7 +3315,7 @@ function compileChannelsToSfxTones(
         duty: percussion?.duty ?? trackerDutyForInstrument(instrument, channelType),
         noise: isNoise,
         attack_frames: envelopeFrames.attack,
-        release_frames: envelopeFrames.release,
+        release_frames: Math.min(percussion?.releaseFrames ?? envelopeFrames.release, rowDurationFrames),
         waveform: trackerWaveformForInstrument(instrument, channelType),
         ...(channel.pan !== undefined ? { pan: Math.max(-127, Math.min(127, Number(channel.pan))) } : {})
       };
