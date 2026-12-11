@@ -3,7 +3,7 @@ import { createBlankProjectData } from "./newProject.js";
 import { audioContractIssues } from "./audioContract.js";
 import { suggestAudioItemName, createAudioPatternInProject, createAudioItemInProject, createAudioChannelInProject, updateAudioChannelFieldsInProject, updateAudioChannelNoteInProject, deriveAudioWorkspacePresentation, deriveAudioNoteAudition } from "./audioWorkspace.js";
 import { buildAssetcAudioPackGeneration, compileComposedMusicaToTracker } from "./engineProjectExport.js";
-import { defaultPcmSfx, renderPcmSfx, updatePcmSfxInProject } from "./audioPcm.js";
+import { defaultPcmSfx, pcmInstrumentSource, renderPcmSfx, updatePcmSfxInProject } from "./audioPcm.js";
 import { planAssetDeletion, resolveAssetDeletion } from "./assetDeletion.js";
 
 const blank = () => createBlankProjectData({ name: "PCM composer", includeStarterContent: false });
@@ -73,6 +73,50 @@ describe("PCM authored audio", () => {
     expect(steps.slice(16).every(step => step.volume === 0)).toBe(true);
     expect(steps.filter(step => step.duration_frames > 0)).toHaveLength(2);
     expect(deriveAudioWorkspacePresentation(data).items[0].previewRows).toHaveLength(16);
+  });
+
+  it("renders six distinct built-in percussion samples as bounded, deterministic one-shots", () => {
+    const instruments = ["PCM Kick", "PCM Snare", "PCM Closed Hat", "PCM Open Hat", "PCM Clap", "PCM Tom"];
+    const kit = instruments.map(pcmInstrumentSource);
+    expect(new Set(kit.map(sample => JSON.stringify(sample.samples))).size).toBe(instruments.length);
+    kit.forEach((sample, index) => {
+      expect(sample).toEqual(pcmInstrumentSource(instruments[index]));
+      expect(sample).toMatchObject({ loop: false, sample_rate_hz: 16384 });
+      expect(sample.samples[0]).toBe(0);
+      expect(sample.samples.at(-1)).toBe(0);
+      expect(Math.max(...sample.samples)).toBeGreaterThan(30);
+      expect(Math.min(...sample.samples)).toBeGreaterThanOrEqual(-127);
+    });
+    expect(kit[3].samples.length).toBeGreaterThan(kit[2].samples.length);
+  });
+
+  it("puts kick and hi-hat in the same PCM row and auditions the same hi-hat sample", () => {
+    let data = song();
+    const item = deriveAudioWorkspacePresentation(data).items[0];
+    const [kick, hat] = item.previewRows;
+    data = updateAudioChannelFieldsInProject(data, item.id, { channelID: kick.id, instrument: "PCM Kick" });
+    data = updateAudioChannelFieldsInProject(data, item.id, { channelID: hat.id, instrument: "PCM Closed Hat" });
+    for (const channel of [kick, hat]) {
+      data = updateAudioChannelNoteInProject(data, item.id, { channelID: channel.id, stepIndex: 0, note: "C4" });
+    }
+    const audio = (data.audioItems as Record<string, unknown>[])[0];
+    const tracker = compileComposedMusicaToTracker(audio, "drums", data)!;
+    const row = tracker.patterns![0].steps.slice(0, 4);
+    const hits = row.filter(step => step.volume > 0);
+    expect(hits.map(hit => tracker.samples![hit.sample_index!].asset_id)).toEqual([
+      "builtin:PCM Kick", "builtin:PCM Closed Hat"
+    ]);
+    expect(hits).toEqual([1, 2].map(channel => expect.objectContaining({
+      channel, duration_frames: 0, sample_only: true, attack_frames: 0, release_frames: 0
+    })));
+    expect(row[3].duration_frames).toBe(tracker.row_duration_frames);
+    const current = deriveAudioWorkspacePresentation(data).items[0];
+    const audition = deriveAudioNoteAudition(current, hat.id, 1, "C4");
+    const source = pcmInstrumentSource("PCM Closed Hat");
+    expect(audition).toMatchObject({
+      voice: { sample: { pitchRatio: 1, loop: false } },
+      builtin: { samples: source.samples, rate: source.sample_rate_hz }
+    });
   });
 
   it("keeps independent sample bindings and instrument references on repeated PCM lane types", () => {

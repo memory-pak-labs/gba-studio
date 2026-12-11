@@ -341,6 +341,7 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
   "Finalização do efeito": ["Finalização do efeito", "Effect release", "Finalización del efecto"],
   "Importe um WAV para usar seus próprios samples.": ["Importe um WAV para usar seus próprios samples.", "Import a WAV to use your own samples.", "Importa un WAV para usar tus propios samples."],
   "{0}: valor": ["{0}: valor", "{0}: value", "{0}: valor"],
+  "Percussão PCM": ["Percussão PCM", "PCM percussion", "Percusión PCM"],
   "Timbres PCM": ["Timbres PCM", "PCM tones", "Timbres PCM"],
   "Prévia da engine": ["Prévia da engine", "Engine preview", "Vista previa del motor"],
   "Pico": ["Pico", "Peak", "Pico"],

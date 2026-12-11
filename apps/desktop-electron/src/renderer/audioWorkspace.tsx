@@ -1,5 +1,5 @@
 import { useWorkspaceState, useWorkspaceRef, useWorkspaceChangeEffect } from "./workspaceSessionState";
-import { PCM_INSTRUMENTS, type PcmSfxConfig } from "../shared/audioPcm.js";
+import { PCM_INSTRUMENTS, PCM_PERCUSSION_INSTRUMENTS, type PcmSfxConfig } from "../shared/audioPcm.js";
 import type { PrepareAudioPreviewRequest, EngineAudioPreviewResult } from "../shared/audioPreview.js";
 import { startEngineAudioPreview } from "./engineAudioPreview.js";
 import { createAudioNotePlayer } from "./audioNoteAudition.js";
@@ -789,6 +789,8 @@ export function AudioWorkspace({
   }
   const selectedRow = activeItem?.previewRows.find(row => selectedCell?.audioID === activeItem.id && row.id === selectedCell.channelID) ?? activeItem?.previewRows[0];
   const channelMixing = deriveAudioChannelMixing(activeItem, selectedRow?.id ?? null);
+  const usesPcmKit = activeItem?.synthesis === "PCM" && !channelMixing.sampleAssetID &&
+    PCM_PERCUSSION_INSTRUMENTS.has(channelMixing.instrument);
   const wavAssetID = activeItem?.pcmSfx?.source === "sample" ? activeItem.pcmSfx.sampleAssetID : activeItem?.format === "WAV" ? activeItem.sourceAssetID : channelMixing.sampleAssetID;
   const wavSource = presentation.sampleInstruments?.find(source => source.id === wavAssetID);
   const wavEditor = wavSource && onUpdateWavEdit ? <WavSampleEditor key={wavSource.id} source={wavSource} projectPath={projectPath} onChange={onUpdateWavEdit} onEditing={() => stopAudioPreview()} /> : null;
@@ -1083,7 +1085,10 @@ export function AudioWorkspace({
                 if (!channelMixing.channelID) return; setSampleEditorTarget(null); const value = event.currentTarget.value;
                 onUpdateAudioChannelFields(activeItem.id, channelMixing.channelID, value.startsWith("bank:") ? { instrumentID: value.slice(5), sampleAssetID: null } : value.startsWith("sample:") ? { instrumentID: null, sampleAssetID: value.slice(7), sampleRootNote: "C4", sampleLoop: false } : { instrumentID: null, instrument: value, sampleAssetID: null });
               }}>
-                <optgroup label={ui(activeItem.synthesis === "PCM" ? "Timbres PCM" : "Timbres PSG")}>{Array.from(new Set([channelMixing.instrument, ...(activeItem.synthesis === "PCM" ? PCM_INSTRUMENTS : []), ...(activeItem.synthesis === "PCM" ? [] : selectedRow?.type.includes("wave") ? ["Wave Bass", "Wave Organ", "Wave Saw"] : selectedRow?.type.includes("noise") ? ["Noise Kit", "Noise Short"] : ["Pulse Lead", "Pulse Warm", "Pulse Bright"])] )).map(instrument => <option key={instrument} value={instrument}>{instrument}</option>)}</optgroup>
+                <optgroup label={ui(activeItem.synthesis === "PCM" ? "Timbres PCM" : "Timbres PSG")}>{Array.from(new Set([...(usesPcmKit ? [] : [channelMixing.instrument]), ...(activeItem.synthesis === "PCM" ? PCM_INSTRUMENTS : []), ...(activeItem.synthesis === "PCM" ? [] : selectedRow?.type.includes("wave") ? ["Wave Bass", "Wave Organ", "Wave Saw"] : selectedRow?.type.includes("noise") ? ["Noise Kit", "Noise Short"] : ["Pulse Lead", "Pulse Warm", "Pulse Bright"])] )).map(instrument => <option key={instrument} value={instrument}>{instrument}</option>)}</optgroup>
+                {activeItem.synthesis === "PCM" ? <optgroup label={ui("Percussão PCM")}>
+                  {Array.from(PCM_PERCUSSION_INSTRUMENTS, ([id, instrument]) => <option key={id} value={id}>{ui(instrument.label)}</option>)}
+                </optgroup> : null}
                 {activeItem.kind === "Musica" && !/noise|sfx/i.test(selectedRow?.type ?? "") ? <>
                   <optgroup label={ui("Banco do projeto")}>{presentation.instruments?.map(instrument => <option key={instrument.id} value={`bank:${instrument.id}`}>{instrument.name}</option>)}</optgroup>
                   <optgroup label={ui("Samples da biblioteca")}>{presentation.sampleInstruments?.map(sample => <option key={sample.id} value={`sample:${sample.id}`}>{sample.name}</option>)}</optgroup>
@@ -1092,7 +1097,7 @@ export function AudioWorkspace({
               {wavEditor ? <button type="button" aria-controls={sampleEditorPanelID} aria-expanded={showWav} onClick={() => { stopAudioPreview(); setSampleEditorTarget(showWav ? null : sampleContextKey); }}>{ui("Editar sample")}</button> : null}
               <label className="audio-groove-slider"><span>{ui("Volume ")}<output>{channelMixing.volume}%</output></span><input aria-label={ui("Volume da faixa")} type="range" min={0} max={100} value={channelMixing.volume} onChange={event => channelMixing.channelID && onUpdateAudioChannelFields(activeItem.id, channelMixing.channelID, { volume: event.currentTarget.valueAsNumber })} /></label>
               <label className="audio-groove-slider"><span>{ui("Panorama ")}<output>{(selectedRow?.pan ?? 0) === 0 ? ui("Centro") : (selectedRow?.pan ?? 0) < 0 ? ui("Esquerda") : ui("Direita")}</output></span><input aria-label={ui("Panorama da faixa")} type="range" min={-127} max={127} value={selectedRow?.pan ?? 0} onChange={event => channelMixing.channelID && onUpdateAudioChannelFields(activeItem.id, channelMixing.channelID, { pan: event.currentTarget.valueAsNumber })} /></label>
-              <label className="audio-groove-envelope"><span>{ui("Envelope")}</span><select aria-label={ui("Envelope")} value={channelMixing.envelope} onChange={event => updateInstrumentControls({ envelope: event.currentTarget.value })}><option value="Soft ADSR">{ui("Suave")}</option><option value="Short Decay">{ui("Curto")}</option></select></label>
+              {!usesPcmKit ? <label className="audio-groove-envelope"><span>{ui("Envelope")}</span><select aria-label={ui("Envelope")} value={channelMixing.envelope} onChange={event => updateInstrumentControls({ envelope: event.currentTarget.value })}><option value="Soft ADSR">{ui("Suave")}</option><option value="Short Decay">{ui("Curto")}</option></select></label> : null}
               {channelMixing.sampleAssetID ? <label className="audio-groove-switch"><input aria-label={ui("Repetir sample")} type="checkbox" checked={channelMixing.sampleLoop} onChange={event => updateInstrumentControls({ sampleLoop: event.currentTarget.checked })} /><span>{ui("Repetir sample")}</span></label> : null}
               <button ref={detailsButtonRef} className="audio-groove-details-button" type="button" aria-controls={detailsID} aria-expanded={detailsOpen} onClick={() => setDetailsOpen(!detailsOpen)}><SlidersHorizontal size={16} />{ui("Detalhes")}</button>
             </div>

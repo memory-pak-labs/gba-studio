@@ -1,6 +1,7 @@
 import { uiText as ui, useStudioUiText } from "./studioUiText";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
+import { PCM_PERCUSSION_INSTRUMENTS } from "../shared/audioPcm.js";
 import { PSG_PERCUSSION } from "../shared/audioPercussion.js";
 import { deriveAudioPianoPitchRows, type AudioWorkspaceItem } from "../shared/audioWorkspace.js";
 import { useWorkspaceState } from "./workspaceSessionState.js";
@@ -99,7 +100,8 @@ export function AudioGroovePiano({ item, instruments, samples, selectedCell, sel
       <div>{item.previewRows.map((row, index) => <div key={row.id} className={row.id === selectedChannelID ? "pcm-track selected" : "pcm-track"}>
         <button type="button" aria-label={ui("Selecionar canal {0}", { 0: row.label })} aria-pressed={row.id === selectedChannelID} onClick={() => onSelectCell({ audioID: item.id, channelID: row.id, stepIndex: selectedStep ?? firstStep })}>
           <span>{index + 1}</span><strong>{row.label}</strong><small>{item.trackerModule ? ui("Samples do módulo") : instruments?.find(instrument => instrument.id === row.instrumentID)?.name
-            ?? samples?.find(sample => sample.id === row.sampleAssetID)?.name ?? row.instrument ?? "PCM"}</small>
+            ?? samples?.find(sample => sample.id === row.sampleAssetID)?.name
+            ?? ui(PCM_PERCUSSION_INSTRUMENTS.get(row.instrument ?? "")?.label ?? row.instrument ?? "PCM")}</small>
         </button>
         {!item.trackerModule ? <div><button type="button" aria-label={ui("Silenciar {0}", { 0: row.label })} aria-pressed={row.isMuted} onClick={() => onUpdateChannel(row.id, { muted: !row.isMuted })}>M</button>
           <button type="button" aria-label={ui("Solo de {0}", { 0: row.label })} title={ui("Solo afeta apenas a prévia")} aria-pressed={row.isSolo} onClick={() => onUpdateChannel(row.id, { solo: !row.isSolo })}>S</button></div> : null}
