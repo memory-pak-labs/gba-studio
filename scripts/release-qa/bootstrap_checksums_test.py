@@ -2,7 +2,8 @@ import hashlib
 from pathlib import Path
 import tempfile
 import unittest
-from bootstrap_checksums import build_checksums, expected_packages, normalized
+from zipfile import ZipFile
+from bootstrap_checksums import build_checksums, expected_packages, normalized, verify_macos_updater
 
 
 class BootstrapChecksumsTests(unittest.TestCase):
@@ -40,5 +41,30 @@ class BootstrapChecksumsTests(unittest.TestCase):
     def test_rejects_unexpected_or_missing_package(self):
         (self.root/'GBA-Studio-linux-x64'/'unrelated.zip').write_bytes(b'x')
         with self.assertRaises(AssertionError): self.check()
+
+
+class MacUpdaterConfigTests(unittest.TestCase):
+    resource = 'gba-studio.app/Contents/Resources/app-update.yml'
+    repository = 'memory-pak-labs/gba-studio'
+    valid_config = 'owner: memory-pak-labs\nrepo: gba-studio\nprovider: github\n'
+
+    def verify_archive(self, configuration):
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / 'macOS.zip'
+            with ZipFile(archive, 'w') as bundle:
+                bundle.writestr('gba-studio.app/Contents/Info.plist', '')
+                if configuration is not None:
+                    bundle.writestr(self.resource, configuration)
+            verify_macos_updater(archive, self.repository)
+
+    def test_accepts_the_github_update_config(self):
+        self.verify_archive(self.valid_config)
+
+    def test_rejects_missing_or_ambiguous_update_config(self):
+        for config in (None, self.valid_config + 'provider: generic\n',
+                       self.valid_config.replace('repo: gba-studio', 'repo: another-app')):
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                self.verify_archive(config)
+
 
 if __name__ == '__main__': unittest.main()
