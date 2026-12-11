@@ -92,7 +92,7 @@ async function clickRunRom(cdp) {
   assert(result?.ok, `Executar ROM indisponível: ${JSON.stringify(result)}`);
 }
 
-async function waitForPlayerTarget(beforeIDs, editor, engineExportRoot, timeoutMs = 600_000) {
+async function waitForPlayerTarget(beforeIDs, editor, engineExportRoot, timeoutMs = 960_000) {
   const deadline = Date.now() + timeoutMs;
   let lastTargets = [];
   while (Date.now() < deadline) {

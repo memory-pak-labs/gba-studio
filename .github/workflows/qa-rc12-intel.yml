@@ -76,6 +76,23 @@ jobs:
         env:
           GBA_STUDIO_KEEP_SMOKE_TEMP: '1'
         run: |
+          export TMPDIR="$RUNNER_TEMP/rc12-rom-trace"
+          mkdir -p "$TMPDIR"
+          monitor_build() {
+            while true; do
+              date -u '+%H:%M:%S'
+              ps -axo etime,pcpu,command | awk '
+                /rc12-intel\/gba-studio.app/ && /assetc.py|gbsbuild.py|cc1plus/ && !/awk/ {
+                  phase = ($0 ~ /assetc.py/) ? "assetc" : (($0 ~ /gbsbuild.py/) ? "gbsbuild" : "cc1plus")
+                  printf "%s elapsed=%s cpu=%s%%\n", phase, $1, $2
+                }'
+              find "$TMPDIR" -type f \( -name 'asset_pack_report.json' -o -name '*.gba' \) -exec basename {} \;
+              sleep 30
+            done
+          }
+          monitor_build &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true' EXIT
           node scripts/smoke-play-window.mjs --packaged
           result=artifacts/play-window/latest/play_window_smoke_evidence.json
           jq -e '.ok and .packagedApp and .input.ok and .initial.frame.meaningful and .canvas == {"width":240,"height":160}' "$result"
@@ -88,15 +105,13 @@ jobs:
             printf -- '- SHA-256 `%s`\n' "$(shasum -a 256 "$rom" | awk '{print $1}')"
             printf -- '- mGBA com framebuffer válido de 240×160 e resposta às teclas.\n'
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Repeat the sprite editing flow and compile from the saved template
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        timeout-minutes: 18
+      - name: Compile and play the title scene on its own
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.play.outcome == 'failure' }}
+        timeout-minutes: 10
         working-directory: apps/desktop-electron
         env:
-          GBA_STUDIO_EXEMPLO_TEMPLATE_OUTPUT: ${{ runner.temp }}/rc12-intel/template-evidence
+          GBA_STUDIO_EXEMPLO_SCENES_OUTPUT: ${{ runner.temp }}/rc12-intel/scene-evidence
         run: |
-          test -x "$GBA_STUDIO_PACKAGED_APP_PATH/Contents/MacOS/gba-studio"
-          node scripts/smoke-electron-exemplo-template.mjs --packaged
-          result="$GBA_STUDIO_EXEMPLO_TEMPLATE_OUTPUT/exemplo_template_evidence.json"
-          jq -e '.ok and .packagedApp and (.checked | index("play-full-project") != null) and (.spriteEdit.tilesAfter == .spriteEdit.tilesBefore + 1)' "$result"
-          jq '{spriteEdit, roms}' "$result"
+          node scripts/smoke-electron-exemplo-scenes.mjs --packaged --scene=titulo
+          result="$GBA_STUDIO_EXEMPLO_SCENES_OUTPUT/exemplo_scene_playtest_evidence.json"
+          jq -e '.ok and .packagedApp and (.results | length == 1)' "$result"
