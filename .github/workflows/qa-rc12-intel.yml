@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
@@ -42,6 +42,7 @@ jobs:
           source="76a099afb9160fe3514eb293b344da6c4e41114f"
           artifact="GBA-Studio-0.1.0-rc.12-macOS-x64.dmg"
           git merge-base --is-ancestor "$source" HEAD
+          test -z "$(git diff --name-only "$source" HEAD -- . ':!.github/workflows/qa-rc12-intel.yml' ':!apps/desktop-electron/scripts/smoke-play-window.mjs')"
           gh release view "$release" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,targetCommitish,assets |
             jq -e --arg source "$source" --arg file "$artifact" --arg hash "$RC12_DMG_SHA256" '
               .isDraft and .isPrerelease and .targetCommitish == $source and
