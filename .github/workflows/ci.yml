@@ -48,6 +48,9 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install Pillow
+      - name: Test release publication safeguards
+        if: matrix.platform == 'linux'
+        run: python -B -m unittest discover -s ../../scripts/release-qa -p '*_test.py'
       - name: Linux display dependencies
         if: runner.os == 'Linux'
         run: |

@@ -762,8 +762,17 @@ O workflow manual **Assemble verified release assets** gera `latest.yml`,
 `latest-mac.yml` e `latest-linux.yml` a partir dos arquivos finais verificados e
 envia esses metadados depois dos instaladores para a release ainda em rascunho.
 Os dois ZIPs macOS devem estar assinados e notarizados antes da montagem. A
-geração dos metadados não substitui testar a atualização efetiva em cada
-plataforma e arquitetura antes da publicação.
+montagem exige a configuração do atualizador nos dois ZIPs.
+
+Para publicar, execute **Publish release after updater QA** em `develop` com a
+tag do rascunho montado e uma versão pública de origem que já tenha atualizador.
+O workflow confere os hashes e testa o upgrade com os próprios feeds e pacotes
+do rascunho em macOS Apple Silicon, macOS Intel, Windows NSIS e Linux AppImage.
+Cada teste verifica o download, a instalação, o reinício e a reabertura do
+projeto salvo. Falhas, cancelamentos, validações ausentes ou alterações nos
+arquivos após os testes mantêm a release em rascunho. Use esse workflow para a
+publicação oficial. O botão de publicação manual do GitHub é independente
+do workflow.
 
 ## Missão opcional — O sinal perdido
 

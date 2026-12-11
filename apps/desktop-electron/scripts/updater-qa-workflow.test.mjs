@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 const require = createRequire(import.meta.url);
 const workflow = require('js-yaml').load(readFileSync(new URL('../../../.github/workflows/desktop-packages.yml', import.meta.url), 'utf8'));
+const publication = require('js-yaml').load(readFileSync(new URL('../../../.github/workflows/publish-release.yml', import.meta.url), 'utf8'));
 
 describe('installed updater QA workflow', () => {
   it('keeps installer publication steps on the production job and isolates the QA matrix', () => {
@@ -29,5 +30,26 @@ describe('installed updater QA workflow', () => {
     expect(qa.env.GBA_UPDATER_QA_ROOT).toContain('github.workspace');
     expect(qa.steps.map(step => step.run).filter(Boolean).join('\n')).toContain('scripts/prepare-published-updater-qa.mjs');
     expect(qa.steps.find(step => step.name === 'Upload updater evidence').with.path).toMatch(/\/evidence\/$/);
+  });
+
+  it('only publishes after all native updater checks pass against the draft feed', () => {
+    const qa = publication.jobs['verify-updaters'];
+    expect(qa.needs).toBe('stage');
+    expect(qa.strategy['fail-fast']).toBe(false);
+    expect(qa.strategy.matrix.include.map(({ runner, feed }) => [runner, feed])).toEqual([
+      ['windows-2022', 'latest.yml'],
+      ['ubuntu-24.04', 'latest-linux.yml'],
+      ['macos-15', 'latest-mac.yml'],
+      ['macos-15-intel', 'latest-mac.yml']
+    ]);
+    expect(qa.env.GBA_UPDATER_QA_RELEASE_FEED).toContain('release-candidate/');
+    expect(qa.steps.find(step => step.name === 'Exercise the installed updater and project persistence'))
+      .toMatchObject({ run: expect.stringContaining('scripts/smoke-installed-update.mjs') });
+    expect(qa.steps.every(step => !step['continue-on-error'])).toBe(true);
+    expect(publication.permissions.contents).toBe('read');
+    expect(publication.jobs.publish.needs).toEqual(['stage', 'verify-updaters']);
+    expect(publication.jobs.publish.if).toContain("needs.verify-updaters.result == 'success'");
+    expect(publication.jobs.publish.if).toContain("github.ref == 'refs/heads/develop'");
+    expect(publication.jobs.publish.steps.at(-1).run).toContain('publish_release.py publish');
   });
 });
