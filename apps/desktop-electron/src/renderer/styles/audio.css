@@ -2820,16 +2820,21 @@
 .audio-groove-patterns > button[aria-label="Criar padrão"] { min-width: 32px; display: grid; place-items: center; }
 .audio-groove-view-modes { margin-left: auto; display: flex; gap: var(--studio-space-1); }
 .audio-groove-view-modes button { padding: var(--studio-space-2); }
-.audio-groove-piano { --groove-track-width: 140px; --groove-key-width: 52px; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--studio-space-4); min-width: 0; min-height: calc(var(--groove-lanes, 4) * 88px + 40px); flex: 1 1 0; }
-.audio-groove-ruler { display: grid; grid-template-columns: calc(var(--groove-track-width) + var(--groove-key-width)) minmax(0, 1fr); align-items: center; }
+.audio-groove-piano { --groove-track-width: 140px; --groove-key-width: 52px; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: var(--studio-space-4); min-width: 0; min-height: calc(var(--groove-lanes, 4) * 88px + 72px); flex: 1 1 0; }
+.audio-groove-zoom, .audio-groove-zoom > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--studio-space-2); }
+.audio-groove-zoom { justify-content: flex-end; gap: var(--studio-space-4); }
+.audio-groove-zoom button { display: grid; place-items: center; min-width: 28px; min-height: 28px; padding: var(--studio-space-1); }
+.audio-groove-zoom output { min-width: 4ch; text-align: center; font-variant-numeric: tabular-nums; }
+.audio-groove-ruler { display: grid; grid-template-columns: calc(var(--groove-track-width) + var(--groove-key-width)) minmax(0, 1fr); align-items: center; overflow: hidden; scrollbar-gutter: stable; padding-inline: 2px; }
 .audio-groove-page-controls { color: var(--studio-color-text-muted); }
 .audio-groove-page-controls button { border: 0; background: transparent; padding: var(--studio-space-1); }
 .audio-groove-step-pads { display: grid; grid-template-columns: repeat(var(--groove-steps), minmax(0, 1fr)); }
 .audio-groove-step-pads button { min-width: 0; margin: 0 2px; min-height: 32px; padding: var(--studio-space-1); }
 .audio-groove-step-pads button:nth-child(4n + 1) { border-left-color: var(--studio-color-accent); }
 .audio-groove-step-pads button.playing { box-shadow: inset 0 -3px var(--studio-color-accent); }
-.audio-groove-lanes { display: grid; grid-auto-rows: minmax(80px, 1fr); gap: var(--studio-space-2); }
-.audio-groove-lane { --groove-color: #20aec2; display: grid; grid-template-columns: var(--groove-track-width) var(--groove-key-width) minmax(0, 1fr); min-height: 80px; border: 1px solid var(--studio-color-border); border-radius: var(--studio-radius-panel); background: color-mix(in srgb, var(--groove-color) 5%, var(--studio-color-surface)); overflow: hidden; }
+.audio-groove-lanes-viewport { min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 2px; }
+.audio-groove-lanes { display: grid; height: calc(100% * var(--groove-pitch-scale, 1)); grid-auto-rows: minmax(calc(80px * var(--groove-pitch-scale, 1)), 1fr); gap: var(--studio-space-2); }
+.audio-groove-lane { --groove-color: #20aec2; display: grid; grid-template-columns: var(--groove-track-width) var(--groove-key-width) minmax(0, 1fr); min-height: 0; border: 1px solid var(--studio-color-border); border-radius: var(--studio-radius-panel); background: color-mix(in srgb, var(--groove-color) 5%, var(--studio-color-surface)); overflow: hidden; }
 .groove-pulse2 { --groove-color: #9854dd; }
 .groove-wave { --groove-color: #1686ed; }
 .groove-noise { --groove-color: #d79b11; }
@@ -2992,7 +2997,6 @@
 .pcm-piano .audio-groove-lane { grid-template-columns: var(--groove-key-width) minmax(0, 1fr); }
 .pcm-piano .audio-groove-page-controls { gap: 0; }
 .pcm-piano .audio-groove-page-controls button { padding: 0; width: 17px; }
-.pcm-piano .audio-groove-keys { min-height: 260px; }
 .pcm-sfx-editor { flex: 1; overflow-y: auto; padding: 18px; min-height: 200px; }
 .pcm-sfx-editor header { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; align-items: start; }
 .pcm-sfx-editor h4 { margin: 0 0 6px; }

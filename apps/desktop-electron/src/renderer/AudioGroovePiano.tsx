@@ -1,7 +1,8 @@
 import { uiText as ui, useStudioUiText } from "./studioUiText";
-import { useEffect, useState, type CSSProperties } from "react";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
 import { deriveAudioPianoPitchRows, type AudioWorkspaceItem } from "../shared/audioWorkspace.js";
+import { useWorkspaceState } from "./workspaceSessionState.js";
 
 export interface GrooveCell { audioID: string; channelID: string; stepIndex: number }
 export const grooveTrackName = (label: string, type: string): string => {
@@ -13,6 +14,8 @@ export const grooveHardwareLabel = (type: string): string => type === "pcm" ? "P
 const percussionLabel = (pitch: string): string => pitch === "H" ? "Chimbal" : pitch === "S" ? "Caixa" : pitch === "K" ? "Bumbo" : pitch;
 
 const pitchNames = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const stepsAtZoom = [32, 24, 16, 12, 8];
+const heightsAtZoom = [60, 80, 100, 125, 160, 200];
 const midiPitch = (note: string): number | null => {
   const match = /^([A-G]#?)([0-9])$/.exec(note);
   return match ? (Number(match[2]) + 1) * 12 + pitchNames.indexOf(match[1]) : null;
@@ -43,21 +46,52 @@ interface Props {
 }
 export function AudioGroovePiano({ item, instruments, samples, selectedCell, selectedChannelID, playbackStep, onSelectCell, onUpdateChannel, onSetNote, onCreateChannel }: Props): React.ReactElement {
   const ui = useStudioUiText();
-  const [page, setPage] = useState(0);
-  useEffect(() => setPage(0), [item.id, item.activePatternID]);
+  const [pageAnchor, setPageAnchor] = useState(0);
+  const [widthZoom, setWidthZoom] = useWorkspaceState("audio.piano.widthZoom", 2);
+  const [heightZoom, setHeightZoom] = useWorkspaceState("audio.piano.heightZoom", 2);
+  const viewport = useRef<HTMLDivElement>(null);
+  const keepSelectionVisible = useRef(false);
+  useEffect(() => setPageAnchor(0), [item.id, item.activePatternID]);
   useEffect(() => {
-    if (item.trackerModule && selectedCell?.audioID === item.id && selectedCell.stepIndex < item.stepCount) setPage(Math.floor(selectedCell.stepIndex / 16));
+    if (item.trackerModule && selectedCell?.audioID === item.id && selectedCell.stepIndex < item.stepCount) setPageAnchor(selectedCell.stepIndex);
   }, [item.id, item.activePatternID, item.stepCount, selectedCell?.audioID, selectedCell?.stepIndex]);
-  const pageSize = 16;
+  useLayoutEffect(() => {
+    if (!keepSelectionVisible.current) return;
+    keepSelectionVisible.current = false;
+    const container = viewport.current;
+    const note = container?.querySelector(".selected-note");
+    if (!container || !note) return;
+    const visible = container.getBoundingClientRect();
+    const selected = note.getBoundingClientRect();
+    if (selected.top < visible.top) container.scrollTop -= visible.top - selected.top + 2;
+    else if (selected.bottom > visible.bottom) container.scrollTop += selected.bottom - visible.bottom + 2;
+  }, [heightZoom, widthZoom]);
+  const pageSize = stepsAtZoom[widthZoom];
+  const pitchScale = heightsAtZoom[heightZoom];
   const pages = Math.max(1, Math.ceil(item.stepCount / pageSize));
-  const currentPage = Math.min(page, pages - 1);
+  const currentPage = Math.min(Math.floor(pageAnchor / pageSize), pages - 1);
   const firstStep = currentPage * pageSize;
   const count = Math.max(1, Math.min(pageSize, item.stepCount - firstStep));
   const steps = Array.from({ length: count }, (_, i) => firstStep + i);
   const selectedStep = selectedCell?.audioID === item.id ? selectedCell.stepIndex : null;
+  function changeWidth(next: number) {
+    keepSelectionVisible.current = true;
+    setPageAnchor(selectedStep !== null && selectedStep >= firstStep && selectedStep < firstStep + count ? selectedStep : firstStep);
+    setWidthZoom(next);
+  }
+  function changeHeight(next: number) {
+    keepSelectionVisible.current = true;
+    setHeightZoom(next);
+  }
   const pcm = item.synthesis === "PCM";
   const rows = pcm ? [item.previewRows.find(row => row.id === selectedChannelID) ?? item.previewRows[0]].filter(Boolean) : item.previewRows;
-  const timelineStyle = { "--groove-steps": count, "--groove-lanes": Math.max(1, rows.length) } as CSSProperties;
+  const timelineStyle = { "--groove-steps": pageSize, "--groove-lanes": Math.max(1, rows.length), "--groove-pitch-scale": pitchScale / 100 } as CSSProperties;
+  const zoomControls = [
+    { label: ui("Largura"), less: ui("Reduzir largura das notas"), more: ui("Aumentar largura das notas"),
+      level: widthZoom, levels: stepsAtZoom.length, value: Math.round(1600 / pageSize), change: changeWidth },
+    { label: ui("Altura"), less: ui("Reduzir altura das notas"), more: ui("Aumentar altura das notas"),
+      level: heightZoom, levels: heightsAtZoom.length, value: pitchScale, change: changeHeight }
+  ];
   return <div className={pcm ? "pcm-composer" : "audio-legacy-piano"}>
     {pcm ? <aside className="pcm-track-list" aria-label={ui("Faixas PCM")}>
       <header><strong>{item.previewRows.length}/16 {ui("faixas")}</strong><button type="button" aria-label={ui("Adicionar faixa")} title={ui("Adicionar faixa")} disabled={item.previewRows.length >= 16} onClick={onCreateChannel}><Plus size={16} /></button></header>
@@ -71,11 +105,23 @@ export function AudioGroovePiano({ item, instruments, samples, selectedCell, sel
       </div>)}</div>
     </aside> : null}
     <div className={pcm ? "audio-groove-piano pcm-piano" : "audio-groove-piano"} aria-label={ui("Piano roll de {0}", { 0: item.name })} style={timelineStyle}>
+    <div className="audio-groove-zoom" role="group" aria-label={ui("Zoom do Piano Roll")}>
+      {zoomControls.map(control => (
+        <div key={control.label} role="group" aria-label={control.label}>
+          <span>{control.label}</span>
+          <button type="button" aria-label={control.less} title={control.less} disabled={control.level === 0}
+            onClick={() => control.change(control.level - 1)}><Minus size={14} /></button>
+          <output>{control.value}%</output>
+          <button type="button" aria-label={control.more} title={control.more} disabled={control.level + 1 >= control.levels}
+            onClick={() => control.change(control.level + 1)}><Plus size={14} /></button>
+        </div>
+      ))}
+    </div>
     <div className="audio-groove-ruler">
       <div className="audio-groove-page-controls">
-        <button aria-label={ui("Passos anteriores")} title={ui("Passos anteriores")} disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)} type="button"><ChevronLeft size={16} /></button>
+        <button aria-label={ui("Passos anteriores")} title={ui("Passos anteriores")} disabled={currentPage === 0} onClick={() => setPageAnchor(firstStep - pageSize)} type="button"><ChevronLeft size={16} /></button>
         <span>{firstStep + 1}–{firstStep + count}</span>
-        <button aria-label={ui("Próximos passos")} title={ui("Próximos passos")} disabled={currentPage === pages - 1} onClick={() => setPage(currentPage + 1)} type="button"><ChevronRight size={16} /></button>
+        <button aria-label={ui("Próximos passos")} title={ui("Próximos passos")} disabled={currentPage === pages - 1} onClick={() => setPageAnchor(firstStep + pageSize)} type="button"><ChevronRight size={16} /></button>
       </div>
       <div className="audio-groove-step-pads" role="toolbar" aria-label={ui("Passos do piano roll")}>
         {steps.map(step => <button key={step} aria-label={ui("Selecionar passo {0}", { 0: step + 1 })} aria-pressed={selectedStep === step}
@@ -83,6 +129,7 @@ export function AudioGroovePiano({ item, instruments, samples, selectedCell, sel
           onClick={() => selectedChannelID && onSelectCell({ audioID: item.id, channelID: selectedChannelID, stepIndex: step })} type="button">{step + 1}</button>)}
       </div>
     </div>
+    <div className="audio-groove-lanes-viewport" ref={viewport}>
     <div className="audio-groove-lanes">
       {rows.map(row => {
         const pitches = groovePitchRows(row.type, row.cells.map(cell => cell.note), Boolean(item.trackerModule));
@@ -122,7 +169,7 @@ export function AudioGroovePiano({ item, instruments, samples, selectedCell, sel
           </div>
         </section>;
       })}
-    </div>
+    </div></div>
     {pages > 1 ? <span className="audio-groove-page-hint">{ui("Página ")}{currentPage + 1} {ui(" de ")}{pages} · {item.stepCount} {ui(" passos")}</span> : null}
   </div></div>;
 }
