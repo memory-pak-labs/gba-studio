@@ -97,11 +97,59 @@ function makePattern(index: number, channels: number): TrackerModulePattern {
   return { id: `module-pattern-${index + 1}`, name: `Padrão ${String(index + 1).padStart(2, "0")}`, steps: 64,
     channels: Array.from({ length: channels }, (_, c) => makeChannel(index, c)) };
 }
-function parseMod(bytes: Uint8Array, sourceSha256: string): TrackerModuleSong {
-  const count = modChannels(bytes); const data = view(bytes); const length = bytes[950]; integer(length, 1, 128, "Sequência MOD");
+
+/** A four-channel ProTracker module with zeroed cells and an original looping sine. */
+export function createBlankModSource(): Uint8Array {
+  const patternOffset = 1084;
+  const sampleOffset = patternOffset + 64 * 4 * 4;
+  const sampleLength = 64;
+  const bytes = new Uint8Array(sampleOffset + sampleLength);
+  const header = view(bytes);
+  const encode = new TextEncoder();
+  bytes.set(encode.encode("GBA Studio"), 0);
+  bytes.set(encode.encode("Seno inicial"), 20);
+  header.setUint16(20 + 22, sampleLength / 2); // MOD stores sample lengths in words.
+  bytes[20 + 25] = 48;
+  header.setUint16(20 + 28, sampleLength / 2); // Loop the entire sample.
+  bytes[950] = 1;
+  bytes[951] = 0x7f;
+  bytes.set(encode.encode("M.K."), 1080);
+  const samples = new Int8Array(bytes.buffer, sampleOffset, sampleLength);
+  for (let index = 0; index < samples.length; index++) {
+    samples[index] = Math.round(88 * Math.sin(index * Math.PI / 16));
+  }
+  return bytes;
+}
+
+function modLayout(bytes: Uint8Array) {
+  const count = modChannels(bytes); const length = bytes[950]; integer(length, 1, 128, "Sequência MOD");
   const orders = Array.from(bytes.slice(952, 952 + length)); const patternCount = Math.max(...orders) + 1;
   if (patternCount > 128) throw new Error("MOD aceita até 128 padrões.");
   const sampleOffset = 1084 + patternCount * 64 * count * 4; checked(bytes, 0, sampleOffset);
+  return { count, orders, patternCount, sampleOffset };
+}
+
+export function readModInstrumentSample(bytes: Uint8Array, instrument: number) {
+  integer(instrument, 1, 31, "Instrumento MOD");
+  const data = view(bytes);
+  const { sampleOffset } = modLayout(bytes);
+  const header = 20 + (instrument - 1) * 30;
+  const length = data.getUint16(header + 22) * 2;
+  let offset = sampleOffset;
+  for (let current = 20; current < header; current += 30) offset += data.getUint16(current + 22) * 2;
+  checked(bytes, offset, length);
+  const loopStart = data.getUint16(header + 26) * 2;
+  const loopLength = data.getUint16(header + 28) * 2;
+  const loopEnd = Math.min(length, loopStart + loopLength);
+  return {
+    samples: new Int8Array(bytes.buffer, bytes.byteOffset + offset, length),
+    loop: loopLength > 2 && loopEnd > loopStart ? { start: loopStart, end: loopEnd } : null
+  };
+}
+
+function parseMod(bytes: Uint8Array, sourceSha256: string): TrackerModuleSong {
+  const { count, orders, patternCount, sampleOffset } = modLayout(bytes);
+  const data = view(bytes);
   const instruments: TrackerModuleMetadata["instruments"] = [];
   for (let i = 0; i < 31; i++) {
     const offset = 20 + i * 30; const length = data.getUint16(offset + 22) * 2;

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { createBlankProjectData } from "./newProject.js";
 import { audioContractIssues } from "./audioContract.js";
-import { suggestAudioItemName, createAudioPatternInProject, createAudioItemInProject, createAudioChannelInProject, updateAudioChannelFieldsInProject, deriveAudioWorkspacePresentation } from "./audioWorkspace.js";
+import { suggestAudioItemName, createAudioPatternInProject, createAudioItemInProject, createAudioChannelInProject, updateAudioChannelFieldsInProject, updateAudioChannelNoteInProject, deriveAudioWorkspacePresentation, deriveAudioNoteAudition } from "./audioWorkspace.js";
 import { buildAssetcAudioPackGeneration, compileComposedMusicaToTracker } from "./engineProjectExport.js";
-import { defaultPcmSfx, renderPcmSfx, updatePcmSfxInProject } from "./audioPcm.js";
+import { defaultPcmSfx, pcmInstrumentSource, renderPcmSfx, updatePcmSfxInProject } from "./audioPcm.js";
 import { planAssetDeletion, resolveAssetDeletion } from "./assetDeletion.js";
 
 const blank = () => createBlankProjectData({ name: "PCM composer", includeStarterContent: false });
@@ -12,11 +12,33 @@ function song() {
 }
 
 describe("PCM authored audio", () => {
-  it("seeds an audible PCM song, leaves new patterns empty and suggests unique source-free names", () => {
+  it("derives the inserted pitch from the chosen PCM voice without mutating the project", () => {
+    const data = song();
+    const before = structuredClone(data);
+    const [item] = deriveAudioWorkspacePresentation(data).items;
+    const first = item.previewRows[0].id;
+    expect(deriveAudioNoteAudition(item, first, 1, "C5")).toMatchObject({
+      voice: { note: "C5", sample: { pitchRatio: 523 / 262, loop: true } },
+      builtin: { rate: 262 * 64, samples: expect.any(Array) }
+    });
+    expect(deriveAudioNoteAudition(item, first, 1, "---")).toBeNull();
+    expect(data).toEqual(before);
+  });
+  it("starts a PCM song with one blank pattern and playable instruments", () => {
     let data = createAudioItemInProject(blank(), { id: "first", name: "nova_musica", kind: "Musica", synthesis: "PCM" });
     expect(suggestAudioItemName(data, "Musica", "PCM")).toBe("nova_musica_2");
-    expect(((data.audioItems as any[])[0]).patterns[0].channels[0].notes).toHaveLength(64);
-    expect(((data.audioItems as any[])[0]).patterns[0].channels.some((lane: any) => lane.notes.includes("C4"))).toBe(true);
+    const [item] = deriveAudioWorkspacePresentation(data).items;
+    expect(item).toMatchObject({ synthesis: "PCM", stepCount: 64, channelCount: 4 });
+    expect(item.patterns).toHaveLength(1);
+    expect(item.patternSequence).toHaveLength(1);
+    expect(item.previewRows.every(lane => lane.activeNoteCount === 0)).toBe(true);
+    const silent = compileComposedMusicaToTracker((data.audioItems as any[])[0], "blank")!;
+    expect(silent.patterns![0].steps.every(step => step.volume === 0)).toBe(true);
+    data = updateAudioChannelNoteInProject(data, item.id, { channelID: item.previewRows[0].id, stepIndex: 0, note: "C4" });
+    const written = compileComposedMusicaToTracker((data.audioItems as any[])[0], "authored")!;
+    expect(written.patterns![0].steps.filter(step => step.volume > 0)).toEqual([
+      expect.objectContaining({ channel: 1, frequency_hz: 262, sample_only: true })
+    ]);
     data = createAudioPatternInProject(data, "first", { id: "second", name: "Variação" });
     expect(((data.audioItems as any[])[0]).patterns[1].channels.every((lane: any) => lane.notes.length === 0)).toBe(true);
     expect(suggestAudioItemName(data, "Musica")).toBe("nova_musica.mod");
@@ -51,6 +73,53 @@ describe("PCM authored audio", () => {
     expect(steps.slice(16).every(step => step.volume === 0)).toBe(true);
     expect(steps.filter(step => step.duration_frames > 0)).toHaveLength(2);
     expect(deriveAudioWorkspacePresentation(data).items[0].previewRows).toHaveLength(16);
+  });
+
+  it("renders nine distinct built-in percussion samples as bounded, deterministic one-shots", () => {
+    const instruments = [
+      "PCM Kick", "PCM Snare", "PCM Closed Hat", "PCM Open Hat", "PCM Clap", "PCM Tom",
+      "PCM Shaker", "PCM Rimshot", "PCM Cowbell"
+    ];
+    const kit = instruments.map(pcmInstrumentSource);
+    expect(new Set(kit.map(sample => JSON.stringify(sample.samples))).size).toBe(instruments.length);
+    kit.forEach((sample, index) => {
+      expect(sample).toEqual(pcmInstrumentSource(instruments[index]));
+      expect(sample).toMatchObject({ loop: false, sample_rate_hz: 16384 });
+      expect(sample.samples[0]).toBe(0);
+      expect(sample.samples.at(-1)).toBe(0);
+      expect(Math.max(...sample.samples)).toBeGreaterThan(30);
+      expect(Math.min(...sample.samples)).toBeGreaterThanOrEqual(-127);
+    });
+    expect(pcmInstrumentSource("PCM Open Hat").samples.length).toBeGreaterThan(pcmInstrumentSource("PCM Closed Hat").samples.length);
+  });
+
+  it("puts kick and hi-hat in the same PCM row and auditions the same hi-hat sample", () => {
+    let data = song();
+    const item = deriveAudioWorkspacePresentation(data).items[0];
+    const [kick, hat] = item.previewRows;
+    data = updateAudioChannelFieldsInProject(data, item.id, { channelID: kick.id, instrument: "PCM Kick" });
+    data = updateAudioChannelFieldsInProject(data, item.id, { channelID: hat.id, instrument: "PCM Closed Hat" });
+    for (const channel of [kick, hat]) {
+      data = updateAudioChannelNoteInProject(data, item.id, { channelID: channel.id, stepIndex: 0, note: "C4" });
+    }
+    const audio = (data.audioItems as Record<string, unknown>[])[0];
+    const tracker = compileComposedMusicaToTracker(audio, "drums", data)!;
+    const row = tracker.patterns![0].steps.slice(0, 4);
+    const hits = row.filter(step => step.volume > 0);
+    expect(hits.map(hit => tracker.samples![hit.sample_index!].asset_id)).toEqual([
+      "builtin:PCM Kick", "builtin:PCM Closed Hat"
+    ]);
+    expect(hits).toEqual([1, 2].map(channel => expect.objectContaining({
+      channel, duration_frames: 0, sample_only: true, attack_frames: 0, release_frames: 0
+    })));
+    expect(row[3].duration_frames).toBe(tracker.row_duration_frames);
+    const current = deriveAudioWorkspacePresentation(data).items[0];
+    const audition = deriveAudioNoteAudition(current, hat.id, 1, "C4");
+    const source = pcmInstrumentSource("PCM Closed Hat");
+    expect(audition).toMatchObject({
+      voice: { sample: { pitchRatio: 1, loop: false } },
+      builtin: { samples: source.samples, rate: source.sample_rate_hz }
+    });
   });
 
   it("keeps independent sample bindings and instrument references on repeated PCM lane types", () => {

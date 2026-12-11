@@ -9,6 +9,10 @@ import { createAudioItemInProject, deriveAudioWorkspacePresentation } from "../s
 import { AudioWorkspace } from "./audioWorkspace.js";
 
 const native = vi.hoisted(() => ({ stop: vi.fn() }));
+const notePlayer = vi.hoisted(() => ({
+  play: vi.fn(async () => {}), stop: vi.fn(), close: vi.fn(async () => {})
+}));
+vi.mock("./audioNoteAudition.js", () => ({ createAudioNotePlayer: () => notePlayer }));
 vi.mock("./engineAudioPreview.js", () => ({ startEngineAudioPreview: vi.fn(options => {
   void options.prepare("native-ui-test");
   return { id: "native-ui-test", ready: Promise.resolve(true), stop: native.stop };
@@ -23,9 +27,24 @@ function handlers(overrides: Record<string, unknown> = {}) {
   ].map(name => [name, vi.fn()])), ...overrides } as Omit<ComponentProps<typeof AudioWorkspace>, "presentation">;
 }
 const blank = () => createBlankProjectData({ name: "Compositor", includeStarterContent: false });
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
 describe("visual PCM composer", () => {
+  it("auditions an inserted note once and lets the user mute audition without blocking editing", async () => {
+    vi.stubGlobal("AudioContext", class {});
+    const user = userEvent.setup();
+    const data = createAudioItemInProject(blank(), { id: "song", name: "Tema", kind: "Musica", synthesis: "PCM" });
+    const onSetAudioChannelNote = vi.fn(() => true);
+    render(<AudioWorkspace presentation={deriveAudioWorkspacePresentation(data)} {...handlers({ onSetAudioChannelNote })} />);
+    await user.click(screen.getByRole("button", { name: "Adicionar C4 no passo 1 de Faixa 1" }));
+    expect(onSetAudioChannelNote).toHaveBeenCalledOnce();
+    expect(notePlayer.play).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ voice: expect.objectContaining({ note: "C4" }) }), undefined, undefined);
+    await user.click(screen.getByRole("checkbox", { name: "Ouvir ao inserir" }));
+    await user.click(screen.getByRole("button", { name: "Adicionar C4 no passo 2 de Faixa 1" }));
+    expect(onSetAudioChannelNote).toHaveBeenCalledTimes(2);
+    expect(notePlayer.play).toHaveBeenCalledOnce();
+    expect(notePlayer.close).toHaveBeenCalledOnce();
+  });
   it.each(["imported", "sfx", "song"])("opens sample tools only from the selected %s audio context", kind => {
     let data = blank();
     if (kind === "imported") data.audioItems = [{ id: "fx", kind: "SFX", name: "Bell", sourceAssetID: "wav" }, { id: "other", kind: "SFX", name: "Other", sourceAssetID: "wav" }];
@@ -113,6 +132,16 @@ describe("visual PCM composer", () => {
     await userEvent.click(menu.getByRole("button", { name: "Importar áudio" }));
     expect(onImportAudio).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+  it("creates a MOD directly from the music menu", async () => {
+    const onCreateBlankMod = vi.fn(async () => true);
+    const onImportAudio = vi.fn();
+    render(<AudioWorkspace presentation={deriveAudioWorkspacePresentation(blank())} {...handlers({ onCreateBlankMod, onImportAudio })} />);
+    await userEvent.click(screen.getByRole("button", { name: "Criar música" }));
+    await userEvent.click(screen.getByRole("button", { name: "Música MOD" }));
+    expect(onCreateBlankMod).toHaveBeenCalledOnce();
+    expect(onImportAudio).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: "Assistente de criação de áudio" })).not.toBeInTheDocument();
   });
   it.each([
     { button: "Criar música", choice: "Música PCM", name: "Primeira música" },

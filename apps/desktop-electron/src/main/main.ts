@@ -24,7 +24,7 @@ import { writeProjectMemoryReport } from "./projectMemoryReport.js";
 import { writeRomOccupancyArtifact } from "./romOccupancyArtifact.js";
 import { readProjectEnginePackPath } from "../shared/engineRomPipeline.js";
 import { inspectEnginePack, readEnginePackVersion, runSelectedEnginePackBuild, runSelectedEnginePackBuildDryRun, runSelectedEnginePackDoctor } from "./enginePack.js";
-import { AUDIO_IMPORT_EXTENSIONS, copyFilesIntoProjectAssets, copyReferenceImageIntoProjectAssets, reimportFileIntoProjectAsset } from "./importAssets.js";
+import { AUDIO_IMPORT_EXTENSIONS, copyFilesIntoProjectAssets, copyReferenceImageIntoProjectAssets, createBlankModAsset, reimportFileIntoProjectAsset } from "./importAssets.js";
 import { IMAGE_IMPORT_EXTENSIONS } from "./assetImageImport.js";
 import { importTransitionMask } from "./transitionMaskImport.js";
 import { importGifAnimationIntoProjectAssets } from "./gifAnimationImport.js";
@@ -695,6 +695,13 @@ ipcMain.handle(ipcChannels.inspectAssetFile, async (_event, request: InspectAsse
   return inspectAssetFile(request);
 });
 ipcMain.handle(ipcChannels.readTrackerModule, (_event, request: import("../shared/trackerModuleEditing.js").ReadTrackerModuleRequest) => readTrackerModuleForEditing(request));
+ipcMain.handle(ipcChannels.createBlankMod, async (_event, request: import("../shared/trackerModuleEditing.js").CreateBlankModRequest) => {
+  try {
+    return await createBlankModAsset(request, randomUUID);
+  } catch (cause) {
+    return { error: cause instanceof Error ? cause.message : String(cause) };
+  }
+});
 
 ipcMain.handle(ipcChannels.importTiledMap, async (_event, request: ImportTiledMapRequest) => {
   if (!request.projectPath) {

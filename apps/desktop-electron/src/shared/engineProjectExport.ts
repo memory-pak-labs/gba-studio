@@ -1,4 +1,5 @@
-import { isPcmAudio, pcmInstrumentSource, pcmSfxConfig, renderPcmSfx } from "./audioPcm.js";
+import { isPcmAudio, PCM_PERCUSSION_INSTRUMENTS, pcmInstrumentSource, pcmSfxConfig, renderPcmSfx } from "./audioPcm.js";
+import { PSG_PERCUSSION } from "./audioPercussion.js";
 import {deriveHudPresetsWorkspacePresentation} from "./hudPresets.js";
 import { usesSinglePlaneBackground } from "./eventTransforms.js";
 import { assertSpriteScaleBudget } from "./spriteScale.js";
@@ -3026,6 +3027,10 @@ function trackerChannelForType(channelType: string): number {
   return 1;
 }
 
+function psgPercussionHit(note: string, channelType: string) {
+  return channelType.toLowerCase().includes("noise") ? PSG_PERCUSSION.get(note.toUpperCase()) : undefined;
+}
+
 function frequencyForEditorNote(note: string, channelType: string): number {
   const trimmed = note.trim();
   if (!trimmed || trimmed === "---") return 0;
@@ -3126,7 +3131,8 @@ function compilePatternChannelsToTrackerSteps(
       const note = typeof raw === "string" ? raw.trim() : "";
       if (!note || note === "---") continue;
       const channelType = stringField(channel, "type", "pulse1");
-      const frequency = frequencyForEditorNote(note, channelType);
+      const percussion = channel.sampleAssetID ? undefined : psgPercussionHit(note, channelType);
+      const frequency = percussion?.frequency ?? frequencyForEditorNote(note, channelType);
       if (frequency <= 0) continue;
       const instrument = stringField(channel, "instrument", defaultInstrumentForChannelType(channelType));
       const envelope = stringField(channel, "envelope", defaultEnvelopeForChannelType(channelType));
@@ -3136,9 +3142,9 @@ function compilePatternChannelsToTrackerSteps(
         frequency_hz: frequency,
         duration_frames: 0,
         volume: trackerVolumeFromAudioVolume(Math.max(0, Math.min(100, integerField(channel, "volume", 100))) * volume / 100),
-        duty: trackerDutyForInstrument(instrument, channelType),
+        duty: percussion?.duty ?? trackerDutyForInstrument(instrument, channelType),
         attack_frames: envelopeFrames.attack,
-        release_frames: envelopeFrames.release,
+        release_frames: Math.min(percussion?.releaseFrames ?? envelopeFrames.release, rowDurationFrames),
         waveform: trackerWaveformForInstrument(instrument, channelType),
         note,
         ...(channel.pan !== undefined ? { pan: Math.max(-127, Math.min(127, Number(channel.pan))) } : {}),
@@ -3201,35 +3207,37 @@ function compilePcmMusicaToTracker(audio: Record<string, unknown>, exportID: str
   const rowFrames = rowDurationFramesFromBpm(integerField(audio, "bpm", 120));
   const master = Math.max(0, Math.min(100, integerField(audio, "volume", 80)));
   const samples: NonNullable<AssetcAudioJsonDocument["tracker"][number]["samples"]> = [];
-  const sampleFor = (channel: Record<string, unknown>): number => {
+  const sampleFor = (channel: Record<string, unknown>, instrument: string): number => {
     const assetID = String(channel.sampleAssetID ?? "");
-    const instrument = stringField(channel, "instrument", "PCM Sine");
     const key = assetID || `builtin:${instrument}`;
-    const loop = assetID ? channel.sampleLoop === true : pcmInstrumentSource(instrument).loop;
-    let index = samples.findIndex(s => s.asset_id === key && s.loop === loop);
-    if (index < 0) {
-      index = samples.length;
-      samples.push(assetID ? { asset_id: key, wav: `sample_${normalizeIdentifier(assetID, "instrument")}.wav`, loop }
-        : { asset_id: key, ...pcmInstrumentSource(instrument) });
-    }
-    return index;
+    const loop = channel.sampleLoop === true;
+    const existing = samples.findIndex(sample => sample.asset_id === key && (!assetID || sample.loop === loop));
+    if (existing >= 0) return existing;
+    samples.push(assetID ? { asset_id: key, wav: `sample_${normalizeIdentifier(assetID, "instrument")}.wav`, loop }
+      : { asset_id: key, ...pcmInstrumentSource(instrument) });
+    return samples.length - 1;
   };
   const compiled = patterns.map(pattern => {
-    const channels = recordArray(pattern, "channels");
+    const channels = recordArray(pattern, "channels").map(channel => {
+      const instrument = stringField(channel, "instrument", "PCM Sine");
+      const percussion = !channel.sampleAssetID && PCM_PERCUSSION_INSTRUMENTS.has(instrument);
+      const envelope = percussion ? { attack: 0, release: 0 }
+        : trackerEnvelopeFrames(stringField(channel, "envelope", "Soft ADSR"), rowFrames);
+      return { channel, envelope, sampleIndex: sampleFor(channel, instrument) };
+    });
     const steps: CompiledTrackerStep[] = [];
     for (let row = 0; row < positiveSpriteInteger(pattern.steps, 64); row++) {
       for (let index = 0; index < channels.length; index++) {
-        const channel = channels[index];
+        const { channel, envelope, sampleIndex } = channels[index];
         const raw = Array.isArray(channel.notes) ? channel.notes[row] : "";
         const note = typeof raw === "string" ? raw : "";
         const frequency = frequencyForEditorNote(note, "pcm");
         const active = frequency > 0 && !channel.muted;
-        const envelope = trackerEnvelopeFrames(stringField(channel, "envelope", "Soft ADSR"), rowFrames);
         steps.push({ channel: index + 1, frequency_hz: active ? frequency : 64,
           duration_frames: index === channels.length - 1 ? rowFrames : 0,
           volume: active ? trackerVolumeFromAudioVolume(Math.max(0, Math.min(100, integerField(channel, "volume", 65))) * master / 100) : 0,
           duty: 0, attack_frames: active ? envelope.attack : 0, release_frames: active ? envelope.release : 0,
-          waveform: 0, note: active ? note : "---", sample_only: true, sample_index: sampleFor(channel),
+          waveform: 0, note: active ? note : "---", sample_only: true, sample_index: sampleIndex,
           sample_pitch_ratio: active ? frequency / (audioSampleRootFrequency(channel.sampleRootNote) ?? 262) : 1,
           pan: Math.max(-127, Math.min(127, integerField(channel, "pan", 0))) });
       }
@@ -3295,7 +3303,8 @@ function compileChannelsToSfxTones(
       const note = typeof raw === "string" ? raw.trim() : "";
       if (!note || note === "---") continue;
       const channelType = stringField(channel, "type", "noise");
-      const frequency = frequencyForEditorNote(note, channelType);
+      const percussion = psgPercussionHit(note, channelType);
+      const frequency = percussion?.frequency ?? frequencyForEditorNote(note, channelType);
       if (frequency <= 0) continue;
       const isNoise = channelType.toLowerCase().includes("noise") || !/^([A-G])(#?)(-?\d+)$/i.test(note);
       const instrument = stringField(channel, "instrument", defaultInstrumentForChannelType(channelType));
@@ -3305,10 +3314,10 @@ function compileChannelsToSfxTones(
         frequency_hz: frequency,
         duration_frames: rowDurationFrames,
         volume: trackerVolumeFromAudioVolume(Math.max(0, Math.min(100, integerField(channel, "volume", 100))) * volume / 100),
-        duty: trackerDutyForInstrument(instrument, channelType),
+        duty: percussion?.duty ?? trackerDutyForInstrument(instrument, channelType),
         noise: isNoise,
         attack_frames: envelopeFrames.attack,
-        release_frames: envelopeFrames.release,
+        release_frames: Math.min(percussion?.releaseFrames ?? envelopeFrames.release, rowDurationFrames),
         waveform: trackerWaveformForInstrument(instrument, channelType),
         ...(channel.pan !== undefined ? { pan: Math.max(-127, Math.min(127, Number(channel.pan))) } : {})
       };

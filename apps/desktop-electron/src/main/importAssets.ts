@@ -1,5 +1,6 @@
 import { constants } from "node:fs";
-import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import type { ImportAssetsRequest, ImportedAssetFile } from "../shared/ipc.js";
@@ -10,6 +11,8 @@ import { validateAssetReplacement } from "./assetReplacementFormat.js";
 import { IMAGE_IMPORT_EXTENSIONS, pngAssetFilename, withImportedPng } from "./assetImageImport.js";
 import { inspectAssetFile } from "./inspectAssetFile.js";
 import { resolvePluginPathWithinRoot } from "../shared/pluginPathContainment.js";
+import { createBlankModSource, parseTrackerModule } from "../shared/trackerModule.js";
+import type { BlankModAsset, CreateBlankModRequest } from "../shared/trackerModuleEditing.js";
 
 const ASSETS_FOLDER_NAME = "Assets";
 const MUSIC_EXTENSIONS = ["it", "mod", "s3m", "xm"];
@@ -28,10 +31,16 @@ export interface CopiedReferenceImageAsset {
   relativePath: string;
 }
 
-async function copyToAvailablePath(sourcePath: string, assetsDirectory: string, fileName: string): Promise<string> {
+async function copyToAvailablePath(
+  sourcePath: string,
+  assetsDirectory: string,
+  fileName: string,
+  reservedNames?: ReadonlySet<string>
+): Promise<string> {
   const parsed = path.parse(fileName);
   for (let index = 1; ; index += 1) {
     const name = index === 1 ? fileName : `${parsed.name} ${index}${parsed.ext}`;
+    if (reservedNames?.has(name.toLowerCase())) continue;
     const destination = path.join(assetsDirectory, name);
     try {
       await copyFile(sourcePath, destination, constants.COPYFILE_EXCL);
@@ -116,6 +125,39 @@ function assetFolderForKind(kind: string): string {
 
 function assetsRelativePath(folderName: string, fileName: string): string {
   return `${ASSETS_FOLDER_NAME}/${folderName}/${fileName}`;
+}
+
+export async function createBlankModAsset(
+  { projectPath, reservedNames }: CreateBlankModRequest,
+  makeAssetID: AssetIDFactory
+): Promise<BlankModAsset> {
+  if (!path.isAbsolute(projectPath) || !(await stat(projectPath).catch(() => null))?.isFile()) {
+    throw new Error("Salve o projeto antes de criar um MOD.");
+  }
+  const kind = "Musica";
+  const folder = assetFolderForKind(kind);
+  const directory = await resolvePluginPathWithinRoot(path.dirname(projectPath), `${ASSETS_FOLDER_NAME}/${folder}`);
+  if (!directory) throw new Error("A pasta de músicas precisa estar dentro da pasta do projeto.");
+  await mkdir(directory, { recursive: true });
+  const occupiedNames = new Set([...reservedNames, ...await readdir(directory)].map(name => name.toLowerCase()));
+  const bytes = createBlankModSource();
+  const song = parseTrackerModule(bytes, "MOD", createHash("sha256").update(bytes).digest("hex"));
+  const id = makeAssetID();
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "gbastudio-new-mod-"));
+  try {
+    const filename = "nova_musica.mod";
+    const source = path.join(temporary, filename);
+    await writeFile(source, bytes);
+    const destination = await copyToAvailablePath(source, directory, filename, occupiedNames);
+    const name = path.basename(destination);
+    return {
+      asset: { id, name, relativePath: assetsRelativePath(folder, name), kind, systemImage: systemImageForAssetKind(kind),
+        metadata: { generatedBy: "gba-studio" } },
+      song
+    };
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
 }
 
 function projectRelativeSourcePath(projectPath: string, source: string): string {

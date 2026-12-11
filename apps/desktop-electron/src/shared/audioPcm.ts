@@ -3,6 +3,47 @@ import type { GBAProjectData } from "./projectFile.js";
 export const PCM_COMPOSER_CHANNELS = 16;
 export const PCM_SAMPLE_RATE = 31536;
 export const PCM_INSTRUMENTS = ["PCM Sine", "PCM Triangle", "PCM Square", "PCM Saw", "PCM Noise"] as const;
+interface PcmPercussionInstrument {
+  label: string;
+  durationMs: number;
+  tone?: {
+    startHz: number;
+    endHz: number;
+    gain: number;
+    decayMs: number;
+    overtone?: { ratio: number; gain: number; decayMs: number };
+  };
+  noise?: { gain: number; decayMs: number; highPass: number; burstsMs?: number[] };
+}
+
+const PCM_PERCUSSION_SAMPLE_RATE = 16384;
+export const PCM_PERCUSSION_INSTRUMENTS: ReadonlyMap<string, PcmPercussionInstrument> = new Map([
+  ["PCM Kick", { label: "Bumbo", durationMs: 165,
+    tone: { startHz: 154, endHz: 49, gain: 1, decayMs: 50 },
+    noise: { gain: 0.17, decayMs: 4, highPass: 0.5 } }],
+  ["PCM Snare", { label: "Caixa", durationMs: 145,
+    tone: { startHz: 205, endHz: 150, gain: 0.34, decayMs: 26 },
+    noise: { gain: 0.83, decayMs: 40, highPass: 0.3 } }],
+  ["PCM Closed Hat", { label: "Chimbal fechado", durationMs: 63,
+    noise: { gain: 1.08, decayMs: 18, highPass: 0.9 } }],
+  ["PCM Open Hat", { label: "Chimbal aberto", durationMs: 240,
+    noise: { gain: 0.93, decayMs: 70, highPass: 0.87 } }],
+  ["PCM Clap", { label: "Clap", durationMs: 165,
+    noise: { gain: 1, decayMs: 32, highPass: 0.55, burstsMs: [0, 12, 25] } }],
+  ["PCM Tom", { label: "Tom", durationMs: 200,
+    tone: { startHz: 235, endHz: 112, gain: 0.89, decayMs: 67 },
+    noise: { gain: 0.15, decayMs: 12, highPass: 0.25 } }],
+  ["PCM Shaker", { label: "Chocalho", durationMs: 125,
+    noise: { gain: 1.05, decayMs: 24, highPass: 0.72, burstsMs: [0, 16, 31, 47] } }],
+  ["PCM Rimshot", { label: "Aro de caixa", durationMs: 56,
+    tone: { startHz: 1240, endHz: 880, gain: 0.8, decayMs: 11 },
+    noise: { gain: 0.4, decayMs: 6, highPass: 0.3 } }],
+  ["PCM Cowbell", { label: "Cowbell", durationMs: 230,
+    tone: { startHz: 540, endHz: 540, gain: 0.54, decayMs: 65,
+      overtone: { ratio: 845 / 540, gain: 0.44, decayMs: 48 } },
+    noise: { gain: 0.12, decayMs: 5, highPass: 0.4 } }]
+]);
+
 export const PCM_WAVEFORMS = ["sine", "triangle", "square", "saw", "noise"] as const;
 export type PcmWaveform = typeof PCM_WAVEFORMS[number];
 export interface PcmSfxConfig {
@@ -76,21 +117,51 @@ export function renderPcmSfx(config: PcmSfxConfig): number[] {
     return index === 0 || index === count - 1 ? 0 : Math.round(Math.max(-1, Math.min(1, value)) * 96);
   });
 }
+function renderPcmPercussion({ durationMs, tone, noise }: PcmPercussionInstrument): number[] {
+  const count = Math.round(durationMs * PCM_PERCUSSION_SAMPLE_RATE / 1000);
+  const random = noiseGenerator();
+  const bursts = noise?.burstsMs ?? [0];
+  let phase = 0;
+  let lowNoise = 0;
+  let burstIndex = 0;
+  return Array.from({ length: count }, (_, index) => {
+    if (index === 0 || index === count - 1) return 0;
+    const timeMs = index * 1000 / PCM_PERCUSSION_SAMPLE_RATE;
+    let value = 0;
+    if (tone) {
+      const frequency = tone.endHz + (tone.startHz - tone.endHz) * Math.exp(-timeMs / 24);
+      phase += frequency / PCM_PERCUSSION_SAMPLE_RATE;
+      const angle = phase * 2 * Math.PI;
+      value += Math.sin(angle) * tone.gain * Math.exp(-timeMs / tone.decayMs);
+      const overtone = tone.overtone;
+      if (overtone) value += Math.sin(angle * overtone.ratio) * overtone.gain * Math.exp(-timeMs / overtone.decayMs);
+    }
+    if (noise) {
+      const raw = random();
+      lowNoise += (raw - lowNoise) * 0.55;
+      if (burstIndex + 1 < bursts.length && timeMs >= bursts[burstIndex + 1]) burstIndex += 1;
+      const startMs = bursts[burstIndex];
+      value += (raw - lowNoise * noise.highPass) * noise.gain * Math.exp((startMs - timeMs) / noise.decayMs);
+    }
+    const fade = Math.min(1, timeMs * 2, (count - 1 - index) * 1000 / (PCM_PERCUSSION_SAMPLE_RATE * 8));
+    return Math.round(Math.max(-1, Math.min(1, value)) * fade * 112);
+  });
+}
+
 export function pcmInstrumentSource(instrument: string): { samples: number[]; sample_rate_hz: number; loop: boolean } {
+  const percussion = PCM_PERCUSSION_INSTRUMENTS.get(instrument);
+  if (percussion) {
+    return { samples: renderPcmPercussion(percussion), sample_rate_hz: PCM_PERCUSSION_SAMPLE_RATE, loop: false };
+  }
   const waveform = PCM_WAVEFORMS.find(wave => instrument.toLowerCase().includes(wave)) ?? "sine";
   const random = noiseGenerator(); const noise = waveform === "noise";
   const count = noise ? 4096 : 64;
   return { samples: Array.from({ length: count }, (_, i) => Math.round(waveAt(waveform, i / 64, random()) * 64 * (noise ? 1 - i / count : 1))),
     sample_rate_hz: noise ? PCM_SAMPLE_RATE : 262 * 64, loop: !noise };
 }
-export function createPcmPatternChannels(patternID: string, seed = false): Record<string, unknown>[] {
+export function createPcmPatternChannels(patternID: string): Record<string, unknown>[] {
   return ["PCM Sine", "PCM Triangle", "PCM Square", "PCM Noise"].map((instrument, index) => ({
     id: `${patternID}-pcm-${index + 1}`, name: `Faixa ${index + 1}`, type: "pcm", instrument,
-    envelope: "Soft ADSR", volume: 65, pan: 0, notes: seed ? Array.from({ length: 64 }, (_, step) => [
-      ["C4", "---", "E4", "---", "G4", "---", "E4", "---"],
-      ["C3", "---", "---", "---", "G3", "---", "---", "---"],
-      ["---", "---", "G3", "---", "---", "---", "C4", "---"],
-      ["C4", "---", "---", "---", "C4", "---", "---", "---"]
-    ][index][step % 8]) : []
+    envelope: "Soft ADSR", volume: 65, pan: 0, notes: []
   }));
 }
