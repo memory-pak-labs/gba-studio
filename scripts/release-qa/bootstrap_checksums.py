@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+from zipfile import ZipFile
 
 
 def gh(*args):
@@ -19,6 +20,22 @@ def digest(path):
         for block in iter(lambda: stream.read(1024 * 1024), b''):
             sha.update(block)
     return sha.hexdigest()
+
+
+def verify_macos_updater(archive, repository):
+    resource = 'gba-studio.app/Contents/Resources/app-update.yml'
+    with ZipFile(archive) as bundle:
+        if bundle.namelist().count(resource) != 1:
+            raise ValueError(f'{archive.name}: expected one bundled app-update.yml')
+        lines = bundle.read(resource).decode('utf8').splitlines()
+
+    owner, repo = repository.split('/', 1)
+    for key, expected in {'provider': 'github', 'owner': owner, 'repo': repo}.items():
+        prefix = f'{key}:'
+        values = [line[len(prefix):].strip() for line in lines if line.startswith(prefix)]
+        quoted_values = (expected, f"'{expected}'", f'"{expected}"')
+        if len(values) != 1 or values[0] not in quoted_values:
+            raise ValueError(f'{archive.name}: app-update.yml must use the official {key}')
 
 
 def expected_packages(version):

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -11,6 +11,7 @@ const fixture = String.raw`
 import os, json, hashlib, threading, contextlib, io
 from pathlib import Path
 from unittest.mock import patch
+from zipfile import ZipFile
 
 version = '0.1.0-rc.2'; sha = 'a' * 40; tag = 'v' + version
 os.environ.update(GITHUB_REPOSITORY='owner/repo', RELEASE_TAG=tag, PACKAGE_RUN_ID='123', SOURCE_SHA=sha)
@@ -30,7 +31,15 @@ files = []; existing = {}; content = {}
 for arch in ['arm64', 'x64']:
  for extension in ['dmg', 'zip']:
   name = 'GBA-Studio-'+version+'-macOS-'+arch+'.'+extension
-  data = name.encode(); part = 'upload-chunk-mac-'+arch+'-'+extension+'-000.part'
+  data = name.encode()
+  if extension == 'zip':
+   archive = io.BytesIO()
+   with ZipFile(archive, 'w') as bundle:
+    bundle.writestr('gba-studio.app/Contents/Info.plist', '')
+    if (scenario, arch) != ('missing-mac-updater', 'x64'):
+     bundle.writestr('gba-studio.app/Contents/Resources/app-update.yml', 'provider: github\nowner: owner\nrepo: repo\n')
+   data = archive.getvalue()
+  part = 'upload-chunk-mac-'+arch+'-'+extension+'-000.part'
   checksums[name] = digest(data); content[part] = data; content[name] = data
   existing[part] = asset(part, data)
   files.append(dict(name=name, bytes=len(data), sha256=digest(data), parts=[dict(name=part, bytes=len(data), sha256=digest(data))]))
@@ -70,6 +79,9 @@ with patch.object(subprocess, 'check_output', gh):
   exec(compile(os.environ['RELEASE_WORKFLOW_PYTHON'], 'release-assets.yml', 'exec'), {})
  except AssertionError:
   assert scenario in ['tampered-chunk', 'failed-ci']; assert not uploads and not deleted
+ except ValueError as error:
+  assert scenario == 'missing-mac-updater' and str(error).endswith('expected one bundled app-update.yml')
+  assert not uploads and not deleted
  else:
   assert scenario == 'success'
   assert all(existing[name] == value for name, value in baseline.items())
@@ -91,9 +103,15 @@ print('fixture OK')
 `;
 
 describe('montagem dos instaladores separados na release draft', () => {
-  it.each(['success', 'tampered-chunk', 'failed-ci'])('%s', scenario => {
+  it.each(['success', 'tampered-chunk', 'failed-ci', 'missing-mac-updater'])('%s', scenario => {
     const directory = mkdtempSync(join(tmpdir(), 'gba-release-workflow-'));
     try {
+      const scripts = join(directory, 'scripts', 'release-qa');
+      mkdirSync(scripts, { recursive: true });
+      copyFileSync(
+        new URL('../../../scripts/release-qa/bootstrap_checksums.py', import.meta.url),
+        join(scripts, 'bootstrap_checksums.py')
+      );
       const output = execFileSync(process.env.GBA_STUDIO_TEST_PYTHON ?? 'python3', ['-c', fixture], {
         cwd: directory,
         env: { ...process.env, RELEASE_WORKFLOW_PYTHON: body, RELEASE_FIXTURE_SCENARIO: scenario },

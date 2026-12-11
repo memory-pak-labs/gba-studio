@@ -47,8 +47,11 @@ jobs:
           SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           python3 - <<'PY'
-          import base64, concurrent.futures, hashlib, json, os, re, subprocess
+          import base64, concurrent.futures, hashlib, json, os, re, subprocess, sys
           from pathlib import Path
+
+          sys.path.insert(0, "scripts/release-qa")
+          from bootstrap_checksums import verify_macos_updater
 
           repo = os.environ['GITHUB_REPOSITORY']
           tag = os.environ['RELEASE_TAG']
@@ -143,6 +146,8 @@ jobs:
                           while data := stream.read(1024 * 1024):
                               output.write(data)
               assert path.stat().st_size == file['bytes'] and digest(path) == checksums[name]
+              if name.endswith('.zip'):
+                  verify_macos_updater(path, repo)
               installers.append((path, name))
           assert len({name for _, name in installers}) == 11
           existing = {a['name']: a for a in release()['assets']}
