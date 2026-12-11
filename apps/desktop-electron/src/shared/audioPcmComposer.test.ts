@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createBlankProjectData } from "./newProject.js";
 import { audioContractIssues } from "./audioContract.js";
-import { suggestAudioItemName, createAudioPatternInProject, createAudioItemInProject, createAudioChannelInProject, updateAudioChannelFieldsInProject, deriveAudioWorkspacePresentation } from "./audioWorkspace.js";
+import { suggestAudioItemName, createAudioPatternInProject, createAudioItemInProject, createAudioChannelInProject, updateAudioChannelFieldsInProject, updateAudioChannelNoteInProject, deriveAudioWorkspacePresentation } from "./audioWorkspace.js";
 import { buildAssetcAudioPackGeneration, compileComposedMusicaToTracker } from "./engineProjectExport.js";
 import { defaultPcmSfx, renderPcmSfx, updatePcmSfxInProject } from "./audioPcm.js";
 import { planAssetDeletion, resolveAssetDeletion } from "./assetDeletion.js";
@@ -12,11 +12,21 @@ function song() {
 }
 
 describe("PCM authored audio", () => {
-  it("seeds an audible PCM song, leaves new patterns empty and suggests unique source-free names", () => {
+  it("starts a PCM song with one blank pattern and playable instruments", () => {
     let data = createAudioItemInProject(blank(), { id: "first", name: "nova_musica", kind: "Musica", synthesis: "PCM" });
     expect(suggestAudioItemName(data, "Musica", "PCM")).toBe("nova_musica_2");
-    expect(((data.audioItems as any[])[0]).patterns[0].channels[0].notes).toHaveLength(64);
-    expect(((data.audioItems as any[])[0]).patterns[0].channels.some((lane: any) => lane.notes.includes("C4"))).toBe(true);
+    const [item] = deriveAudioWorkspacePresentation(data).items;
+    expect(item).toMatchObject({ synthesis: "PCM", stepCount: 64, channelCount: 4 });
+    expect(item.patterns).toHaveLength(1);
+    expect(item.patternSequence).toHaveLength(1);
+    expect(item.previewRows.every(lane => lane.activeNoteCount === 0)).toBe(true);
+    const silent = compileComposedMusicaToTracker((data.audioItems as any[])[0], "blank")!;
+    expect(silent.patterns![0].steps.every(step => step.volume === 0)).toBe(true);
+    data = updateAudioChannelNoteInProject(data, item.id, { channelID: item.previewRows[0].id, stepIndex: 0, note: "C4" });
+    const written = compileComposedMusicaToTracker((data.audioItems as any[])[0], "authored")!;
+    expect(written.patterns![0].steps.filter(step => step.volume > 0)).toEqual([
+      expect.objectContaining({ channel: 1, frequency_hz: 262, sample_only: true })
+    ]);
     data = createAudioPatternInProject(data, "first", { id: "second", name: "Variação" });
     expect(((data.audioItems as any[])[0]).patterns[1].channels.every((lane: any) => lane.notes.length === 0)).toBe(true);
     expect(suggestAudioItemName(data, "Musica")).toBe("nova_musica.mod");

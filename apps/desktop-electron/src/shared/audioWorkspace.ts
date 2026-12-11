@@ -657,15 +657,19 @@ function noteFromMidi(midi: number): string | null {
   return `${pitchClasses[semitone]}${octave}`;
 }
 
-function seedComposedMusica(audio: Record<string, unknown>): void {
+function initializeComposedMusica(audio: Record<string, unknown>, synthesis: CreateAudioItemOptions["synthesis"]): void {
   const id = nullableString(audio.id) ?? "audio-1";
   const patternIDValue = `${id}-pattern-1`;
   const pattern = makeAudioPattern({ id: patternIDValue, name: "Pattern 1" });
   if (!pattern) return;
 
-  const channels = patternChannels(pattern);
-  applyPresetToChannels(channels, integerField(pattern.steps) ?? 64);
-  pattern.channels = channels;
+  if (synthesis === "PCM") {
+    pattern.channels = createPcmPatternChannels(patternIDValue);
+  } else {
+    const channels = patternChannels(pattern);
+    applyPresetToChannels(channels, integerField(pattern.steps) ?? 64);
+    pattern.channels = channels;
+  }
 
   audio.patterns = [pattern];
   audio.format = "COMPOSED";
@@ -694,7 +698,7 @@ function makeAudioItem(options: CreateAudioItemOptions): Record<string, unknown>
   };
 
   if (kind === "Musica") {
-    seedComposedMusica(audio);
+    initializeComposedMusica(audio, options.synthesis);
   } else if (kind === "SFX") {
     const pattern = makeSfxPattern({ id: `${id}-pattern-1`, name: "Pattern 1" })!;
     audio.patterns = [pattern];
@@ -706,7 +710,6 @@ function makeAudioItem(options: CreateAudioItemOptions): Record<string, unknown>
   if (options.synthesis === "PCM" && ["Musica", "SFX"].includes(kind)) {
     audio.synthesis = "PCM";
     if (kind === "SFX") { audio.pcmSfx = defaultPcmSfx(); audio.patterns = []; audio.patternOrder = []; }
-    else for (const pattern of itemPatterns(audio)) pattern.channels = createPcmPatternChannels(String(pattern.id), true);
   }
   return audio;
 }
