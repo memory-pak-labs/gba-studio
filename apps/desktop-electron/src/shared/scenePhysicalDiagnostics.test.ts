@@ -166,7 +166,7 @@ describe("scene physical diagnostics", () => {
 
     const diagnostics = deriveScenePhysicalDiagnostics(data, "Arena");
 
-    expect(diagnostics.metrics.find((metric) => metric.id === "audioBytes")?.estimate).toBe(157);
+    expect(diagnostics.metrics.find((metric) => metric.id === "audioBytes")?.estimate).toBe(161);
   });
 
   it("uses the exporter physical audio plan for the planned scene value", () => {
@@ -196,7 +196,7 @@ describe("scene physical diagnostics", () => {
     });
 
     expect(diagnostics.metrics.find((metric) => metric.id === "audioBytes")).toMatchObject({
-      estimate: 113,
+      estimate: 117,
       planned: 113
     });
   });

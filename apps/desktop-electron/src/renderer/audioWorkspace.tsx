@@ -453,6 +453,7 @@ export function AudioWorkspace({
   const [filterStatus, setFilterStatus] = useWorkspaceState<AudioWorkspaceFilterStatus>("audio.filterStatus", "");
   const [filtersOpen, setFiltersOpen] = useWorkspaceState("audio.filtersOpen", false);
   const [composerTab, setComposerTab] = useWorkspaceState<AudioComposerTab>("audio.composerTab", "piano");
+  const [tempoDraft, setTempoDraft] = useState<{ audioID: string; value: string } | null>(null);
   const [playbackStatus, setPlaybackStatus] = useState("Parado");
   const [playbackStepIndex, setPlaybackStepIndex] = useState<number | null>(null);
   const [auditionAudioID, setAuditionAudioID] = useState<string | null>(null);
@@ -810,7 +811,6 @@ export function AudioWorkspace({
   const canEditTempo = activeItem?.origin === "Composto" || Boolean(activeItem?.trackerModule);
   const moduleTempoLocked = activeItem?.trackerModule?.format === "MOD";
   const { min: minTempo, max: maxTempo } = audioTempoRange(Boolean(activeItem?.trackerModule));
-  const [tempoDraft, setTempoDraft] = useState<{ audioID: string; value: string } | null>(null);
   const tempoValue = tempoDraft && tempoDraft.audioID === activeItem?.id ? tempoDraft.value : activeItem?.bpm ?? 120;
   function updateInstrumentControls(fields: { envelope?: string; sampleRootNote?: string; sampleLoop?: boolean }): void {
     if (!activeItem || !selectedRow) return;
