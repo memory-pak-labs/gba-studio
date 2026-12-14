@@ -34,6 +34,7 @@ import {
   auditExemploInterfaceScenePlaytest,
   auditExemploSessionSoak,
   auditIntegerFramebufferDisplay,
+  battleIntroDialogueState,
   editorProjectReadyForScenePlaytest,
   exemploLaunchContract,
   exemploRuntimeLaunchContract,
@@ -5385,6 +5386,24 @@ async function runPlatformerInputExercise(cdp, sceneName, faceButtons) {
   };
 }
 
+async function dismissBattleIntroDialogue(cdp, confirmButton) {
+  const deadline = Date.now() + 15_000;
+  let state;
+  while (Date.now() < deadline) {
+    state = await evaluate(cdp, "window.GBAStudioDirectPlayer?.inspectRuntime?.()?.state ?? null");
+    const dialogue = battleIntroDialogueState(state);
+    if (dialogue === "closed") return;
+    if (dialogue === "open") {
+      // A also selects the battle's default command. Stop sending it as
+      // soon as the opening script ends, before capturing the idle sprites.
+      await pressPlayerButton(cdp, confirmButton.code, confirmButton.key, confirmButton.windowsVirtualKeyCode, 120);
+    } else {
+      await wait(100);
+    }
+  }
+  throw new Error(`Guardião Relé não concluiu o diálogo inicial: ${JSON.stringify(state?.eventTrace)}.`);
+}
+
 async function runBattleInputExercise(cdp, sceneName, faceButtons) {
   if (sceneName !== "guardiao_rele") {
     throw new Error(`O exercício de input de batalha foi solicitado para uma cena não suportada: ${sceneName}.`);
@@ -5650,11 +5669,7 @@ async function main() {
         // The opening dialogue nameplate covers Nara. Advance the authored
         // message before comparing her unobstructed framebuffer pixels.
         await waitForPlayerPlaybackReady(playerCdp);
-        await wait(750);
-        for (let page = 0; page < 2; page++) {
-          await pressPlayerButton(playerCdp, faceButtons.a.code, faceButtons.a.key, faceButtons.a.windowsVirtualKeyCode, 120);
-          await wait(300);
-        }
+        await dismissBattleIntroDialogue(playerCdp, faceButtons.a);
       }
       // Observe readiness without serializing a framebuffer/save state. CDP
       // serialization and native-state inspection block the Player renderer,
@@ -5700,14 +5715,6 @@ async function main() {
       knownWindowIDs.add(performance.windowID);
       const playbackAudio = await evaluate(playerCdp, "window.GBAStudioDirectPlayer.inspectAudio()");
       // Every visual proof remains required, after the uninterrupted window.
-      if (scene.name === "guardiao_rele") {
-        // The authored intro's speaker plaque covers the party sprite. Close
-        // the dialogue using the normal game input before comparing pixels.
-        for (let page = 0; page < 2; page++) {
-          await pressPlayerButton(playerCdp, faceButtons.a.code, faceButtons.a.key, faceButtons.a.windowsVirtualKeyCode, 120);
-          await wait(200);
-        }
-      }
       playerEvidence = await waitForPlayerEvidence(playerCdp, captureInitialFramebuffer);
       if (scene.runtime === "isometric" && templateRoomForScene(template, scene.name)?.runtime?.config?.pagedSurface) {
         playerEvidence = await waitForIsometricCameraRest(playerCdp, playerEvidence);
