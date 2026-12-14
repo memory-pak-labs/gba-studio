@@ -1,3 +1,4 @@
+import { PrivacySettings } from "./FailureSharing";
 import { useWorkspaceState, useWorkspaceRef, useWorkspaceChangeEffect } from "./workspaceSessionState";
 import { uiText as ui, useStudioUiText } from "./studioUiText";
 import type { SceneActionHandler, SceneActionAuditEntry } from "../shared/sceneActionRouting.js";
@@ -137,10 +138,11 @@ interface SettingsWorkspaceProps {
   sceneActionHistory?: readonly SceneActionAuditEntry[];
 }
 
-type SettingsNavigationSectionID = SettingsSectionID | "interface" | "translationPacks" | "plugins" | "health";
+type SettingsNavigationSectionID = SettingsSectionID | "interface" | "translationPacks" | "privacy" | "plugins" | "health";
 
 const DEVICE_SETTINGS_SECTIONS = [
   { sectionID: "interface" as const, title: "Interface", detail: "Aparência e idioma do aplicativo neste dispositivo", keywords: "tamanho compacta padrão ampliada cinza brilho contraste fonte leitura idioma linguagem tema claro escuro", icon: Monitor },
+  { sectionID: "privacy" as const, title: "Privacidade", detail: "Relatórios de falhas", keywords: "consentimento compartilhar diagnóstico automático erros privacy diagnostics", icon: ShieldCheck },
   { sectionID: "translationPacks" as const, title: "Tradução offline", detail: "Pacotes de idiomas instalados neste dispositivo", keywords: "Bergamot modelos download baixar remover cache português inglês espanhol francês", icon: Languages }
 ];
 const PLUGINS_SETTINGS_SECTION = { sectionID: "plugins" as const, title: "Plugins", detail: "Catálogo e instalação no projeto", keywords: "extensões repositório pacotes", icon: Puzzle };
@@ -1608,6 +1610,7 @@ export function SettingsWorkspace({
             {isGlobalWorkspace ? <div className="settings-continuous-page">
               {selectedSectionID === "interface" ? <SettingsInterfaceSection /> : null}
               {selectedSectionID === "translationPacks" ? <SettingsTranslationSection /> : null}
+              {selectedSectionID === "privacy" ? <PrivacySettings /> : null}
             </div> : null}
             {!isGlobalWorkspace ? <WorkspaceEmptyState
               title={ui("Projeto não aberto")}
@@ -1692,6 +1695,7 @@ export function SettingsWorkspace({
               {isGlobalWorkspace ? <>
                 {selectedSectionID === "interface" ? <SettingsInterfaceSection /> : null}
                 {selectedSectionID === "translationPacks" ? <SettingsTranslationSection /> : null}
+                {selectedSectionID === "privacy" ? <PrivacySettings /> : null}
               </> : null}
               {isExportWorkspace && selectedSectionID === "general" ? (() => {
                 const page = visibleSections.find(item => item.id === "general");

@@ -129,7 +129,10 @@ export function createAppMenuTemplate(options: AppMenuOptions): MenuItemConstruc
 
   template.push({
     label: "Ajuda",
-    submenu: [{ label: "Verificar atualizações...", click: () => options.sendCommand("app:check-updates") }]
+    submenu: [
+      { label: "Reportar problema", click: () => options.sendCommand("app:report-problem") },
+      { label: "Verificar atualizações...", click: () => options.sendCommand("app:check-updates") }
+    ]
   });
 
   const localize = (items: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] => items.map(item => ({

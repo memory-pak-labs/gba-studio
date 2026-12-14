@@ -7,6 +7,7 @@ import { generateEngineProjectExport, type EngineProjectExport } from "../shared
 import type { GBAProjectData } from "../shared/projectFile.js";
 import { resolvePluginPathWithinRoot } from "../shared/pluginPathContainment.js";
 import { writeEngineProjectExport } from "./engineProjectExport.js";
+import { AssetcInputError } from "./assetcInputError.js";
 
 export interface WebProjectExport {
   target: string;
@@ -45,6 +46,7 @@ export interface EnsureWebExportRomSourceOptions {
   projectPath?: string;
   explicitRomSourcePath?: string;
   buildRom?: () => Promise<string | null | undefined>;
+  requireRom?: boolean;
 }
 
 export interface EnsureWebExportRomSourceResult {
@@ -455,6 +457,7 @@ export async function ensureWebExportRomSource(
     }
     return { romSourcePath: null, source: "none", buildError: "Build de ROM nao produziu arquivo jogavel." };
   } catch (error) {
+    if (options.requireRom && error instanceof AssetcInputError) throw error;
     return {
       romSourcePath: null,
       source: "none",
@@ -465,6 +468,7 @@ export async function ensureWebExportRomSource(
 
 export async function writeWebProjectExport(options: WriteWebProjectExportOptions): Promise<WriteWebProjectExportResult> {
   const safeRomFileName = assertSafeRomFileName(options.generated.romFileName);
+  const requireRom = options.requireRom !== false;
   await mkdir(options.destination, { recursive: true });
 
   const files = [
@@ -479,7 +483,8 @@ export async function writeWebProjectExport(options: WriteWebProjectExportOption
         romFileName: safeRomFileName,
         projectPath: options.projectPath,
         explicitRomSourcePath: options.romSourcePath,
-        buildRom: options.buildRom
+        buildRom: options.buildRom,
+        requireRom
       })
     : {
         romSourcePath: options.romSourcePath && existsSync(options.romSourcePath) ? options.romSourcePath : null,
@@ -493,7 +498,6 @@ export async function writeWebProjectExport(options: WriteWebProjectExportOption
       ? `ROM ausente: ${romResolution.buildError} Pacote Web inclui placeholder em roms/README.md.`
       : "ROM ausente: compile o jogo antes do export Web ou configure o Engine Pack com gbsbuild. Pacote inclui placeholder em roms/README.md.";
   // Pacote itch.io/Web so e completo com .gba jogavel. Placeholder exige opt-in explicito.
-  const requireRom = options.requireRom !== false;
   if (requireRom && !romSourcePath) {
     throw new Error(romWarning ?? "ROM obrigatoria para export Web.");
   }
