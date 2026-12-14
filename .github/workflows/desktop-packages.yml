@@ -382,6 +382,8 @@ jobs:
           '[{"platform":"macos-intel","runner":"macos-15-intel"},{"platform":"macos-arm64","runner":"macos-15"}]' ||
           inputs.updater_qa_candidate_run_id != '' && inputs.updater_qa_platform == 'windows' &&
           '[{"platform":"windows","runner":"windows-2022"}]' ||
+          inputs.updater_qa_candidate_run_id != '' && inputs.updater_qa_platform == 'linux' &&
+          '[{"platform":"linux","runner":"ubuntu-24.04"}]' ||
           inputs.updater_qa_candidate_run_id != '' &&
           '[{"platform":"windows","runner":"windows-2022"},{"platform":"linux","runner":"ubuntu-24.04"}]' ||
           '[{"platform":"windows","runner":"windows-2022"},{"platform":"linux","runner":"ubuntu-24.04"},{"platform":"macos-intel","runner":"macos-15-intel"},{"platform":"macos-arm64","runner":"macos-15"}]') }}

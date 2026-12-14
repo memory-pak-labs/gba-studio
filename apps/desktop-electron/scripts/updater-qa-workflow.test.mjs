@@ -36,6 +36,7 @@ describe('installed updater QA workflow', () => {
     expect(matrices).toEqual([
       ['macos-15-intel', 'macos-15'],
       ['windows-2022'],
+      ['ubuntu-24.04'],
       ['windows-2022', 'ubuntu-24.04'],
       ['windows-2022', 'ubuntu-24.04', 'macos-15-intel', 'macos-15']
     ]);
