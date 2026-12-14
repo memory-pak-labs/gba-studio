@@ -26,6 +26,14 @@ describe("engine audio preview", () => {
     expect(buildAssetcAudioPackGeneration(selected)?.document).toEqual(buildAssetcAudioPackGeneration(data)?.document);
     expect(JSON.stringify(data)).toBe(before);
   });
+  it("reports cumulative high-tempo row boundaries using the authored pattern order", () => {
+    const data = fixture();
+    const song = (data.audioItems as any[])[0];
+    song.bpm = 320;
+    song.patterns[0].steps = 3;
+    song.patterns[1].steps = 4;
+    expect(audioPreviewPlayback(data).rowEndFrames).toEqual([6, 11, 17, 23, 29, 34, 40]);
+  });
   it("restricts pattern audition and solo to the preview copy", () => {
     const data = fixture(); const song = (data.audioItems as any[])[0];
     song.patterns[0].channels[0].solo = true;

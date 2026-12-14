@@ -47,4 +47,26 @@ describe("native engine audio lifecycle", () => {
     expect(sources[0].stop).toHaveBeenCalledOnce(); expect(sources[0].disconnect).toHaveBeenCalledOnce();
     expect(closed).toHaveBeenCalledOnce(); expect(frame.isConnected).toBe(false);
   });
+  it("uses the compiled row boundaries for the high-tempo playhead", async () => {
+    context();
+    const onStep = vi.fn();
+    const origin = "http://127.0.0.1:9991";
+    const preview = startEngineAudioPreview({
+      prepare: async id => ({ ok: true, requestID: id, url: `${origin}/player/audio-preview.html`, rowEndFrames: [6, 11, 17] }),
+      release() {}, onStep, onEnded() {}
+    });
+    try {
+      await new Promise(resolve => setTimeout(resolve, 10));
+      const { contentWindow } = document.querySelector<HTMLIFrameElement>("[data-audio-engine-preview]")!;
+      for (const frame of [6, 7, 11, 12, 18]) {
+        window.dispatchEvent(new MessageEvent("message", {
+          origin, source: contentWindow, data: { id: preview.id, type: "frames", left: new Float32Array(), right: new Float32Array(), frame }
+        }));
+      }
+      expect(onStep.mock.calls.flat()).toEqual([0, 1, 1, 2, 0]);
+    } finally {
+      preview.stop();
+      await preview.ready;
+    }
+  });
 });
