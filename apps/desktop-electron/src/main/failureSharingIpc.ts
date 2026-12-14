@@ -4,6 +4,7 @@ import { isStudioRenderer } from "./studioRendererOrigin.js";
 import { ipcChannels } from "../shared/ipc.js";
 import type { BuildFailureStage, FailureReport } from "../shared/failureSharing.js";
 import { createFailureReport, diagnosticEndpoint, FailureSharing, makeFailureReport, type FailureEvidence } from "./failureSharing.js";
+import { exportFailureDetails } from "./assetcInputError.js";
 import { rendererFailureCode, RuntimeDiagnostics } from "./runtimeDiagnostics.js";
 
 declare const __BUILD_DIAGNOSTICS_URL__: string;
@@ -22,9 +23,9 @@ export function registerFailureSharing(editorWindow: () => BrowserWindow | undef
     if (!service) {
       const url = app.isPackaged ? __BUILD_DIAGNOSTICS_URL__ : process.env.GBA_STUDIO_DIAGNOSTICS_URL || __BUILD_DIAGNOSTICS_URL__;
       service = new FailureSharing(join(app.getPath("userData"), "failure-sharing-v1.json"),
-        diagnosticEndpoint(url, app.isPackaged), (report, deliveryFailed) => {
+        diagnosticEndpoint(url, app.isPackaged), (report, deliveryFailed, localMessage) => {
           if (readyContents && !readyContents.isDestroyed() && editorURL(readyContents.getURL())) {
-            readyContents.send(ipcChannels.failureOffer, {report, deliveryFailed});
+            readyContents.send(ipcChannels.failureOffer, {report, deliveryFailed, ...(localMessage ? {localMessage} : {})});
           }
         });
     }
@@ -158,13 +159,14 @@ export function registerFailureSharing(editorWindow: () => BrowserWindow | undef
       function record(evidence: FailureEvidence) {
         if (!fromEditor(event) || (inScope && !inScope(...args))) return;
         const report = makeFailureReport(stage, evidence, identity());
-        if (report) void current().capture(report).catch(() => { /* Keep the original build outcome. */ });
+        const localMessage = report?.stage === "assetc" && report.cause === evidence.assetcCause ? evidence.error : undefined;
+        if (report) void current().capture(report, undefined, localMessage).catch(() => { /* Keep the original build outcome. */ });
       }
       let result: Result;
       try {
         result = await action(event, ...args);
       } catch (error) {
-        record({error: error instanceof Error ? error.message : String(error)});
+        record(exportFailureDetails(error));
         throw error;
       }
       record(result);

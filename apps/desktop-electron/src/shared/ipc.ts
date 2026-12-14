@@ -377,6 +377,7 @@ export interface ExportEngineProjectResult {
   playBuildResult?: EnginePackBuildResult;
   playDoctorResult?: EnginePackDoctorResult;
   error?: string;
+  assetcCause?: import("./failureSharing.js").AssetcInputCause;
 }
 
 export interface ExportWebProjectRequest {
@@ -390,6 +391,7 @@ export interface ExportWebProjectResult {
   files?: string[];
   target?: string;
   error?: string;
+  assetcCause?: import("./failureSharing.js").AssetcInputCause;
   romResolved?: boolean;
   romSource?: "explicit" | "discovered" | "built";
   romWarning?: string;

@@ -253,6 +253,20 @@ def palette_mapping_error(color_counts, palette, nearest_cache=None):
     )
 
 
+def reject_asset_input(code, source, message):
+    diagnostic = {"code": code, "source": str(source), "message": message}
+    print(f"ERRO_ASSETC {json.dumps(diagnostic)}", file=sys.stderr)
+    raise SystemExit(f"{Path(source).name}: {message}")
+
+
+def validate_tiled_png_dimensions(source, width, height):
+    if width % 8 != 0 or height % 8 != 0:
+        reject_asset_input(
+            "INVALID_PNG_DIMENSIONS", source,
+            f"PNG de {width} × {height} pixels. Para usar em tiles, a largura e a altura precisam ser múltiplos de 8.",
+        )
+
+
 def background_tile_infos(width, height, colors, indices, transparent_index=None):
     if width % 8 != 0 or height % 8 != 0:
         raise SystemExit("largura e altura precisam ser multiplos de 8")
@@ -3143,7 +3157,10 @@ def convert_wav_to_pcm8(path, target_sample_rate=None):
     if channels <= 0 or channels > 2:
         raise SystemExit("WAV suporta mono ou stereo nesta versao")
     if sample_width not in (1, 2):
-        raise SystemExit("WAV suporta samples 8-bit ou 16-bit PCM nesta versao")
+        reject_asset_input(
+            "UNSUPPORTED_WAV_BIT_DEPTH", path,
+            f"WAV PCM de {sample_width * 8} bits. Reimporte o efeito para converter para WAV PCM de 8 ou 16 bits.",
+        )
     if frame_count <= 0:
         raise SystemExit("WAV precisa conter samples")
 
@@ -5862,6 +5879,7 @@ def pack_png_resources(asset, base_dir):
         return { "bitmap_pixels": width * height * 2, "palette_colors": len(colors) }
     if kind == "affine_bg":
         width, height, colors, indices = read_png(path, max_colors=256)
+        validate_tiled_png_dimensions(path, width, height)
         tiles, tilemap_entries, tilemap_width, tilemap_height = build_affine_tiles(
             width,
             height,
@@ -5878,6 +5896,7 @@ def pack_png_resources(asset, base_dir):
         }
     if kind in ("indexed_bg", "paged_bg"):
         width, height, colors, indices = read_png(path, max_colors=224 if kind == "paged_bg" else 256)
+        validate_tiled_png_dimensions(path, width, height)
         tiles, tilemap_entries, tilemap_width, tilemap_height = build_indexed_background_tiles(
             width, height, indices, max_source_tiles=65535 if kind == "paged_bg" else 1024
         )
@@ -5928,6 +5947,7 @@ def pack_png_resources(asset, base_dir):
     width, height, colors, indices, transparent_index = read_png(
         path, max_colors=256, include_transparency=True
     )
+    validate_tiled_png_dimensions(path, width, height)
     tile_budget = pack_background_tile_budget(asset)
     background = build_cached_4bpp_background(
         width,
@@ -6013,6 +6033,7 @@ def background_palette_plan_from_path(path, max_palette_banks=16):
     width, height, colors, indices, transparent_index = read_png(
         path, max_colors=256, include_transparency=True
     )
+    validate_tiled_png_dimensions(path, width, height)
     return prepare_4bpp_background(
         width,
         height,

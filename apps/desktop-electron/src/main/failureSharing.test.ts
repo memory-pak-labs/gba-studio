@@ -33,11 +33,13 @@ it("offers only failed operations and creates a bounded shareable payload", () =
 it("requires one-shot consent for each failure, and dismiss discards the offer", async () => {
   const {service, post, offered} = setup();
   const first = failure(), second = failure();
-  await service.capture(first);
-  expect(offered).toHaveBeenCalledWith(first, false);
+  const localMessage = 'Arquivo "privado.png"';
+  await service.capture(first, undefined, localMessage);
+  expect(offered).toHaveBeenCalledWith(first, false, localMessage);
   expect(post).not.toHaveBeenCalled();
   expect(await service.send(first.id)).toBe(true);
   expect(JSON.parse(String(post.mock.calls[0][1].body))).toEqual(first);
+  expect(String(post.mock.calls[0][1].body)).not.toContain("privado.png");
   expect(post.mock.calls[0][1]).toMatchObject({redirect:"error",credentials:"omit"});
   await service.capture(second);
   service.dismiss(second.id);
@@ -64,7 +66,7 @@ it("retries the same occurrence after a failed auto-send and shares one in-fligh
   post.mockResolvedValueOnce(new Response(null,{status:503}));
   const report = failure();
   await service.capture(report);
-  expect(offered).toHaveBeenCalledWith(report,true);
+  expect(offered).toHaveBeenCalledWith(report, true, undefined);
   expect(await Promise.all([service.send(report.id),service.send(report.id)])).toEqual([true,true]);
   expect(post).toHaveBeenCalledTimes(2);
   expect(post.mock.calls[0][1].body).toBe(post.mock.calls[1][1].body);
@@ -79,7 +81,7 @@ it("aborts an automatic transfer on revocation and requires fresh manual consent
   const transfer = service.capture(report);
   service.setAutomatic(false);
   await transfer;
-  expect(offered).toHaveBeenCalledWith(report, true);
+  expect(offered).toHaveBeenCalledWith(report, true, undefined);
   await service.capture(failure());
   expect(post).toHaveBeenCalledTimes(1);
   expect(await service.send(report.id)).toBe(true);
@@ -109,7 +111,7 @@ it("keeps the previous compilation opt-in and treats runtime sharing as a new ch
   const runtime = createFailureReport("runtime", "RENDERER_CRASHED", identity);
   const acknowledged = vi.fn();
   await service.capture(runtime, acknowledged);
-  expect(offered).toHaveBeenCalledWith(runtime, false);
+  expect(offered).toHaveBeenCalledWith(runtime, false, undefined);
   expect(post).toHaveBeenCalledTimes(1);
   service.setAutomatic(true, "runtime");
   service.setAutomatic(false, "build");
@@ -124,7 +126,7 @@ it("sends user-written text only from a manual form with a valid explicit submis
   service.setAutomatic(true, "runtime");
   const report = createFailureReport("manual", "USER_REPORTED", identity);
   await service.capture(report);
-  expect(offered).toHaveBeenCalledWith(report, false);
+  expect(offered).toHaveBeenCalledWith(report, false, undefined);
   expect(post).not.toHaveBeenCalled();
   for (const invalid of ["", "x".repeat(401), "text\u0000", undefined]) {
     expect(await service.send(report.id, invalid)).toBe(false);

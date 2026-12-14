@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ipcChannels } from "../shared/ipc.js";
 import { registerFailureSharing } from "./failureSharingIpc.js";
+import { AssetcInputError } from "./assetcInputError.js";
 
 const host = vi.hoisted(() => ({
   directory: "",
@@ -72,6 +73,18 @@ it("reports a blocking Play preflight once and preserves the caller's result or 
   expect(JSON.stringify(editor.send.mock.calls)).not.toContain("private");
 });
 
+
+it("keeps the asset filename in the local dialog when an export throws a typed failure", async () => {
+  const {observe} = register();
+  host.handlers.get(ipcChannels.failureReady)!(event);
+  const error = new AssetcInputError('Arquivo "privado.png". Dimensões inválidas.', "INVALID_PNG_DIMENSIONS");
+  const run = observe("web-export", async () => { throw error; });
+  await expect(run(event)).rejects.toBe(error);
+  const offer = editor.send.mock.calls[0][1];
+  expect(offer.localMessage).toBe(error.message);
+  expect(offer.report).toMatchObject({ stage: "assetc", cause: "INVALID_PNG_DIMENSIONS" });
+  expect(JSON.stringify(offer.report)).not.toContain("privado.png");
+});
 
 it("offers a repeated unresponsive signal once, only after the editor recovers", () => {
   const {watch} = register();

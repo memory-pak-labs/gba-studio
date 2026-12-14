@@ -22,6 +22,7 @@ import { touchDiskCacheEntry } from "./diskCacheRetention.js";
 import { resolveEngineToolInvocation as toolInvocation } from "./engineToolInvocation.js";
 import { writeSceneVideoBudgetReport } from "./sceneVideoBudgetExport.js";
 import type { AssetPackVideoBudgetReport } from "../shared/assetPackVideoBudget.js";
+import { readAssetcInputError } from "./assetcInputError.js";
 
 const execFileAsync = promisify(execFile);
 // Cold exports of the complete showcase can exceed five minutes while assetc
@@ -384,10 +385,11 @@ async function writeLockedEngineSchemaExport(options: WriteEngineSchemaExportOpt
   const contractPath = safeDestinationPath(options.destination, "export_project.json");
   await writeFileIfChanged(contractPath, `${JSON.stringify(contract, null, 2)}\n`);
 
+  const stagedAssets = [...options.prepared.assets, ...(options.prepared.audioPack?.sourceCopies ?? [])];
   if (options.projectPath) {
     // Generic project assets can share an output path with an audio source.
     // Stage audio last so a raw copy cannot overwrite a processed WAV/module.
-    for (const asset of [...options.prepared.assets, ...(options.prepared.audioPack?.sourceCopies ?? [])]) {
+    for (const asset of stagedAssets) {
       await copyGeneratedAsset(options.destination, options.projectPath, asset);
     }
   }
@@ -403,6 +405,9 @@ async function writeLockedEngineSchemaExport(options: WriteEngineSchemaExportOpt
     ...execOptionsForTool(invocation),
     timeout: assetcTimeoutMs,
     maxBuffer: assetcMaxBuffer
+  }).catch((error: unknown) => {
+    const stderr = error instanceof Error && "stderr" in error ? error.stderr : undefined;
+    throw readAssetcInputError(stderr, options.destination, stagedAssets) ?? error;
   });
   if (fingerprint && fingerprintOptions && await buildEngineCacheFingerprint(fingerprintOptions) !== fingerprint) {
     throw new Error("Assets ou Engine Pack mudaram durante a exportação. Execute Play novamente.");

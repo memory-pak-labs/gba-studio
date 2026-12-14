@@ -277,7 +277,9 @@ export function useEngineActions({ contractDiagnosticsOK, projectHealthExportRea
         return null;
       }
       if (result.error || !result.destination) {
-        setStatus(result.error ?? "Falha ao exportar projeto Engine Pack.");
+        const message = result.error ?? "Falha ao exportar projeto Engine Pack.";
+        if (result.assetcCause) reportStatus(message, "error");
+        else setStatus(message);
         return null;
       }
       if (result.playBuildResult) setBuildResult(result.playBuildResult);
@@ -469,7 +471,9 @@ export function useEngineActions({ contractDiagnosticsOK, projectHealthExportRea
         return;
       }
       if (result.error || !result.destination) {
-        setStatus(result.error ?? "Falha ao exportar Web / itch.io.");
+        const message = result.error ?? "Falha ao exportar Web / itch.io.";
+        if (result.assetcCause) reportStatus(message, "error");
+        else setStatus(message);
         return;
       }
 

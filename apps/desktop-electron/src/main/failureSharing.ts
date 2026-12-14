@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { probableBuildCause } from "../shared/buildDiagnosticReport.js";
-import { manualDescription, type AutomaticFailureKind, type BuildFailureStage, type FailureReport, type FailureStage } from "../shared/failureSharing.js";
+import { assetcInputCauses, manualDescription, type AssetcInputCause, type AutomaticFailureKind, type BuildFailureStage, type FailureReport, type FailureStage } from "../shared/failureSharing.js";
 import type { EnginePackBuildResult } from "../shared/ipc.js";
 
 export function diagnosticEndpoint(value: string | undefined, packaged: boolean): string | null {
@@ -14,12 +14,19 @@ export function diagnosticEndpoint(value: string | undefined, packaged: boolean)
   } catch { return null; }
 }
 
-export type FailureEvidence = Partial<Pick<EnginePackBuildResult, "ran" | "exitCode" | "stderr" | "stdout" | "error">> & { canceled?: boolean };
+export type FailureEvidence = Partial<Pick<EnginePackBuildResult, "ran" | "exitCode" | "stderr" | "stdout" | "error">> & {
+  canceled?: boolean;
+  assetcCause?: AssetcInputCause;
+};
 export type AppIdentity = { editor: string; platform: string; arch: string };
 
 export function makeFailureReport(stage: BuildFailureStage, evidence: FailureEvidence, identity: AppIdentity): FailureReport | null {
   const processFailed = (stage === "build" || stage === "preflight") && (!evidence.ran || evidence.exitCode !== 0);
   if (evidence.canceled || (!evidence.error && !processFailed)) return null;
+  const inputCause = assetcInputCauses.find(cause => cause === evidence.assetcCause);
+  if (inputCause && (stage === "assetc" || stage === "export" || stage === "web-export")) {
+    return createFailureReport("assetc", inputCause, identity);
+  }
   const text = [evidence.stderr, evidence.error].filter(Boolean).join("\n");
   // execFile includes the failing invocation on its first line, including inside a Web export warning.
   const converterFailed = /Command failed:[^\r\n]*\s--export-project-json(?:\s|$)/i.test(text);
@@ -47,6 +54,7 @@ export function createFailureReport(stage: FailureStage, cause: string, identity
 interface PendingReport {
   report: FailureReport;
   acknowledge?: () => void;
+  localMessage?: string;
   offerable: boolean;
   deliveryFailed: boolean;
   description?: string;
@@ -59,7 +67,7 @@ export class FailureSharing {
   private readonly automaticTransfers = { build: new Set<AbortController>(), runtime: new Set<AbortController>() };
 
   constructor(private readonly file: string, private readonly endpoint: string | null,
-    private readonly offer: (report: FailureReport, deliveryFailed: boolean) => void,
+    private readonly offer: (report: FailureReport, deliveryFailed: boolean, localMessage?: string) => void,
     private readonly post: (url: string, init: RequestInit) => Promise<Response> = fetch) {
     try {
       const saved = JSON.parse(readFileSync(file, "utf8"));
@@ -92,9 +100,9 @@ export class FailureSharing {
     return this.preferences();
   }
 
-  async capture(report: FailureReport, acknowledge?: () => void): Promise<boolean> {
+  async capture(report: FailureReport, acknowledge?: () => void, localMessage?: string): Promise<boolean> {
     if (!this.endpoint || this.pending.has(report.id) || this.pending.size >= 16) return false;
-    const item = { report, acknowledge, offerable: false, deliveryFailed: false };
+    const item = { report, acknowledge, localMessage, offerable: false, deliveryFailed: false };
     this.pending.set(report.id, item);
     const kind = report.stage === "runtime" ? "runtime" : "build";
     const automatic = report.stage !== "manual" && this.automatic[kind];
@@ -102,13 +110,13 @@ export class FailureSharing {
     if (this.pending.has(report.id)) {
       item.deliveryFailed = automatic;
       item.offerable = true;
-      this.offer(item.report, item.deliveryFailed);
+      this.offer(item.report, item.deliveryFailed, item.localMessage);
     }
     return true;
   }
 
   offerPending(): void {
-    for (const item of this.pending.values()) if (item.offerable) this.offer(item.report, item.deliveryFailed);
+    for (const item of this.pending.values()) if (item.offerable) this.offer(item.report, item.deliveryFailed, item.localMessage);
   }
 
   dismiss(id: string): void {

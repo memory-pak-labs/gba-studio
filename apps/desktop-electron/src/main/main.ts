@@ -1,4 +1,5 @@
 import { registerFailureSharing } from "./failureSharingIpc.js";
+import { exportFailureDetails } from "./assetcInputError.js";
 import { AudioPreviewSession } from "./engineAudioPreview.js";
 import type { PrepareAudioPreviewRequest } from "../shared/audioPreview.js";
 import type { OpenDialogOptions, SaveDialogOptions } from "electron";
@@ -962,7 +963,7 @@ ipcMain.handle(ipcChannels.exportEngineProject, observeFailure("export", async (
       canceled: false,
       destination,
       target: generated.target,
-      error: error instanceof Error ? error.message : String(error)
+      ...exportFailureDetails(error)
     };
   }
 }));
@@ -1021,7 +1022,7 @@ ipcMain.handle(ipcChannels.exportWebProject, observeFailure("web-export", async 
       canceled: false,
       destination,
       target: generated.target,
-      error: error instanceof Error ? error.message : String(error)
+      ...exportFailureDetails(error)
     };
   }
 }));

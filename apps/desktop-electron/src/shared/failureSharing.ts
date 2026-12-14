@@ -2,6 +2,9 @@ export type BuildFailureStage = "build" | "export" | "web-export" | "assetc" | "
 export type FailureStage = BuildFailureStage | "runtime" | "manual";
 export type AutomaticFailureKind = "build" | "runtime";
 
+export const assetcInputCauses = ["INVALID_PNG_DIMENSIONS", "UNSUPPORTED_WAV_BIT_DEPTH"] as const;
+export type AssetcInputCause = typeof assetcInputCauses[number];
+
 export const runtimeFailureCodes = [
   "SESSION_INTERRUPTED", "WINDOW_UNRESPONSIVE", "RENDERER_CRASHED",
   "RENDERER_OOM", "RENDERER_KILLED", "RENDERER_EXIT"
@@ -33,6 +36,7 @@ export interface FailureSharingPreferences {
 export interface FailureOffer {
   report: FailureReport;
   deliveryFailed: boolean;
+  localMessage?: string;
 }
 export interface FailureSharingAPI {
   preferences(): Promise<FailureSharingPreferences>;

@@ -120,6 +120,7 @@ function FailureDialog({ offer, onClose }: { offer: FailureOffer; onClose(): voi
       className="modal-card studio-dialog-card failure-sharing-dialog"
       onKeyDown={event => { event.stopPropagation(); if (event.key === "Escape") { event.preventDefault(); dismiss(); } }}>
       <h2 id="failure-sharing-title">{ui(manual ? "Reportar problema" : "Compartilhar relatório de falha?")}</h2>
+      {offer.localMessage && <p>{offer.localMessage}</p>}
       <p>{ui(reportFields)}</p>
       {offer.report.stage === "runtime" && <p>{ui(runtimeMessages[offer.report.cause] ?? "A janela do editor fechou inesperadamente.")}</p>}
       {manual && <label className="failure-description">
