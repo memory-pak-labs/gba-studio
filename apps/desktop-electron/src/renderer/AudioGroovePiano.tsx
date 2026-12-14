@@ -167,7 +167,7 @@ export function AudioGroovePiano({ item, instruments, samples, selectedCell, sel
                 style={{ gridColumn: cell.index - firstStep + 1, gridRow: pitchIndex + 1 }}
                 onClick={() => { onSelectCell({ audioID: item.id, channelID: row.id, stepIndex: cell.index }); if (!note) onSetNote(row.id, cell.index, pitch); }}
                 title={ui("{0} · passo {1}", { 0: pitchLabel, 1: cell.index + 1 })}>
-                {note ? <span aria-hidden="true" /> : null}
+                {note ? <span aria-hidden="true" style={cell.lengthPercent ? { width: `calc(${cell.lengthPercent}% - 3px)`, minWidth: 3 } : undefined} /> : null}
               </button>;
             }))}
           </div>

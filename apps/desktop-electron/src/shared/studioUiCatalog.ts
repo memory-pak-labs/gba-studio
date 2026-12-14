@@ -5316,6 +5316,16 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
     "BPM",
     "BPM"
   ],
+  "BPM fora da faixa {0}-{1}.": [
+    "BPM fora da faixa {0}-{1}.",
+    "BPM outside the {0}-{1} range.",
+    "BPM fuera del rango {0}-{1}."
+  ],
+  "BPM {0} fora da faixa {1}-{2}.": [
+    "BPM {0} fora da faixa {1}-{2}.",
+    "BPM {0} outside the {1}-{2} range.",
+    "BPM {0} fuera del rango {1}-{2}."
+  ],
   "BPM {0} fora da faixa 40-240 recomendada pela engine subset.": [
     "BPM {0} fora da faixa 40-240 recomendada pela engine subset.",
     "BPM {0} out of range 40-240 recommended by subset engine.",
@@ -8500,6 +8510,11 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
     "Duração (frames)",
     "Duration (frames)",
     "Duración (fotogramas)"
+  ],
+  "Duração da nota": [
+    "Duração da nota",
+    "Note length",
+    "Duración de la nota"
   ],
   "Duração da timeline": [
     "Duração da timeline",

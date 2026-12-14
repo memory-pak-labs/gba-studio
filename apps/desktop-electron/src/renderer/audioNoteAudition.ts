@@ -83,7 +83,7 @@ export function createAudioNotePlayer(context: AudioContext) {
       }
       if (signal.aborted) return;
       const when = context.currentTime + 0.008;
-      const duration = 0.18;
+      const duration = voice.gateFrames ? Math.min(0.18, voice.gateFrames / 60) : 0.18;
       const source = buffer ? playPreviewSample(context, buffer, voiceToPlay, when, duration, loop)
         : voice.isNoise ? playPreviewNoise(context, when, duration, voice)
           : playPreviewTone(context, voice.frequency ?? 440, when, duration, voice);

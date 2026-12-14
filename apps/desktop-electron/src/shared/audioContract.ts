@@ -2,6 +2,8 @@ import { isPcmAudio, pcmSfxConfig, pcmSfxErrors } from "./audioPcm.js";
 import { audioInstrumentBank, resolveAudioInstrumentChannel } from "./audioInstruments.js";
 import type { GBAProjectData } from "./projectFile.js";
 import { isTrackerModule, validateTrackerModuleSong, type TrackerModuleSong } from "./trackerModule.js";
+import { AUDIO_NOTE_LENGTHS } from "../../../../packages/project-contract/src/index.js";
+export { AUDIO_NOTE_LENGTHS };
 
 export function resolveAudioSampleRate(value: unknown): number | null {
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
@@ -37,6 +39,12 @@ export function audioExportKeys(items: Record<string, unknown>[]): string[] {
 
 export function audioRecords(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object" && !Array.isArray(item)) : [];
+}
+
+export function audioNoteLength(channel: Record<string, unknown>, step: number): number {
+  const lengths = channel.noteLengths as Record<number, unknown> | undefined;
+  const value = lengths?.[step];
+  return typeof value === "number" && AUDIO_NOTE_LENGTHS.includes(value) ? value : 100;
 }
 
 export function audioSourceAsset(data: GBAProjectData, audio: Record<string, unknown>): Record<string, unknown> | null {

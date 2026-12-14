@@ -18,6 +18,7 @@ export function startEngineAudioPreview(options: Options): { id: string; ready: 
   let frame: HTMLIFrameElement | null = null;
   let stopped = false, pending = false, ending = false;
   let nextTime = 0, sampleRate = 32768, rowFrames = 1, stepCount = 64;
+  let rowEndFrames: number[] = [];
   let origin = "";
   let failure: Error | null = null;
   let interval: ReturnType<typeof setInterval> | undefined;
@@ -73,7 +74,16 @@ export function startEngineAudioPreview(options: Options): { id: string; ready: 
       for (let i = 0; i < message.left.length; i++) peak = Math.max(peak, Math.abs(message.left[i]), Math.abs(message.right[i]));
       options.onMeter?.(peak, Number(message.underruns ?? 0));
     }
-    if (Number.isFinite(message.frame)) options.onStep(Math.floor(Number(message.frame) / rowFrames) % stepCount);
+    if (Number.isFinite(message.frame)) {
+      const totalFrames = rowEndFrames.at(-1);
+      const frameNumber = Number(message.frame);
+      if (totalFrames) {
+        const frameInSequence = Math.max(0, frameNumber - 1) % totalFrames;
+        options.onStep(rowEndFrames.findIndex(end => frameInSequence < end));
+      } else {
+        options.onStep(Math.floor(frameNumber / rowFrames) % stepCount);
+      }
+    }
     if (message.ended) {
       ending = true;
       if (interval !== undefined) clearInterval(interval);
@@ -89,6 +99,7 @@ export function startEngineAudioPreview(options: Options): { id: string; ready: 
     const url = new URL(result.url);
     if (url.hostname !== "127.0.0.1" || url.protocol !== "http:") throw new Error("Origem da prévia inválida.");
     origin = url.origin; rowFrames = result.rowFrames ?? 1; stepCount = Math.max(1, result.stepCount ?? 64);
+    rowEndFrames = result.rowEndFrames ?? [];
     const loaded = new Promise<boolean>((resolve, reject) => { initialized = resolve; failed = reject; });
     window.addEventListener("message", receive);
     frame = document.createElement("iframe"); frame.hidden = true; frame.title = "Prévia de áudio da engine";

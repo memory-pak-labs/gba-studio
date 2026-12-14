@@ -8,7 +8,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { audioContractIssues, audioRecords } from "../shared/audioContract.js";
 import { isPcmAudio } from "../shared/audioPcm.js";
-import { buildAssetcAudioPackGeneration } from "../shared/engineProjectExport.js";
+import { buildAssetcAudioPackGeneration, type AssetcAudioJsonDocument } from "../shared/engineProjectExport.js";
 import type { PrepareAudioPreviewRequest, EngineAudioPreviewResult } from "../shared/audioPreview.js";
 import type { GBAProjectData } from "../shared/projectFile.js";
 import { writeEngineProjectExport } from "./engineProjectExport.js";
@@ -37,6 +37,24 @@ export function selectAudioPreviewData(request: PrepareAudioPreviewRequest): GBA
   return { ...request.data, audioItems: [audio] };
 }
 
+function variablePreviewRowEndFrames(tracker: AssetcAudioJsonDocument["tracker"][number] | undefined): number[] | undefined {
+  const { patterns, order, row_duration_frames: defaultFrames } = tracker ?? {};
+  if (!patterns || !order || !patterns.some(pattern => pattern.steps.some(step => (
+    step.duration_frames > 0 && step.duration_frames !== defaultFrames
+  )))) return undefined;
+
+  const rowEndFrames: number[] = [];
+  let elapsedFrames = 0;
+  for (const index of order) {
+    for (const step of patterns[index]?.steps ?? []) {
+      if (step.duration_frames <= 0) continue;
+      elapsedFrames += step.duration_frames;
+      rowEndFrames.push(elapsedFrames);
+    }
+  }
+  return rowEndFrames;
+}
+
 export function audioPreviewPlayback(data: GBAProjectData) {
   const audio = audioRecords(data.audioItems)[0];
   const pack = buildAssetcAudioPackGeneration(data);
@@ -46,7 +64,9 @@ export function audioPreviewPlayback(data: GBAProjectData) {
   const call = music ? `gbs::play_tracker_music(preview_tracker_assets[${playback.index}])`
     : playback.op === "play_sfx" ? `gbs::play_sfx(preview_sfx_assets[${playback.index}])`
     : `gbs::play_pcm_sfx(preview_pcm_assets[${playback.index}])`;
-  return { pack, music, call };
+  const tracker = music ? pack.document.tracker[playback.index] : undefined;
+  const rowEndFrames = variablePreviewRowEndFrames(tracker);
+  return { pack, music, call, rowEndFrames };
 }
 
 export interface AudioPreviewBuildOptions {
@@ -62,6 +82,7 @@ export interface AudioPreviewBuild {
   romBytes: number;
   fingerprint?: string;
   rowFrames?: number;
+  rowEndFrames?: number[];
   stepCount?: number;
 }
 const exec = promisify(execFile);
@@ -71,7 +92,7 @@ export async function buildAudioPreviewRom(request: PrepareAudioPreviewRequest, 
   const audio = audioRecords(data.audioItems)[0];
   const errors = audioContractIssues(audio, data).filter(issue => issue.level === "error");
   if (errors.length) throw new Error(errors.map(issue => issue.message).join("\n"));
-  const { pack, music, call } = audioPreviewPlayback(data);
+  const { pack, music, call, rowEndFrames } = audioPreviewPlayback(data);
   const settings = request.data.settings as Record<string, unknown> | undefined;
   const audioSettings = settings?.audio as Record<string, unknown> | undefined;
   const gain = (key: string) => {
@@ -130,7 +151,7 @@ extern "C" int gbs_main() {
     if (built.exitCode !== 0) throw new Error(built.error || built.stderr || "A engine não conseguiu compilar a prévia de áudio.");
     const romPath = path.join(directory, "build/audio_preview.gba");
     return { directory, romPath, romBytes: (await stat(romPath)).size, fingerprint: key,
-      rowFrames: pack.document.tracker[0]?.row_duration_frames ?? 1,
+      rowFrames: pack.document.tracker[0]?.row_duration_frames ?? 1, rowEndFrames,
       stepCount: Number(audioRecords(audio.patterns)[0]?.steps ?? 64) };
   } catch (error) { await remove(directory); throw error; }
 }
@@ -164,7 +185,8 @@ export class AudioPreviewSession {
     this.server = server;
     const url = new URL("/player/audio-preview.html", server.url);
     url.searchParams.set("rom", `/roms/${path.basename(built.romPath)}`); url.searchParams.set("id", request.requestID);
-    return { requestID: request.requestID, ok: true, url: url.href, romBytes: built.romBytes, rowFrames: built.rowFrames, stepCount: built.stepCount };
+    return { requestID: request.requestID, ok: true, url: url.href, romBytes: built.romBytes,
+      rowFrames: built.rowFrames, rowEndFrames: built.rowEndFrames, stepCount: built.stepCount };
   }
   get active(): boolean { return this.currentID !== null; }
   async stop(id: string): Promise<boolean> {

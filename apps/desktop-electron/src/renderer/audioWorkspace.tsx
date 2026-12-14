@@ -1,5 +1,6 @@
 import { useWorkspaceState, useWorkspaceRef, useWorkspaceChangeEffect } from "./workspaceSessionState";
 import { PCM_INSTRUMENTS, PCM_PERCUSSION_INSTRUMENTS, type PcmSfxConfig } from "../shared/audioPcm.js";
+import { AUDIO_NOTE_LENGTHS } from "../shared/audioContract.js";
 import type { PrepareAudioPreviewRequest, EngineAudioPreviewResult } from "../shared/audioPreview.js";
 import { startEngineAudioPreview } from "./engineAudioPreview.js";
 import { createAudioNotePlayer } from "./audioNoteAudition.js";
@@ -37,6 +38,7 @@ import { ProjectReferencePicker, WorkspaceEmptyState } from "./studioUi";
 import type { ProjectReferenceOption } from "./studioUi";
 import { StudioContextMenu, type StudioContextMenuState } from "./StudioContextMenu";
 import { WorkspaceInspectorRail } from "./WorkspaceInspectorRail";
+import { audioTempoRange } from "../../../../packages/project-contract/src/index.js";
 
 interface SelectedAudioCell {
   audioID: string;
@@ -81,7 +83,7 @@ interface AudioWorkspaceProps {
   onUpdateAudioChannelType(audioID: string, channelID: string, currentType: string): void;
   onCreateAudioChannel(audioID: string, patternID: string | null): void;
   onRemoveAudioChannel(audioID: string, channelID: string, currentName: string): void;
-  onSetAudioChannelNote(audioID: string, channelID: string, stepIndex: number, note: string): boolean | void;
+  onSetAudioChannelNote(audioID: string, channelID: string, stepIndex: number, note: string, lengthPercent?: number): boolean | void;
   onApplyAudioPatternPreset(audioID: string): void;
   onMoveAudioChannelNote(audioID: string, channelID: string, stepIndex: number, direction: -1 | 1): void;
   onTransposeAudioChannel(audioID: string, channelID: string, deltaSemitones: number): void;
@@ -451,6 +453,7 @@ export function AudioWorkspace({
   const [filterStatus, setFilterStatus] = useWorkspaceState<AudioWorkspaceFilterStatus>("audio.filterStatus", "");
   const [filtersOpen, setFiltersOpen] = useWorkspaceState("audio.filtersOpen", false);
   const [composerTab, setComposerTab] = useWorkspaceState<AudioComposerTab>("audio.composerTab", "piano");
+  const [tempoDraft, setTempoDraft] = useState<{ audioID: string; value: string } | null>(null);
   const [playbackStatus, setPlaybackStatus] = useState("Parado");
   const [playbackStepIndex, setPlaybackStepIndex] = useState<number | null>(null);
   const [auditionAudioID, setAuditionAudioID] = useState<string | null>(null);
@@ -788,6 +791,8 @@ export function AudioWorkspace({
     setContextMenu({ audioID: activeItem.id, kind: "pattern", label: patternName, patternID, x: event.clientX, y: event.clientY });
   }
   const selectedRow = activeItem?.previewRows.find(row => selectedCell?.audioID === activeItem.id && row.id === selectedCell.channelID) ?? activeItem?.previewRows[0];
+  const selectedNote = selectedCell && selectedCell.audioID === activeItem?.id && selectedCell.channelID === selectedRow?.id
+    ? selectedRow?.cells[selectedCell.stepIndex] : undefined;
   const channelMixing = deriveAudioChannelMixing(activeItem, selectedRow?.id ?? null);
   const usesPcmKit = activeItem?.synthesis === "PCM" && !channelMixing.sampleAssetID &&
     PCM_PERCUSSION_INSTRUMENTS.has(channelMixing.instrument);
@@ -805,8 +810,8 @@ export function AudioWorkspace({
   </div> : null;
   const canEditTempo = activeItem?.origin === "Composto" || Boolean(activeItem?.trackerModule);
   const moduleTempoLocked = activeItem?.trackerModule?.format === "MOD";
-  const minTempo = activeItem?.trackerModule ? 32 : 40;
-  const maxTempo = activeItem?.trackerModule ? 255 : activeItem?.kind === "SFX" ? 360 : 240;
+  const { min: minTempo, max: maxTempo } = audioTempoRange(Boolean(activeItem?.trackerModule));
+  const tempoValue = tempoDraft && tempoDraft.audioID === activeItem?.id ? tempoDraft.value : activeItem?.bpm ?? 120;
   function updateInstrumentControls(fields: { envelope?: string; sampleRootNote?: string; sampleLoop?: boolean }): void {
     if (!activeItem || !selectedRow) return;
     if (selectedRow.instrumentID) onUpdateAudioInstrument?.(selectedRow.instrumentID, fields);
@@ -1045,7 +1050,24 @@ export function AudioWorkspace({
             <div className="audio-groove-song-title"><h3 ref={songTitleRef} tabIndex={-1}>{activeItem?.name ?? ui("Sem áudio")}</h3><span>{activeItem?.kind === "Musica" ? ui("Música") : activeItem?.kind === "SFX" ? ui("Efeito sonoro") : ui("Áudio")}</span></div>
             <button aria-label={ui("Tocar áudio")} className="audio-transport-play" disabled={!activeItem} onClick={() => activeItem && playAudioPreview(activeItem)} title={ui("Tocar áudio")} type="button"><Play size={22} fill="currentColor" /></button>
             <button aria-label={ui("Parar áudio")} disabled={!auditionAudioID && !playbackStatus.startsWith("Preparando")} onClick={() => stopAudioPreview()} title={ui("Parar áudio")} type="button"><Square size={18} fill="currentColor" /></button>
-            {!activeItem?.pcmSfx ? <div className="audio-groove-tempo"><label><span className="studio-visually-hidden">{ui("BPM")}</span><input type="number" aria-label={ui("BPM")} min={minTempo} max={maxTempo} value={activeItem?.bpm ?? 120} disabled={!activeItem || !canEditTempo || moduleTempoLocked} onChange={event => activeItem && Number.isFinite(event.currentTarget.valueAsNumber) && onUpdateAudioFields(activeItem.id, { bpm: Math.max(minTempo, Math.min(maxTempo, event.currentTarget.valueAsNumber)) })} /><span>{ui("BPM")}</span></label>
+            {!activeItem?.pcmSfx ? <div className="audio-groove-tempo"><label><span className="studio-visually-hidden">{ui("BPM")}</span><input type="number" aria-label={ui("BPM")} min={minTempo} max={maxTempo} value={tempoValue} disabled={!activeItem || !canEditTempo || moduleTempoLocked}
+              onChange={event => {
+                if (!activeItem) return;
+                const { value, valueAsNumber } = event.currentTarget;
+                setTempoDraft({ audioID: activeItem.id, value });
+                if (valueAsNumber >= minTempo && valueAsNumber <= maxTempo) {
+                  onUpdateAudioFields(activeItem.id, { bpm: Math.round(valueAsNumber) });
+                }
+              }}
+              onBlur={event => {
+                const bpm = event.currentTarget.valueAsNumber;
+                if (activeItem && Number.isFinite(bpm)) {
+                  const next = Math.min(maxTempo, Math.max(minTempo, Math.round(bpm)));
+                  if (next !== activeItem.bpm) onUpdateAudioFields(activeItem.id, { bpm: next });
+                }
+                setTempoDraft(null);
+              }}
+              onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} /><span>{ui("BPM")}</span></label>
               <button type="button" aria-label={ui("Diminuir BPM")} disabled={!activeItem || !canEditTempo || moduleTempoLocked || (activeItem.bpm ?? 120) <= minTempo} onClick={() => activeItem && onUpdateAudioFields(activeItem.id, { bpm: (activeItem.bpm ?? 120) - 1 })}><Minus size={14} /></button>
               <button type="button" aria-label={ui("Aumentar BPM")} disabled={!activeItem || !canEditTempo || moduleTempoLocked || (activeItem.bpm ?? 120) >= maxTempo} onClick={() => activeItem && onUpdateAudioFields(activeItem.id, { bpm: (activeItem.bpm ?? 120) + 1 })}><Plus size={14} /></button>
             </div> : null}
@@ -1097,6 +1119,19 @@ export function AudioWorkspace({
               {wavEditor ? <button type="button" aria-controls={sampleEditorPanelID} aria-expanded={showWav} onClick={() => { stopAudioPreview(); setSampleEditorTarget(showWav ? null : sampleContextKey); }}>{ui("Editar sample")}</button> : null}
               <label className="audio-groove-slider"><span>{ui("Volume ")}<output>{channelMixing.volume}%</output></span><input aria-label={ui("Volume da faixa")} type="range" min={0} max={100} value={channelMixing.volume} onChange={event => channelMixing.channelID && onUpdateAudioChannelFields(activeItem.id, channelMixing.channelID, { volume: event.currentTarget.valueAsNumber })} /></label>
               <label className="audio-groove-slider"><span>{ui("Panorama ")}<output>{(selectedRow?.pan ?? 0) === 0 ? ui("Centro") : (selectedRow?.pan ?? 0) < 0 ? ui("Esquerda") : ui("Direita")}</output></span><input aria-label={ui("Panorama da faixa")} type="range" min={-127} max={127} value={selectedRow?.pan ?? 0} onChange={event => channelMixing.channelID && onUpdateAudioChannelFields(activeItem.id, channelMixing.channelID, { pan: event.currentTarget.valueAsNumber })} /></label>
+              {activeItem.kind === "Musica" && activeItem.origin === "Composto" && !activeItem.trackerModule && composerTab !== "sequence" ? (
+                <label className="audio-groove-envelope">
+                  <span>{ui("Duração da nota")}</span>
+                  <select aria-label={ui("Duração da nota")} value={selectedNote?.lengthPercent ?? 100} disabled={!selectedNote?.note}
+                    onChange={event => {
+                      if (selectedCell && selectedNote?.note) {
+                        onSetAudioChannelNote(activeItem.id, selectedCell.channelID, selectedCell.stepIndex, selectedNote.note, Number(event.currentTarget.value));
+                      }
+                    }}>
+                    {AUDIO_NOTE_LENGTHS.map(percent => <option key={percent} value={percent}>{percent}%</option>)}
+                  </select>
+                </label>
+              ) : null}
               {!usesPcmKit ? <label className="audio-groove-envelope"><span>{ui("Envelope")}</span><select aria-label={ui("Envelope")} value={channelMixing.envelope} onChange={event => updateInstrumentControls({ envelope: event.currentTarget.value })}><option value="Soft ADSR">{ui("Suave")}</option><option value="Short Decay">{ui("Curto")}</option></select></label> : null}
               {channelMixing.sampleAssetID ? <label className="audio-groove-switch"><input aria-label={ui("Repetir sample")} type="checkbox" checked={channelMixing.sampleLoop} onChange={event => updateInstrumentControls({ sampleLoop: event.currentTarget.checked })} /><span>{ui("Repetir sample")}</span></label> : null}
               <button ref={detailsButtonRef} className="audio-groove-details-button" type="button" aria-controls={detailsID} aria-expanded={detailsOpen} onClick={() => setDetailsOpen(!detailsOpen)}><SlidersHorizontal size={16} />{ui("Detalhes")}</button>

@@ -46,6 +46,7 @@ struct TrackerChannelPlayback {
     const gbs::TrackerStep* step;
     uint8_t elapsed_frames;
     uint8_t duration_frames;
+    uint8_t gate_frames = 0;
 };
 
 struct PcmPlayback {
@@ -263,18 +264,21 @@ void update_tracker_step_volume(const gbs::TrackerStep& step, uint8_t envelope_g
     }
 }
 
-GBS_AUDIO_BLOCK_CODE void start_tracker_step(const gbs::TrackerStep& step) {
+void stop_tracker_psg(uint8_t channel) {
+    if (channel == 4) gbs_hw_audio_stop_noise();
+    else if (channel == 3) gbs_hw_audio_stop_wave();
+    else if (channel <= 2) gbs_hw_audio_stop_square(channel);
+}
+
+GBS_AUDIO_BLOCK_CODE void start_tracker_step(const gbs::TrackerStep& step, uint8_t gate_frames) {
     TrackerChannelPlayback& channel = tracker_channels[step.channel - 1u];
-    if (step.sample_only && step.attack_frames == 0 && step.release_frames == 0) channel.step = nullptr;
-    else channel = TrackerChannelPlayback { &step, 0, step.duration_frames };
+    const bool track_duration = !step.sample_only || step.attack_frames || step.release_frames || gate_frames;
+    channel = TrackerChannelPlayback { track_duration ? &step : nullptr, 0, step.duration_frames, gate_frames };
     // PSG envelope registers latch their initial volume when the channel is
     // triggered. Starting at zero silences the DAC and later writes cannot
     // reproduce a software attack reliably on real GBA hardware.
-    if (step.sample_only) {
-        if (step.channel == 4) gbs_hw_audio_stop_noise();
-        else if (step.channel == 3) gbs_hw_audio_stop_wave();
-        else if (step.channel <= 2) gbs_hw_audio_stop_square(step.channel);
-    } else output_tracker_step(step, step.volume);
+    if (step.sample_only) stop_tracker_psg(step.channel);
+    else output_tracker_step(step, step.volume);
     start_tracker_sample(step);
     if (step.sample_only && step.attack_frames > 0) pcm_tracker[step.channel - 1u].volume = 0;
     tracker.frames_remaining = step.duration_frames;
@@ -373,6 +377,7 @@ void refresh_active_psg_outputs(bool music_changed, bool sfx_changed) {
     if (tracker.playing && pattern != nullptr && tracker.step_index < pattern->step_count) {
         const gbs::TrackerStep& step = pattern->steps[tracker.step_index];
         const TrackerChannelPlayback& channel = tracker_channels[step.channel - 1u];
+        if (channel.gate_frames && channel.step == nullptr) return;
         update_tracker_step_volume(
             step,
             envelope_volume(step.volume, step.attack_frames, step.release_frames, channel.elapsed_frames, channel.duration_frames)
@@ -595,11 +600,16 @@ GBS_AUDIO_BLOCK_CODE void start_tracker_row() {
         }
         const gbs::TrackerStep& step = pattern->steps[tracker.step_index];
         active_channels |= 1u << (step.channel - 1u);
-        start_tracker_step(step);
+        const uint8_t gate_frames = pattern->note_gates ? pattern->note_gates[tracker.step_index] : 0;
+        start_tracker_step(step, gate_frames);
         if (tracker.frames_remaining > 0) {
             for (size_t channel_index = 0; channel_index < gbs::TRACKER_MAX_SAMPLE_CHANNELS; ++channel_index) {
                 if ((active_channels & (1u << channel_index)) != 0) {
-                    if (tracker_channels[channel_index].step != nullptr) tracker_channels[channel_index].duration_frames = tracker.frames_remaining;
+                    auto& channel = tracker_channels[channel_index];
+                    if (channel.step != nullptr) {
+                        const uint8_t gate = channel.gate_frames;
+                        channel.duration_frames = gate && gate < tracker.frames_remaining ? gate : tracker.frames_remaining;
+                    }
                 } else if (!tracker.asset->sustain_sample_channels) {
                     reset_pcm_playback(pcm_tracker[channel_index]);
                 }
@@ -636,6 +646,13 @@ GBS_AUDIO_BLOCK_CODE void update_tracker() {
                 continue;
             }
             ++channel.elapsed_frames;
+            if (channel.gate_frames && channel.elapsed_frames >= channel.gate_frames) {
+                const gbs::TrackerStep& note = *channel.step;
+                if (!note.sample_only) stop_tracker_psg(note.channel);
+                reset_pcm_playback(pcm_tracker[note.channel - 1u]);
+                channel.step = nullptr;
+                continue;
+            }
             if (channel.step->attack_frames > 0 || channel.step->release_frames > 0) {
                 update_tracker_step_volume(
                     *channel.step,

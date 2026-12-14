@@ -16,5 +16,6 @@ export interface EngineAudioPreviewResult {
   url?: string;
   romBytes?: number;
   rowFrames?: number;
+  rowEndFrames?: number[];
   stepCount?: number;
 }

@@ -5480,6 +5480,7 @@ def emit_audio_header(name, data, base_dir):
             pattern_symbol = f"{symbol}_pattern_{pattern_index}"
             pattern_symbols.append(pattern_symbol)
             lines.append(f"inline constexpr gbs::TrackerStep {pattern_symbol}_steps[{len(steps)}] = {{")
+            gates = []
             for step in steps:
                 sample_only = bool(step.get("sample_only", False))
                 channel = require_int(step.get("channel", 2), "channel", 1, TRACKER_MAX_SAMPLE_CHANNELS if sample_only else 4)
@@ -5524,9 +5525,18 @@ def emit_audio_header(name, data, base_dir):
                     f"    {{ {channel}, {frequency}, {duration}, {volume}, {duty}, {attack}, {release}, "
                     f"{waveform}, {sample_index}, {sample_rate}, {pan}{suffix} }},"
                 )
+                gates.append(require_int(step.get("gate_frames", 0), "gate_frames", 0, 255))
+            lines.append("};")
+            gate_initializer = ""
+            if any(gates):
+                gate_symbol = f"{pattern_symbol}_note_gates"
+                lines.append(f"inline constexpr uint8_t {gate_symbol}[{len(gates)}] = {{")
+                for offset in range(0, len(gates), 16):
+                    lines.append("    " + ", ".join(map(str, gates[offset:offset + 16])) + ",")
+                lines.append("};")
+                gate_initializer = f", {gate_symbol}"
             lines.extend([
-                "};",
-                f"inline constexpr gbs::TrackerPattern {pattern_symbol} = {{ {pattern_symbol}_steps, {len(steps)} }};",
+                f"inline constexpr gbs::TrackerPattern {pattern_symbol} = {{ {pattern_symbol}_steps, {len(steps)}{gate_initializer} }};",
                 "",
             ])
         lines.append(f"inline constexpr gbs::TrackerPattern {symbol}_patterns[{len(pattern_symbols)}] = {{")

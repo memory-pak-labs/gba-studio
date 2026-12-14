@@ -41,6 +41,7 @@ import {
   updateAudioItemFieldsInProject
 } from "./audioWorkspace.js";
 import { createBlankProjectData } from "./newProject.js";
+import { parseGBAProjectFile, serializeGBAProjectFile, summarizeGBAProject } from "./projectFile.js";
 
 type AudioNotesProject = {
   audioItems?: Array<{
@@ -423,7 +424,7 @@ describe("Audio workspace presentation", () => {
       origin: "Composto",
       usageCount: 0,
       status: "Bloqueado",
-      warnings: ["Áudio sem uso em cenas ou eventos.", "Formato incomum para Musica: WAV.", "BPM fora da faixa 40-240."]
+      warnings: ["Áudio sem uso em cenas ou eventos.", "Formato incomum para Musica: WAV.", "BPM fora da faixa 40-360."]
     });
   });
 
@@ -1897,6 +1898,25 @@ describe("Audio workspace presentation", () => {
     expect(createAudioPatternInProject(project, "audio-theme", { id: "loop", name: "" })).toBe(project);
   });
 
+  it("uses the PCM instrument without copying note lengths into a blank pattern", () => {
+    const project = {
+      audioItems: [{
+        id: "song", name: "Tema", kind: "Musica", synthesis: "PCM",
+        patterns: [{ id: "intro", name: "Intro", steps: 4, channels: [
+          { id: "lead", type: "pcm", instrument: "PCM Sine", notes: ["C4"], noteLengths: { 0: 50 } }
+        ] }]
+      }]
+    };
+
+    const next = createAudioPatternInProject(project, "song", { id: "chorus", name: "Refrão" });
+
+    expect(next.audioItems).toMatchObject([{ patterns: [
+      { channels: [{ notes: ["C4"], noteLengths: { 0: 50 } }] },
+      { channels: [{ id: "chorus-pcm-1", instrument: "PCM Sine", notes: [] }] }
+    ] }]);
+    expect(next.audioItems).not.toHaveProperty("[0].patterns[1].channels[0].noteLengths");
+  });
+
   it("renames and removes tracker patterns while keeping pattern order consistent", () => {
     const project = {
       audioItems: [
@@ -2061,7 +2081,29 @@ describe("Audio workspace presentation", () => {
     expect(firstAudioItem(cleared)?.patternOrder).toEqual([]);
 
     const normalized = normalizeAudioInProject(project, "audio-theme");
-    expect(firstAudioItem(normalized)).toMatchObject({ bpm: 240, volume: 100, loopStart: 63 });
+    expect(firstAudioItem(normalized)).toMatchObject({ bpm: 300, volume: 100, loopStart: 63 });
+  });
+
+  it("persists a shorter note through save, reopen and move, and clears it with the note", () => {
+    const project = {
+      name: "Duração QA",
+      audioItems: [{
+        id: "song", name: "Tema", format: "COMPOSED", kind: "Musica", synthesis: "PSG", bpm: 120,
+        patterns: [{ id: "intro", name: "Intro", steps: 4, channels: [
+          { id: "lead", name: "Melodia", type: "pulse1", notes: ["C4", "---", "E4"] }
+        ] }]
+      }]
+    };
+    const edited = updateAudioChannelNoteInProject(project, "song", { channelID: "lead", stepIndex: 0, note: "C4", lengthPercent: 50 });
+    const reopened = parseGBAProjectFile(serializeGBAProjectFile({ data: edited, summary: summarizeGBAProject(edited) })).data;
+    const preview = (data: typeof reopened) => deriveAudioWorkspacePresentation(data).items[0];
+    expect(preview(reopened).previewRows[0].cells[0]).toMatchObject({ note: "C4", lengthPercent: 50 });
+    expect(deriveAudioPreviewPlaybackPlan(preview(reopened)).steps[0].notes[0].gateFrames).toBe(8);
+    const moved = moveAudioChannelNoteInProject(reopened, "song", { channelID: "lead", stepIndex: 0, direction: 1 });
+    expect(preview(moved).previewRows[0].cells[1]).toMatchObject({ note: "C4", lengthPercent: 50 });
+    expect(preview(moved).previewRows[0].cells[2]).not.toHaveProperty("lengthPercent");
+    const cleared = updateAudioChannelNoteInProject(moved, "song", { channelID: "lead", stepIndex: 1, note: "" });
+    expect(preview(cleared).previewRows[0].cells[1]).not.toHaveProperty("lengthPercent");
   });
 
   it("derives preview playback plan with loop metadata and per-step notes", () => {

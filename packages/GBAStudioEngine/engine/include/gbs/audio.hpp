@@ -111,6 +111,8 @@ struct TrackerStep {
 struct TrackerPattern {
     const TrackerStep* steps;
     size_t step_count;
+    // Optional per-step gates. Zero follows the row duration.
+    const uint8_t* note_gates = nullptr;
 };
 
 struct TrackerAsset {
@@ -130,7 +132,7 @@ struct TrackerAsset {
 // its physical estimates rather than silently undercounting ROM descriptors.
 static_assert(sizeof(PcmAsset) == 44 && sizeof(PcmInterpolationMap) == 12, "Update prepared PCM SDK/library together");
 static_assert(sizeof(SfxTone) == 14 && sizeof(SfxAsset) == 16, "Update SFX ROM layout estimates");
-static_assert(sizeof(TrackerStep) == 36 && sizeof(TrackerPattern) == 8 && sizeof(TrackerAsset) == 32,
+static_assert(sizeof(TrackerStep) == 36 && sizeof(TrackerPattern) == 12 && sizeof(TrackerAsset) == 32,
               "Update tracker ROM layout estimates");
 #endif
 

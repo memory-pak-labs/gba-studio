@@ -2777,12 +2777,13 @@ function App(): React.ReactElement {
     return nextNote !== null && setAudioChannelNote(audioID, channelID, stepIndex, nextNote) ? nextNote : null;
   }
 
-  function setAudioChannelNote(audioID: string, channelID: string, stepIndex: number, note: string): boolean {
+  function setAudioChannelNote(audioID: string, channelID: string, stepIndex: number, note: string, lengthPercent?: number): boolean {
     if (!session) return false;
     const nextData = updateAudioChannelNoteInProject(session.project.data, audioID, {
       channelID,
       stepIndex,
-      note
+      note,
+      lengthPercent
     });
     if (nextData === session.project.data) return false;
     updateProjectData(nextData);

@@ -42,7 +42,10 @@ export function startComposedAudioPreview(
       const when = start + (pass * plan.totalDurationMs + step.startOffsetMs) / 1000;
       if (when > context.currentTime + 0.1) break;
       if (when >= context.currentTime - step.durationMs / 1000) {
-        for (const note of step.notes) callbacks.playNote(note, Math.max(context.currentTime, when), Math.max(0.03, step.durationMs / 1000));
+        for (const note of step.notes) {
+          const duration = note.gateFrames ? note.gateFrames / 60 : Math.max(0.03, step.durationMs / 1000);
+          callbacks.playNote(note, Math.max(context.currentTime, when), duration);
+        }
         const timer = setTimeout(() => { timers.delete(timer); if (!stopped) callbacks.onStep(step.stepIndex); }, Math.max(0, (when - context.currentTime) * 1000));
         timers.add(timer);
       }
