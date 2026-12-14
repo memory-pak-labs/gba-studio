@@ -15,6 +15,10 @@ on:
         description: 'Full source commit shared by the draft and the packaging run'
         required: true
         type: string
+      stage_portable_only:
+        description: 'Stage tested Windows and Linux packages in the draft'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -33,6 +37,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Prepare checksums from verified CI artifacts
+        if: ${{ !inputs.stage_portable_only }}
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}
@@ -40,6 +45,7 @@ jobs:
           SOURCE_SHA: ${{ inputs.source_sha }}
         run: python3 scripts/release-qa/bootstrap_checksums.py
       - name: Verify, assemble and upload installers while preserving the draft
+        if: ${{ !inputs.stage_portable_only }}
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}
@@ -210,3 +216,12 @@ jobs:
           release()
           print('Installers and update feeds verified; temporary chunks removed; release remains a draft.')
           PY
+
+      - name: Stage tested Windows and Linux packages
+        if: inputs.stage_portable_only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          PACKAGE_RUN_ID: ${{ inputs.package_run_id }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: python3 scripts/release-qa/stage-desktop-artifacts.py
