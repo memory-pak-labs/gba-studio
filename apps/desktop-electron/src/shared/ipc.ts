@@ -24,6 +24,7 @@ export type AppCommand =
   | "edit:undo"
   | "edit:redo"
   | "app:check-updates"
+  | "app:report-problem"
   | "window:request-close";
 
 export interface OpenProjectResult {
@@ -361,6 +362,7 @@ export interface AnalyzeProjectBudgetRequest {
 }
 
 export interface EnginePackInvocationOptions {
+  preparingRom?: boolean;
   projectDir?: string;
   enginePackPath?: string;
 }
@@ -375,6 +377,7 @@ export interface ExportEngineProjectResult {
   playBuildResult?: EnginePackBuildResult;
   playDoctorResult?: EnginePackDoctorResult;
   error?: string;
+  assetcCause?: import("./failureSharing.js").AssetcInputCause;
 }
 
 export interface ExportWebProjectRequest {
@@ -388,6 +391,7 @@ export interface ExportWebProjectResult {
   files?: string[];
   target?: string;
   error?: string;
+  assetcCause?: import("./failureSharing.js").AssetcInputCause;
   romResolved?: boolean;
   romSource?: "explicit" | "discovered" | "built";
   romWarning?: string;
@@ -500,6 +504,7 @@ export interface DownloadTranslationPackResult {
 }
 
 export interface GBAStudioDesktopAPI {
+  failureSharing: import("./failureSharing.js").FailureSharingAPI;
   cartridgeWriter?: import("./cartridgeWriter.js").CartridgeWriterAPI;
   setAppLocale?(locale: string): Promise<void>;
   platform: NodeJS.Platform;
@@ -559,6 +564,13 @@ export interface GBAStudioDesktopAPI {
 }
 
 export const ipcChannels = {
+  failurePreferences: "failure-sharing:preferences",
+  failureAutomatic: "failure-sharing:automatic",
+  failureSend: "failure-sharing:send",
+  failureReady: "failure-sharing:ready",
+  failureReportProblem: "failure-sharing:report-problem",
+  failureDismiss: "failure-sharing:dismiss",
+  failureOffer: "failure-sharing:offer",
   appUpdateState: "app:update-state",
   getAppUpdateState: "app:get-update-state",
   checkAppUpdates: "app:check-updates",

@@ -1,7 +1,6 @@
 import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent } from "electron";
-import { realpathSync } from "node:fs";
+import { isStudioRenderer } from "./studioRendererOrigin.js";
 import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
 import { cartridgeWriterChannels as channels, type CartridgePrepareRequest } from "../shared/cartridgeWriter.js";
 import { CartridgeWriter } from "./cartridgeWriter.js";
 import { ManagedCfbTool } from "./cfbTool.js";
@@ -10,16 +9,6 @@ import { buildProjectRomArtifact } from "./webRomPipeline.js";
 
 let writer: CartridgeWriter | undefined;
 export function cartridgeWriteInProgress(): boolean { return writer?.isWriting ?? false; }
-
-function isRendererFile(current: URL, renderer: string): boolean {
-  if (current.href === renderer) return true;
-  if (current.protocol !== "file:") return false;
-  try {
-    return realpathSync(fileURLToPath(current)) === realpathSync(fileURLToPath(renderer));
-  } catch {
-    return false;
-  }
-}
 
 export function registerCartridgeWriterIpc(): void {
   const root = join(app.getPath("userData"), "cartridge-writer");
@@ -33,10 +22,7 @@ export function registerCartridgeWriterIpc(): void {
   });
   function owner(event: IpcMainInvokeEvent): number {
     if (!BrowserWindow.fromWebContents(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("Solicitação do gravador fora da janela do editor.");
-    const current = new URL(event.senderFrame.url); current.hash = ""; current.search = "";
-    const renderer = pathToFileURL(join(app.getAppPath(), "dist/renderer/index.html")).href;
-    const dev = process.env.ELECTRON_RENDERER_URL;
-    if (!isRendererFile(current, renderer) && (!dev || current.origin !== new URL(dev).origin)) throw new Error("Origem não autorizada para o gravador.");
+    if (!isStudioRenderer(event.senderFrame.url, app.getAppPath(), process.env.ELECTRON_RENDERER_URL)) throw new Error("Origem não autorizada para o gravador.");
     return event.sender.id;
   }
   ipcMain.handle(channels.status, event => writer!.status(owner(event)));

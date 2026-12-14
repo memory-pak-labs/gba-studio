@@ -7,6 +7,7 @@ const translationRuntimeDir = fileURLToPath(new URL("./.cache/translation-runtim
 
 export default defineConfig({
   main: {
+    define: { __BUILD_DIAGNOSTICS_URL__: JSON.stringify(process.env.GBA_STUDIO_DIAGNOSTICS_URL ?? "") },
     build: {
       outDir: "dist/main",
       rollupOptions: {
