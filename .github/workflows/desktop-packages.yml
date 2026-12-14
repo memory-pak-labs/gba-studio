@@ -420,6 +420,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CANDIDATE_RUN: ${{ inputs.updater_qa_candidate_run_id }}
+          TARGET_PLATFORM: ${{ matrix.platform }}
           CANDIDATE_DRAFT: ${{ inputs.updater_qa_candidate_draft }}
         run: |
           if [ -n "$CANDIDATE_DRAFT" ]; then
@@ -428,7 +429,10 @@ jobs:
             source_sha=$(jq -r --arg tag "$CANDIDATE_DRAFT" 'select(.isDraft and .tagName == $tag) | .targetCommitish' "$GITHUB_WORKSPACE/.staged-updater-artifacts/staged-release.json")
           else
             case "$CANDIDATE_RUN" in ''|*[!0-9]*) exit 1;; esac
-            source_sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_RUN" --jq 'select(.conclusion == "success" and .path == ".github/workflows/desktop-packages.yml") | .head_sha')
+            source_sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_RUN" --jq 'select(.path == ".github/workflows/desktop-packages.yml") | .head_sha')
+            case "$TARGET_PLATFORM" in windows|linux) ;; *) exit 1;; esac
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_RUN/jobs" |
+              jq -e --arg name "Package and smoke ($TARGET_PLATFORM)" 'any(.jobs[]; .name == $name and .status == "completed" and .conclusion == "success")'
           fi
           printf '%s' "$source_sha" | grep -Eq '^[0-9a-f]{40}$'
           git merge-base --is-ancestor "$source_sha" HEAD
