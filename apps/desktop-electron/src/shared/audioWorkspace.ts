@@ -5,6 +5,7 @@ import { sceneChangeCommand, sceneChangeCommandParts } from "./sceneChangeComman
 import type { FilesWorkspaceUsageLink } from "./filesWorkspace.js";
 import { audioInstrumentBank, audioInstrumentUsageCount, resolveAudioInstrumentComposition } from "./audioInstruments.js";
 import type { GBAProjectData } from "./projectFile.js";
+import { audioTempoRange } from "../../../../packages/project-contract/src/index.js";
 import { trackerNotePeriod } from "./trackerModule.js";
 import { audioComposed, audioContractIssues, audioSampleAssets, audioPhysicalChannel, audioSourceAsset, audioSourceFormat } from "./audioContract.js";
 import {
@@ -1139,8 +1140,7 @@ function makeWarnings(item: {
     warnings.push("Áudio sem uso em cenas ou eventos.");
   }
   warnings.push(...formatWarnings(item.kind, item.format, item.hasComposedContent));
-  const minBpm = item.nativeModule ? 32 : 40;
-  const maxBpm = item.nativeModule ? 255 : item.kind === "SFX" ? 360 : 240;
+  const { min: minBpm, max: maxBpm } = audioTempoRange(item.nativeModule);
   if (item.bpm !== null && (item.bpm < minBpm || item.bpm > maxBpm)) {
     warnings.push(`BPM fora da faixa ${minBpm}-${maxBpm}.`);
   }
@@ -1450,7 +1450,8 @@ export function updateAudioItemFieldsInProject(
   }
 
   if (fields.bpm !== undefined && Number.isFinite(fields.bpm)) {
-    audio.bpm = clampedInteger(fields.bpm, 1, 999);
+    const { min, max } = audioTempoRange(Boolean(audio.trackerModule));
+    audio.bpm = clampedInteger(fields.bpm, min, max);
   }
 
   if (fields.volume !== undefined && Number.isFinite(fields.volume)) {
@@ -2232,7 +2233,8 @@ export function normalizeAudioInProject(
   const bpm = integerField(audio.bpm);
   const volume = integerField(audio.volume);
   const loopStart = integerField(audio.loopStart);
-  if (bpm !== null) audio.bpm = clampedInteger(bpm, 40, String(audio.kind).toLowerCase() === "sfx" ? 360 : 240);
+  const { min, max } = audioTempoRange(Boolean(audio.trackerModule));
+  if (bpm !== null) audio.bpm = clampedInteger(bpm, min, max);
   if (volume !== null) audio.volume = clampedInteger(volume, 0, 100);
   audio.loopStart = clampedInteger(loopStart ?? 0, 0, 63);
   next.audioItems = audioItems;

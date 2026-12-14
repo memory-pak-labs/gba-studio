@@ -1107,6 +1107,10 @@ function validateAudioTrackerSchema(audio: Record<string, unknown>, invalidField
   }
 }
 
+export function audioTempoRange(nativeModule = false): { min: number; max: number } {
+  return nativeModule ? { min: 32, max: 255 } : { min: 40, max: 360 };
+}
+
 export function validateAudioSchemaCoverage(data: GBAProjectData): GBAProjectAudioSchemaIssue[] {
   const knownAudioAssetNames = audioAssetNames(data);
   const audioAssetIDs = new Set(projectArray(data, "assets").filter(asset => isAudioAssetKind(asset.kind)).map(asset => asset.id));
@@ -1151,7 +1155,8 @@ export function validateAudioSchemaCoverage(data: GBAProjectData): GBAProjectAud
       invalidFields.push("kind");
     }
 
-    if (audio.bpm !== undefined && (!Number.isFinite(audio.bpm) || typeof audio.bpm !== "number" || audio.bpm < 40 || audio.bpm > (String(kind).toLowerCase() === "sfx" ? 360 : 240))) {
+    const tempo = audioTempoRange(isRecord(audio.trackerModule));
+    if (audio.bpm !== undefined && (typeof audio.bpm !== "number" || !Number.isFinite(audio.bpm) || audio.bpm < tempo.min || audio.bpm > tempo.max)) {
       invalidFields.push("bpm");
     }
 

@@ -423,7 +423,7 @@ describe("Audio workspace presentation", () => {
       origin: "Composto",
       usageCount: 0,
       status: "Bloqueado",
-      warnings: ["Áudio sem uso em cenas ou eventos.", "Formato incomum para Musica: WAV.", "BPM fora da faixa 40-240."]
+      warnings: ["Áudio sem uso em cenas ou eventos.", "Formato incomum para Musica: WAV.", "BPM fora da faixa 40-360."]
     });
   });
 
@@ -2061,7 +2061,7 @@ describe("Audio workspace presentation", () => {
     expect(firstAudioItem(cleared)?.patternOrder).toEqual([]);
 
     const normalized = normalizeAudioInProject(project, "audio-theme");
-    expect(firstAudioItem(normalized)).toMatchObject({ bpm: 240, volume: 100, loopStart: 63 });
+    expect(firstAudioItem(normalized)).toMatchObject({ bpm: 300, volume: 100, loopStart: 63 });
   });
 
   it("derives preview playback plan with loop metadata and per-step notes", () => {

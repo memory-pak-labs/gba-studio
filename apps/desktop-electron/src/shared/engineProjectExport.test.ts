@@ -2990,6 +2990,19 @@ describe("Engine project export", () => {
     });
   });
 
+  it.each(["PCM", "PSG"])("exports %s at 320 BPM with the correct average row timing", synthesis => {
+    const song = compileComposedMusicaToTracker({
+      kind: "Musica",
+      synthesis,
+      bpm: 320,
+      patterns: [{ id: "intro", steps: 16, channels: [{ id: "lead", type: synthesis === "PCM" ? "pcm" : "pulse1", notes: ["C4"] }] }]
+    }, "fast");
+    const frames = song?.patterns?.[0].steps.filter(step => step.duration_frames > 0).map(step => step.duration_frames);
+    expect(frames).toHaveLength(16);
+    expect(new Set(frames)).toEqual(new Set([5, 6]));
+    expect(frames?.reduce((total, duration) => total + duration, 0)).toBe(90);
+  });
+
   it("compiles composed tracker patterns into inline assetc tracker assets", () => {
     const tracker = compileComposedMusicaToTracker({
       bpm: 120,

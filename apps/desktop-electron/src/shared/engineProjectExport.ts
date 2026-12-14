@@ -25,7 +25,7 @@ import {
   resolveGbaActorSprite,
   resolveGbaRoomTileset
 } from "./gbaRendering.js";
-import { validateGBAProjectMigrationContract } from "../../../../packages/project-contract/src/index.js";
+import { audioTempoRange, validateGBAProjectMigrationContract } from "../../../../packages/project-contract/src/index.js";
 import { compilePluginMappedEventCommand } from "./gbaStudioPluginExport.js";
 import { emptyProjectPluginRegistry, type ProjectPluginRegistry } from "./gbaStudioPlugins.js";
 import { projectWithCompiledAdvancedTools } from "./advancedTools.js";
@@ -1109,12 +1109,13 @@ export function deriveAudioEngineExportDiagnostics(audioItems: Record<string, un
       });
     }
 
-    if (bpm > 0 && (bpm < 40 || bpm > (kind === "SFX" ? 360 : 240))) {
+    const tempo = audioTempoRange(Boolean(audio.trackerModule));
+    if (bpm > 0 && (bpm < tempo.min || bpm > tempo.max)) {
       diagnostics.push({
         audioID,
         audioName,
         level: "warning",
-        message: `BPM ${bpm} fora da faixa 40-${kind === "SFX" ? 360 : 240} recomendada pela engine subset.`
+        message: `BPM ${bpm} fora da faixa ${tempo.min}-${tempo.max}.`
       });
     }
 
@@ -3050,8 +3051,13 @@ function frequencyForEditorNote(note: string, channelType: string): number {
   return 0;
 }
 
-function rowDurationFramesFromBpm(bpm: number): number {
+function rowDurationFramesFromBpm(bpm: number, row?: number): number {
   const stepDurationMs = Math.max(80, (60 / Math.max(1, bpm) / 2) * 1000);
+  if (row !== undefined && bpm > 240) {
+    // Distribute fractional frames across fast rows while preserving the timing of existing songs.
+    const frames = stepDurationMs * 60 / 1000;
+    return Math.round((row + 1) * frames) - Math.round(row * frames);
+  }
   return Math.max(1, Math.min(255, Math.round((stepDurationMs * 60) / 1000)));
 }
 
@@ -3114,7 +3120,7 @@ interface CompiledTrackerStep {
 
 function compilePatternChannelsToTrackerSteps(
   pattern: Record<string, unknown>,
-  rowDurationFrames: number,
+  bpm: number,
   volume: number,
   samples: NonNullable<AssetcAudioJsonDocument["tracker"][number]["samples"]>
 ): CompiledTrackerStep[] {
@@ -3123,6 +3129,7 @@ function compilePatternChannelsToTrackerSteps(
   const channels = Array.isArray(pattern.channels) ? pattern.channels.filter(isRecord) : [];
 
   for (let row = 0; row < rowCount; row += 1) {
+    const rowDurationFrames = rowDurationFramesFromBpm(bpm, row);
     const rowSteps: CompiledTrackerStep[] = [];
     for (const channel of channels) {
       if (booleanField(channel, "muted", false)) continue;
@@ -3173,7 +3180,7 @@ function compilePatternChannelsToTrackerSteps(
     steps.push({
       channel: 1,
       frequency_hz: 440,
-      duration_frames: rowDurationFrames,
+      duration_frames: rowDurationFramesFromBpm(bpm),
       volume: 0,
       duty: 2,
       attack_frames: 0,
@@ -3204,7 +3211,8 @@ function patternOrderIndices(audio: Record<string, unknown>, patterns: Record<st
 function compilePcmMusicaToTracker(audio: Record<string, unknown>, exportID: string): AssetcAudioJsonDocument["tracker"][number] | null {
   const patterns = recordArray(audio, "patterns");
   if (!patterns.length) return null;
-  const rowFrames = rowDurationFramesFromBpm(integerField(audio, "bpm", 120));
+  const bpm = integerField(audio, "bpm", 120);
+  const rowFrames = rowDurationFramesFromBpm(bpm);
   const master = Math.max(0, Math.min(100, integerField(audio, "volume", 80)));
   const samples: NonNullable<AssetcAudioJsonDocument["tracker"][number]["samples"]> = [];
   const sampleFor = (channel: Record<string, unknown>, instrument: string): number => {
@@ -3227,6 +3235,7 @@ function compilePcmMusicaToTracker(audio: Record<string, unknown>, exportID: str
     });
     const steps: CompiledTrackerStep[] = [];
     for (let row = 0; row < positiveSpriteInteger(pattern.steps, 64); row++) {
+      const duration = rowDurationFramesFromBpm(bpm, row);
       for (let index = 0; index < channels.length; index++) {
         const { channel, envelope, sampleIndex } = channels[index];
         const raw = Array.isArray(channel.notes) ? channel.notes[row] : "";
@@ -3234,7 +3243,7 @@ function compilePcmMusicaToTracker(audio: Record<string, unknown>, exportID: str
         const frequency = frequencyForEditorNote(note, "pcm");
         const active = frequency > 0 && !channel.muted;
         steps.push({ channel: index + 1, frequency_hz: active ? frequency : 64,
-          duration_frames: index === channels.length - 1 ? rowFrames : 0,
+          duration_frames: index === channels.length - 1 ? duration : 0,
           volume: active ? trackerVolumeFromAudioVolume(Math.max(0, Math.min(100, integerField(channel, "volume", 65))) * master / 100) : 0,
           duty: 0, attack_frames: active ? envelope.attack : 0, release_frames: active ? envelope.release : 0,
           waveform: 0, note: active ? note : "---", sample_only: true, sample_index: sampleIndex,
@@ -3270,7 +3279,7 @@ export function compileComposedMusicaToTracker(
     if (!samples.some(sample => sample.asset_id === id && sample.loop === loop)) samples.push({ asset_id: id, wav: `sample_${normalizeIdentifier(id, "instrument")}.wav`, loop });
   }
   const compiledPatterns = patterns.map((pattern) => ({
-    steps: compilePatternChannelsToTrackerSteps(pattern, rowDurationFrames, volume, samples)
+    steps: compilePatternChannelsToTrackerSteps(pattern, bpm, volume, samples)
   }));
 
   return {

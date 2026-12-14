@@ -37,6 +37,7 @@ import { ProjectReferencePicker, WorkspaceEmptyState } from "./studioUi";
 import type { ProjectReferenceOption } from "./studioUi";
 import { StudioContextMenu, type StudioContextMenuState } from "./StudioContextMenu";
 import { WorkspaceInspectorRail } from "./WorkspaceInspectorRail";
+import { audioTempoRange } from "../../../../packages/project-contract/src/index.js";
 
 interface SelectedAudioCell {
   audioID: string;
@@ -805,8 +806,9 @@ export function AudioWorkspace({
   </div> : null;
   const canEditTempo = activeItem?.origin === "Composto" || Boolean(activeItem?.trackerModule);
   const moduleTempoLocked = activeItem?.trackerModule?.format === "MOD";
-  const minTempo = activeItem?.trackerModule ? 32 : 40;
-  const maxTempo = activeItem?.trackerModule ? 255 : activeItem?.kind === "SFX" ? 360 : 240;
+  const { min: minTempo, max: maxTempo } = audioTempoRange(Boolean(activeItem?.trackerModule));
+  const [tempoDraft, setTempoDraft] = useState<{ audioID: string; value: string } | null>(null);
+  const tempoValue = tempoDraft && tempoDraft.audioID === activeItem?.id ? tempoDraft.value : activeItem?.bpm ?? 120;
   function updateInstrumentControls(fields: { envelope?: string; sampleRootNote?: string; sampleLoop?: boolean }): void {
     if (!activeItem || !selectedRow) return;
     if (selectedRow.instrumentID) onUpdateAudioInstrument?.(selectedRow.instrumentID, fields);
@@ -1045,7 +1047,24 @@ export function AudioWorkspace({
             <div className="audio-groove-song-title"><h3 ref={songTitleRef} tabIndex={-1}>{activeItem?.name ?? ui("Sem áudio")}</h3><span>{activeItem?.kind === "Musica" ? ui("Música") : activeItem?.kind === "SFX" ? ui("Efeito sonoro") : ui("Áudio")}</span></div>
             <button aria-label={ui("Tocar áudio")} className="audio-transport-play" disabled={!activeItem} onClick={() => activeItem && playAudioPreview(activeItem)} title={ui("Tocar áudio")} type="button"><Play size={22} fill="currentColor" /></button>
             <button aria-label={ui("Parar áudio")} disabled={!auditionAudioID && !playbackStatus.startsWith("Preparando")} onClick={() => stopAudioPreview()} title={ui("Parar áudio")} type="button"><Square size={18} fill="currentColor" /></button>
-            {!activeItem?.pcmSfx ? <div className="audio-groove-tempo"><label><span className="studio-visually-hidden">{ui("BPM")}</span><input type="number" aria-label={ui("BPM")} min={minTempo} max={maxTempo} value={activeItem?.bpm ?? 120} disabled={!activeItem || !canEditTempo || moduleTempoLocked} onChange={event => activeItem && Number.isFinite(event.currentTarget.valueAsNumber) && onUpdateAudioFields(activeItem.id, { bpm: Math.max(minTempo, Math.min(maxTempo, event.currentTarget.valueAsNumber)) })} /><span>{ui("BPM")}</span></label>
+            {!activeItem?.pcmSfx ? <div className="audio-groove-tempo"><label><span className="studio-visually-hidden">{ui("BPM")}</span><input type="number" aria-label={ui("BPM")} min={minTempo} max={maxTempo} value={tempoValue} disabled={!activeItem || !canEditTempo || moduleTempoLocked}
+              onChange={event => {
+                if (!activeItem) return;
+                const { value, valueAsNumber } = event.currentTarget;
+                setTempoDraft({ audioID: activeItem.id, value });
+                if (valueAsNumber >= minTempo && valueAsNumber <= maxTempo) {
+                  onUpdateAudioFields(activeItem.id, { bpm: Math.round(valueAsNumber) });
+                }
+              }}
+              onBlur={event => {
+                const bpm = event.currentTarget.valueAsNumber;
+                if (activeItem && Number.isFinite(bpm)) {
+                  const next = Math.min(maxTempo, Math.max(minTempo, Math.round(bpm)));
+                  if (next !== activeItem.bpm) onUpdateAudioFields(activeItem.id, { bpm: next });
+                }
+                setTempoDraft(null);
+              }}
+              onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} /><span>{ui("BPM")}</span></label>
               <button type="button" aria-label={ui("Diminuir BPM")} disabled={!activeItem || !canEditTempo || moduleTempoLocked || (activeItem.bpm ?? 120) <= minTempo} onClick={() => activeItem && onUpdateAudioFields(activeItem.id, { bpm: (activeItem.bpm ?? 120) - 1 })}><Minus size={14} /></button>
               <button type="button" aria-label={ui("Aumentar BPM")} disabled={!activeItem || !canEditTempo || moduleTempoLocked || (activeItem.bpm ?? 120) >= maxTempo} onClick={() => activeItem && onUpdateAudioFields(activeItem.id, { bpm: (activeItem.bpm ?? 120) + 1 })}><Plus size={14} /></button>
             </div> : null}
