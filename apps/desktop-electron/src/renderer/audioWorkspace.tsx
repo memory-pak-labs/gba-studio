@@ -1,5 +1,6 @@
 import { useWorkspaceState, useWorkspaceRef, useWorkspaceChangeEffect } from "./workspaceSessionState";
 import { PCM_INSTRUMENTS, PCM_PERCUSSION_INSTRUMENTS, type PcmSfxConfig } from "../shared/audioPcm.js";
+import { AUDIO_NOTE_LENGTHS } from "../shared/audioContract.js";
 import type { PrepareAudioPreviewRequest, EngineAudioPreviewResult } from "../shared/audioPreview.js";
 import { startEngineAudioPreview } from "./engineAudioPreview.js";
 import { createAudioNotePlayer } from "./audioNoteAudition.js";
@@ -82,7 +83,7 @@ interface AudioWorkspaceProps {
   onUpdateAudioChannelType(audioID: string, channelID: string, currentType: string): void;
   onCreateAudioChannel(audioID: string, patternID: string | null): void;
   onRemoveAudioChannel(audioID: string, channelID: string, currentName: string): void;
-  onSetAudioChannelNote(audioID: string, channelID: string, stepIndex: number, note: string): boolean | void;
+  onSetAudioChannelNote(audioID: string, channelID: string, stepIndex: number, note: string, lengthPercent?: number): boolean | void;
   onApplyAudioPatternPreset(audioID: string): void;
   onMoveAudioChannelNote(audioID: string, channelID: string, stepIndex: number, direction: -1 | 1): void;
   onTransposeAudioChannel(audioID: string, channelID: string, deltaSemitones: number): void;
@@ -789,6 +790,8 @@ export function AudioWorkspace({
     setContextMenu({ audioID: activeItem.id, kind: "pattern", label: patternName, patternID, x: event.clientX, y: event.clientY });
   }
   const selectedRow = activeItem?.previewRows.find(row => selectedCell?.audioID === activeItem.id && row.id === selectedCell.channelID) ?? activeItem?.previewRows[0];
+  const selectedNote = selectedCell && selectedCell.audioID === activeItem?.id && selectedCell.channelID === selectedRow?.id
+    ? selectedRow?.cells[selectedCell.stepIndex] : undefined;
   const channelMixing = deriveAudioChannelMixing(activeItem, selectedRow?.id ?? null);
   const usesPcmKit = activeItem?.synthesis === "PCM" && !channelMixing.sampleAssetID &&
     PCM_PERCUSSION_INSTRUMENTS.has(channelMixing.instrument);
@@ -1116,6 +1119,19 @@ export function AudioWorkspace({
               {wavEditor ? <button type="button" aria-controls={sampleEditorPanelID} aria-expanded={showWav} onClick={() => { stopAudioPreview(); setSampleEditorTarget(showWav ? null : sampleContextKey); }}>{ui("Editar sample")}</button> : null}
               <label className="audio-groove-slider"><span>{ui("Volume ")}<output>{channelMixing.volume}%</output></span><input aria-label={ui("Volume da faixa")} type="range" min={0} max={100} value={channelMixing.volume} onChange={event => channelMixing.channelID && onUpdateAudioChannelFields(activeItem.id, channelMixing.channelID, { volume: event.currentTarget.valueAsNumber })} /></label>
               <label className="audio-groove-slider"><span>{ui("Panorama ")}<output>{(selectedRow?.pan ?? 0) === 0 ? ui("Centro") : (selectedRow?.pan ?? 0) < 0 ? ui("Esquerda") : ui("Direita")}</output></span><input aria-label={ui("Panorama da faixa")} type="range" min={-127} max={127} value={selectedRow?.pan ?? 0} onChange={event => channelMixing.channelID && onUpdateAudioChannelFields(activeItem.id, channelMixing.channelID, { pan: event.currentTarget.valueAsNumber })} /></label>
+              {activeItem.kind === "Musica" && activeItem.origin === "Composto" && !activeItem.trackerModule && composerTab !== "sequence" ? (
+                <label className="audio-groove-envelope">
+                  <span>{ui("Duração da nota")}</span>
+                  <select aria-label={ui("Duração da nota")} value={selectedNote?.lengthPercent ?? 100} disabled={!selectedNote?.note}
+                    onChange={event => {
+                      if (selectedCell && selectedNote?.note) {
+                        onSetAudioChannelNote(activeItem.id, selectedCell.channelID, selectedCell.stepIndex, selectedNote.note, Number(event.currentTarget.value));
+                      }
+                    }}>
+                    {AUDIO_NOTE_LENGTHS.map(percent => <option key={percent} value={percent}>{percent}%</option>)}
+                  </select>
+                </label>
+              ) : null}
               {!usesPcmKit ? <label className="audio-groove-envelope"><span>{ui("Envelope")}</span><select aria-label={ui("Envelope")} value={channelMixing.envelope} onChange={event => updateInstrumentControls({ envelope: event.currentTarget.value })}><option value="Soft ADSR">{ui("Suave")}</option><option value="Short Decay">{ui("Curto")}</option></select></label> : null}
               {channelMixing.sampleAssetID ? <label className="audio-groove-switch"><input aria-label={ui("Repetir sample")} type="checkbox" checked={channelMixing.sampleLoop} onChange={event => updateInstrumentControls({ sampleLoop: event.currentTarget.checked })} /><span>{ui("Repetir sample")}</span></label> : null}
               <button ref={detailsButtonRef} className="audio-groove-details-button" type="button" aria-controls={detailsID} aria-expanded={detailsOpen} onClick={() => setDetailsOpen(!detailsOpen)}><SlidersHorizontal size={16} />{ui("Detalhes")}</button>

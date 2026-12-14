@@ -1008,6 +1008,8 @@ function pushUnique(target: string[], field: string): void {
   }
 }
 
+export const AUDIO_NOTE_LENGTHS: readonly number[] = [25, 50, 75, 100];
+
 function validateAudioChannelSchema(channel: unknown, fieldPrefix: string, invalidFields: string[]): void {
   if (!isRecord(channel)) {
     pushUnique(invalidFields, fieldPrefix);
@@ -1037,6 +1039,20 @@ function validateAudioChannelSchema(channel: unknown, fieldPrefix: string, inval
       for (const [noteIndex, note] of notes.entries()) {
         if (typeof note !== "string") {
           pushUnique(invalidFields, `${fieldPrefix}.notes[${noteIndex}]`);
+        }
+      }
+    }
+  }
+
+  if (channel.noteLengths !== undefined) {
+    if (!isRecord(channel.noteLengths)) {
+      pushUnique(invalidFields, `${fieldPrefix}.noteLengths`);
+    } else {
+      for (const [key, length] of Object.entries(channel.noteLengths)) {
+        const note = Array.isArray(notes) ? notes[Number(key)] : undefined;
+        if (!/^(0|[1-9]\d*)$/.test(key) || typeof note !== "string" || !note.trim() || note.trim() === "---" ||
+          typeof length !== "number" || !AUDIO_NOTE_LENGTHS.includes(length)) {
+          pushUnique(invalidFields, `${fieldPrefix}.noteLengths[${key}]`);
         }
       }
     }

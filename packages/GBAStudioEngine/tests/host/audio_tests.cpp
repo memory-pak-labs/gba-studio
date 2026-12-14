@@ -420,6 +420,40 @@ void test_tracker_music_order_loop_and_stop() {
     assert(noise_stops >= 1);
 }
 
+void test_tracker_note_gate_ends_only_the_selected_voice() {
+    const int8_t pcm[] = { 30, 30, 30, 30 };
+    const gbs::PcmAsset sample { pcm, 4, 8000, true };
+    gbs::TrackerStep gated_pcm { 5, 262, 0, 15, 0 };
+    gated_pcm.sample_only = true;
+    gated_pcm.sample_index = 0;
+    gated_pcm.sample_rate_hz = 8000;
+    gbs::TrackerStep full_pcm = gated_pcm;
+    full_pcm.channel = 6;
+    full_pcm.duration_frames = 8;
+    const gbs::TrackerStep steps[] = {
+        { 1, 262, 0, 15, 2 },
+        { 2, 330, 0, 15, 2 },
+        gated_pcm,
+        full_pcm,
+    };
+    const uint8_t gates[] = { 2, 0, 3, 0 };
+    const gbs::TrackerPattern pattern { steps, 4, gates };
+    const uint8_t order[] = { 0 };
+    const gbs::TrackerAsset song { &pattern, 1, order, 1, false, &sample, 1 };
+    gbs::audio_init();
+    reset_hw_counts();
+    assert(gbs::play_tracker_music(song));
+    gbs::audio_update();
+    assert(square_stops == 0 && last_pcm_first_sample == 60);
+    gbs::audio_update();
+    assert(square_stops == 1 && last_pcm_first_sample == 60);
+    gbs::audio_update();
+    assert(square_stops == 1 && last_pcm_first_sample == 30);
+    assert(square_starts == 2 && gbs::audio_is_tracker_music_playing());
+    for (int frame = 3; frame < 8; ++frame) gbs::audio_update();
+    assert(!gbs::audio_is_tracker_music_playing());
+}
+
 void test_tracker_row_starts_all_channels_before_waiting() {
     gbs::audio_init();
     const gbs::TrackerStep steps[] = {
@@ -1746,6 +1780,7 @@ int main() {
     test_music_without_loop_finishes();
     test_tracker_asset_validation();
     test_tracker_music_order_loop_and_stop();
+    test_tracker_note_gate_ends_only_the_selected_voice();
     test_tracker_row_starts_all_channels_before_waiting();
     test_tracker_timbre_envelope_and_sample_trigger_are_rendered();
     test_sample_instrument_uses_pcm_only_and_applies_envelope();

@@ -13,7 +13,7 @@ describe("composed audio physical budget", () => {
       sfxToneBytes: 14,
       sfxAssetBytes: 16,
       trackerStepBytes: 36,
-      trackerPatternBytes: 8,
+      trackerPatternBytes: 12,
       trackerOrderEntryBytes: 1,
       trackerAssetBytes: 32
     });
@@ -25,7 +25,14 @@ describe("composed audio physical budget", () => {
       name: "theme",
       patterns: [{ id: "intro", steps: 1, channels: [{ type: "pulse1", notes: ["C4"] }] }],
       patternOrder: ["intro"]
-    })).toBe(77);
+    })).toBe(81);
+
+    expect(estimateComposedAudioPhysicalBytes({
+      kind: "Musica",
+      name: "theme",
+      patterns: [{ id: "intro", steps: 1, channels: [{ type: "pulse1", notes: ["C4"], noteLengths: { 0: 50 } }] }],
+      patternOrder: ["intro"]
+    })).toBe(82);
 
     expect(estimateComposedAudioPhysicalBytes({
       kind: "SFX",

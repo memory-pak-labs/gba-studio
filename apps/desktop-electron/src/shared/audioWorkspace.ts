@@ -7,7 +7,7 @@ import { audioInstrumentBank, audioInstrumentUsageCount, resolveAudioInstrumentC
 import type { GBAProjectData } from "./projectFile.js";
 import { audioTempoRange } from "../../../../packages/project-contract/src/index.js";
 import { trackerNotePeriod } from "./trackerModule.js";
-import { audioComposed, audioContractIssues, audioSampleAssets, audioPhysicalChannel, audioSourceAsset, audioSourceFormat } from "./audioContract.js";
+import { AUDIO_NOTE_LENGTHS, audioNoteLength, audioComposed, audioContractIssues, audioSampleAssets, audioPhysicalChannel, audioSourceAsset, audioSourceFormat } from "./audioContract.js";
 import {
   compileComposedMusicaToTracker,
   compileComposedSfxToAssetc,
@@ -130,6 +130,7 @@ export interface AudioWorkspacePatternSequenceSlot {
 
 export interface AudioWorkspacePreviewCell {
   index: number;
+  lengthPercent?: number;
   note: string | null;
   isActive: boolean;
   pitchClass: string | null;
@@ -370,6 +371,7 @@ export interface UpdateAudioChannelNoteOptions {
   channelID: string;
   stepIndex: number;
   note: string;
+  lengthPercent?: number;
 }
 
 export interface TransposeAudioChannelNoteOptions {
@@ -1000,15 +1002,17 @@ function noteCount(channels: Record<string, unknown>[]): number {
   }, 0);
 }
 
-function noteCells(notes: unknown, maxSteps: number): AudioWorkspacePreviewCell[] {
-  const values = Array.isArray(notes) ? notes : [];
+function noteCells(channel: Record<string, unknown>, maxSteps: number): AudioWorkspacePreviewCell[] {
+  const values = Array.isArray(channel.notes) ? channel.notes : [];
   return Array.from({ length: maxSteps }, (_, index) => {
     const value = values[index];
     const note = typeof value === "string" ? value.trim() : "";
     const isActive = note.length > 0 && note !== "---";
     const pitchedNote = isActive ? parsePitchedNote(note) : null;
+    const lengthPercent = isActive ? audioNoteLength(channel, index) : 100;
     return {
       index,
+      ...(lengthPercent < 100 ? { lengthPercent } : {}),
       isActive,
       isPercussion: isActive && !pitchedNote,
       note: isActive ? note : null,
@@ -1029,7 +1033,7 @@ export function deriveAudioPreviewRows(
   const safeMaxSteps = clampedInteger(maxSteps, 1, 1024);
   return channels.slice(0, safeMaxRows).map((channel, index) => {
     const type = stringField(channel.type, "audio");
-    const cells = noteCells(channel.notes, safeMaxSteps);
+    const cells = noteCells(channel, safeMaxSteps);
     return {
       id: nullableString(channel.id) ?? `channel-${index + 1}`,
       ...(Array.isArray(channel.trackerCells) ? { trackerCells: channel.trackerCells as import("./trackerModule.js").TrackerModuleCell[] } : {}),
@@ -1267,7 +1271,11 @@ export function createAudioPatternInProject(
   const patterns = itemPatterns(audio);
   if (isPcmAudio(audio) && audio.kind === "Musica") {
     const source = patterns.find(p => p.id === audio.activePatternID) ?? patterns[0];
-    pattern.channels = source ? patternChannels(source).map((c, i) => ({ ...c, id: `${options.id}-pcm-${i + 1}`, notes: [] })) : createPcmPatternChannels(options.id);
+    pattern.channels = source ? patternChannels(source).map((channel, index) => {
+      const emptyChannel: Record<string, unknown> = { ...channel, id: `${options.id}-pcm-${index + 1}`, notes: [] };
+      delete emptyChannel.noteLengths;
+      return emptyChannel;
+    }) : createPcmPatternChannels(options.id);
   }
   if (patterns.some((item, index) => patternID(item, index) === pattern.id || patternName(item, index) === pattern.name)) {
     return data;
@@ -1477,7 +1485,7 @@ export function updateAudioItemFieldsInProject(
   return next;
 }
 
-function applyNoteToChannel(channel: Record<string, unknown>, stepIndex: number, note: string): void {
+function applyNoteToChannel(channel: Record<string, unknown>, stepIndex: number, note: string, lengthPercent?: number): void {
   const notes = Array.isArray(channel.notes) ? [...channel.notes] : [];
   while (notes.length <= stepIndex) {
     notes.push("---");
@@ -1486,6 +1494,13 @@ function applyNoteToChannel(channel: Record<string, unknown>, stepIndex: number,
   const trimmedNote = note.trim();
   notes[stepIndex] = trimmedNote.length > 0 ? trimmedNote : "---";
   channel.notes = notes;
+  if (lengthPercent !== undefined || notes[stepIndex] === "---") {
+    const lengths = { ...(channel.noteLengths as Record<number, number> | undefined) };
+    if (notes[stepIndex] !== "---" && lengthPercent !== undefined && lengthPercent < 100) lengths[stepIndex] = lengthPercent;
+    else delete lengths[stepIndex];
+    if (Object.keys(lengths).length) channel.noteLengths = lengths;
+    else delete channel.noteLengths;
+  }
 }
 
 const audioPatternPresetByType: Record<string, string[]> = {
@@ -1644,7 +1659,7 @@ function moveNoteInChannel(
   const note = activeNoteAt(channel, stepIndex);
   if (!note || !isEmptyNoteAt(channel, targetIndex)) return false;
 
-  applyNoteToChannel(channel, targetIndex, note);
+  applyNoteToChannel(channel, targetIndex, note, audioNoteLength(channel, stepIndex));
   applyNoteToChannel(channel, stepIndex, "");
   return true;
 }
@@ -1682,13 +1697,14 @@ function transposeAllChannelNotes(channel: Record<string, unknown>, deltaSemiton
   return true;
 }
 
-function updatePatternChannelNote(audio: Record<string, unknown>, channelIDToUpdate: string, stepIndex: number, note: string): boolean {
+function updatePatternChannelNote(audio: Record<string, unknown>, channelIDToUpdate: string, stepIndex: number, note: string, lengthPercent?: number): boolean {
   for (const pattern of itemPatterns(audio)) {
     const channels = patternChannels(pattern);
     const channel = channels.find((item, index) => channelID(item, index) === channelIDToUpdate);
     if (!channel) continue;
 
-    applyNoteToChannel(channel, stepIndex, note);
+    if (lengthPercent !== undefined && activeNoteAt(channel, stepIndex) !== note) return false;
+    applyNoteToChannel(channel, stepIndex, note, lengthPercent);
     pattern.channels = channels;
     return true;
   }
@@ -1760,12 +1776,13 @@ function movePatternChannelNote(
   return false;
 }
 
-function updateDirectChannelNote(audio: Record<string, unknown>, channelIDToUpdate: string, stepIndex: number, note: string): boolean {
+function updateDirectChannelNote(audio: Record<string, unknown>, channelIDToUpdate: string, stepIndex: number, note: string, lengthPercent?: number): boolean {
   const channels = itemChannels(audio);
   const channel = channels.find((item, index) => channelID(item, index) === channelIDToUpdate);
   if (!channel) return false;
 
-  applyNoteToChannel(channel, stepIndex, note);
+  if (lengthPercent !== undefined && activeNoteAt(channel, stepIndex) !== note) return false;
+  applyNoteToChannel(channel, stepIndex, note, lengthPercent);
   audio.channels = channels;
   return true;
 }
@@ -1907,8 +1924,10 @@ export function updateAudioChannelNoteInProject(
   if (audioIndex < 0) return data;
 
   const audio = audioItems[audioIndex];
-  const didUpdate = updatePatternChannelNote(audio, channelIDToUpdate, options.stepIndex, options.note) ||
-    updateDirectChannelNote(audio, channelIDToUpdate, options.stepIndex, options.note);
+  const { lengthPercent } = options;
+  if (lengthPercent !== undefined && (audio.trackerModule || normalizedKind(audio.kind) !== "Musica" || !AUDIO_NOTE_LENGTHS.includes(lengthPercent))) return data;
+  const didUpdate = updatePatternChannelNote(audio, channelIDToUpdate, options.stepIndex, options.note, lengthPercent) ||
+    updateDirectChannelNote(audio, channelIDToUpdate, options.stepIndex, options.note, lengthPercent);
   if (!didUpdate) return data;
 
   next.audioItems = audioItems;
@@ -2447,6 +2466,7 @@ export function deriveAudioExportSummary(item: AudioWorkspaceItem | null): Audio
 
 export interface AudioPreviewPlaybackNote {
   pan?: number;
+  gateFrames?: number;
   sample?: { source: string; pitchRatio: number; loop: boolean };
   note: string;
   channelType: string;
@@ -2548,6 +2568,7 @@ function compiledTrackerPreviewPlan(
           volume: compiled.volume,
           attackFrames: compiled.attack_frames,
           releaseFrames: compiled.release_frames,
+          ...(compiled.gate_frames ? { gateFrames: compiled.gate_frames } : {}),
           waveform: compiled.waveform,
           ...(compiled.pan !== undefined ? { pan: compiled.pan } : {}),
           ...(compiled.sample_only && compiled.sample_index !== undefined && tracker.samples?.[compiled.sample_index] ? { sample: { source: sampleSources[tracker.samples[compiled.sample_index].asset_id] ?? "", pitchRatio: compiled.sample_pitch_ratio ?? 1, loop: tracker.samples[compiled.sample_index].loop } } : {})
@@ -2710,7 +2731,8 @@ export function deriveAudioNoteAudition(item: AudioWorkspaceItem, channelID: str
     };
   }
 
-  const channel = { ...row, volume: row.volume, instrument: row.instrument, envelope: row.envelope, notes: [pitch] };
+  const channel = { ...row, volume: row.volume, instrument: row.instrument, envelope: row.envelope,
+    notes: [pitch], noteLengths: { 0: row.cells[stepIndex]?.lengthPercent } };
   const audio = { kind: item.kind, synthesis: item.synthesis, bpm: item.bpm, volume: item.volume,
     patterns: [{ id: "note", steps: 1, channels: [channel] }] };
   if (item.kind === "SFX") {

@@ -1232,9 +1232,9 @@ describe("Engine project export", () => {
     expect(pack?.physicalBudget).toEqual({
       schema: 1,
       audio_bytes_by_item: {
-        "audio-battle": 185,
-        "audio:0": 185,
-        battle_theme: 185
+        "audio-battle": 189,
+        "audio:0": 189,
+        battle_theme: 189
       }
     });
   });
@@ -3001,6 +3001,25 @@ describe("Engine project export", () => {
     expect(frames).toHaveLength(16);
     expect(new Set(frames)).toEqual(new Set([5, 6]));
     expect(frames?.reduce((total, duration) => total + duration, 0)).toBe(90);
+  });
+
+  it.each(["PCM", "PSG"])("shortens one %s note without shortening the row or its other voice", synthesis => {
+    const pcm = synthesis === "PCM";
+    const song = compileComposedMusicaToTracker({
+      kind: "Musica",
+      synthesis,
+      bpm: 120,
+      patterns: [{ id: "intro", steps: 1, channels: [
+        { type: pcm ? "pcm" : "pulse1", notes: ["C4"], noteLengths: { 0: 50 } },
+        { type: pcm ? "pcm" : "pulse2", notes: ["E4"] }
+      ] }]
+    }, "short_note");
+    const steps = song?.patterns?.[0].steps;
+    expect(steps).toEqual([
+      expect.objectContaining({ channel: 1, duration_frames: 0, gate_frames: 8 }),
+      expect.objectContaining({ channel: 2, duration_frames: 15 })
+    ]);
+    expect(steps?.[1]).not.toHaveProperty("gate_frames");
   });
 
   it("compiles composed tracker patterns into inline assetc tracker assets", () => {

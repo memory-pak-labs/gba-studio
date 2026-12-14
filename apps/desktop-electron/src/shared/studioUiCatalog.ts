@@ -8481,6 +8481,11 @@ export const studioUiMessages: Record<string, readonly [string, string, string]>
     "Duration (frames)",
     "Duración (fotogramas)"
   ],
+  "Duração da nota": [
+    "Duração da nota",
+    "Note length",
+    "Duración de la nota"
+  ],
   "Duração da timeline": [
     "Duração da timeline",
     "Timeline duration",
