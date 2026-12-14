@@ -297,7 +297,15 @@ try {
   }
   await screenshot('updated-editor.png');
   if (process.env.GBA_UPDATER_QA_DIAGNOSTICS_URL) {
-    await verifyReportDelivery(process.env.GBA_UPDATER_QA_DIAGNOSTICS_URL);
+    if (fixture.platform === 'win32' && fixture.targetVersion === '0.1.0-rc.13') {
+      const { stdout } = await execFileAsync(process.execPath, [
+        path.join(appRoot, 'scripts/smoke-assetc-report-delivery.mjs'), fixture.sourceExecutable,
+        fixture.targetVersion, process.env.GBA_UPDATER_QA_DIAGNOSTICS_URL, evidence
+      ], { cwd: appRoot, timeout: 360_000 });
+      console.log(stdout.trim());
+    } else {
+      await verifyReportDelivery(process.env.GBA_UPDATER_QA_DIAGNOSTICS_URL);
+    }
   }
   await writeFile(path.join(evidence, 'result.json'), `${JSON.stringify({ ok: true, platform: fixture.platform, architecture: process.arch, sourceVersion: fixture.version, targetVersion: fixture.targetVersion, localFeed: true, sourcePackage: fixture.sourceFile, targetPackage: fixture.targetFile, checks, requests }, null, 2)}\n`);
 } catch (error) {
