@@ -253,9 +253,13 @@ def palette_mapping_error(color_counts, palette, nearest_cache=None):
     )
 
 
-def reject_asset_input(code, source, message):
+def report_asset_input_error(code, source, message):
     diagnostic = {"code": code, "source": str(source), "message": message}
     print(f"ERRO_ASSETC {json.dumps(diagnostic)}", file=sys.stderr)
+
+
+def reject_asset_input(code, source, message):
+    report_asset_input_error(code, source, message)
     raise SystemExit(f"{Path(source).name}: {message}")
 
 
@@ -1225,6 +1229,10 @@ def reduce_background_tile_patterns_by_bank(occurrences, banks, tile_budget):
     }
 
 
+class BackgroundTileOverflow(SystemExit):
+    """A tilemap format limit reached before the pack allocator runs."""
+
+
 def build_4bpp_background(
     width,
     height,
@@ -1283,7 +1291,7 @@ def build_4bpp_background(
         )
         if matched is None:
             if optimize_tile_budget is None and len(tiles) >= 1024:
-                raise SystemExit("background regular suporta no maximo 1024 tiles unicos")
+                raise BackgroundTileOverflow("O fundo regular ultrapassa o limite de 1024 tiles únicos.")
             tile_key, _flags, packed = variants[0]
             tile_lookup[tile_key] = len(tiles)
             tiles.append(packed)
@@ -1480,7 +1488,7 @@ def build_affine_tiles(width, height, indices, optimize_tile_budget=None):
     if optimize_tile_budget is not None:
         tiles, tilemap_entries = _reduce_affine_tiles(tiles, tilemap_entries, optimize_tile_budget, reserve_blank=paged)
     elif len(tiles) > 256:
-        raise SystemExit("affine background suporta no maximo 256 tiles unicos")
+        raise BackgroundTileOverflow("O fundo affine ultrapassa o limite de 256 tiles únicos.")
 
     result = tiles, tilemap_entries, tilemap_width, tilemap_height
     AFFINE_TILE_CACHE[cache_key] = result
@@ -1505,7 +1513,7 @@ def build_indexed_background_tiles(width, height, indices, max_source_tiles=1024
                 tiles.append(packed)
             tilemap_entries.append(tile_lookup[tile_key])
     if len(tiles) > max_source_tiles:
-        raise SystemExit(f"indexed background suporta no maximo {max_source_tiles} tiles fonte")
+        raise BackgroundTileOverflow(f"O fundo indexado ultrapassa o limite de {max_source_tiles} tiles únicos.")
     return tiles, tilemap_entries, tilemap_width, tilemap_height
 
 
@@ -5668,6 +5676,16 @@ PACK_RESOURCE_LIMITS = {
 PACK_BUDGET_WARNING_PERCENT = 80
 PACK_SPLIT_RECOMMENDATION_PERCENT = 50
 
+BACKGROUND_TILE_HINT = "Reutilize blocos de 8 × 8 pixels ou reduza a área do fundo."
+GRAPHICS_BUDGET_HINTS = {
+    "bg_tiles": ("tiles de fundo", BACKGROUND_TILE_HINT),
+    "affine_bg_tiles": ("tiles de fundo affine", BACKGROUND_TILE_HINT),
+    "obj_tiles": ("tiles de sprite", "Reduza o tamanho ou o número de quadros do sprite."),
+    "bg_palette_colors": ("cores de fundo", "Compartilhe paletas entre os fundos ou use menos cores."),
+    "obj_palette_colors": ("cores de sprite", "Compartilhe paletas entre os sprites ou use menos cores."),
+    "oam_sprites": ("sprites na tela", "Reduza o número de sprites simultâneos ou simplifique os personagens."),
+}
+
 PACK_PRODUCTION_PROFILE_LIMITS = {
     "global": {
         "bg_tiles": (60, 80),
@@ -6184,7 +6202,10 @@ def pack_asset_resources(asset, base_dir):
     if asset.get("kind") == "palette":
         resources[inline_palette_resource(asset)] = 16
     elif "png" in asset:
-        resources.update(pack_png_resources(asset, base_dir))
+        try:
+            resources.update(pack_png_resources(asset, base_dir))
+        except BackgroundTileOverflow as error:
+            reject_asset_input("ASSET_BUDGET", base_dir / asset["png"], f"{error} {BACKGROUND_TILE_HINT}")
     manual = asset.get("resources", {})
     if manual is not None and not isinstance(manual, dict):
         raise SystemExit("resources precisa ser objeto")
@@ -21952,6 +21973,31 @@ class RuntimeDataCache:
             write_text_if_changed(self.path, json.dumps({"schema": 1, "headers": self.entries}, indent=2) + "\n")
 
 
+def report_graphics_overflow(asset_report):
+    # Use this run's allocations, never a previous report left in the export directory.
+    for allocation in asset_report["allocations"]:
+        source = allocation["source"].get("png", {}).get("path")
+        if not source:
+            continue
+        for error in allocation["diagnostics"]:
+            if error["severity"] != "error" or error["code"] != "GBS_ASSET_PACK_RESOURCE_OVERFLOW":
+                continue
+            hint = GRAPHICS_BUDGET_HINTS.get(error["resource"])
+            if not hint:
+                continue
+            unit, action = hint
+            requested = error["requested"]
+            available = error["largest_free_block"]
+            if error["allocation_mode"] == "fixed":
+                reason = "A posição reservada está indisponível. Revise a posição inicial."
+            elif requested > available:
+                reason = f"O maior bloco livre comporta {available}."
+            else:
+                reason = "Não há espaço contínuo compatível em todas as cenas que usam este arquivo."
+            report_asset_input_error("ASSET_BUDGET", source, f"A imagem precisa de {requested} {unit}. {reason} {action}")
+            return
+
+
 def emit_export_project(project_data, base_dir, output_dir, timings=None):
     if not isinstance(project_data, dict):
         raise SystemExit("export project json precisa ser objeto")
@@ -22015,6 +22061,7 @@ def emit_export_project(project_data, base_dir, output_dir, timings=None):
             encoding="utf-8",
         )
         if not asset_report["ok"]:
+            report_graphics_overflow(asset_report)
             return asset_report, False
 
         assets = asset_pack.get("assets", [])

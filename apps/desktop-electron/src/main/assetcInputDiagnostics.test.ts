@@ -1,10 +1,10 @@
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { expect, it } from "vitest";
 import { appendImportedAssetsToProject } from "../shared/filesWorkspace.js";
 import { buildProjectFromTemplate } from "../shared/projectTemplates.js";
-import { createRoomInProject } from "../shared/roomsWorkspace.js";
+import { createRoomInProject, updateRoomFieldsInProject } from "../shared/roomsWorkspace.js";
 import { prepareEngineProjectExport } from "./exportEngineProject.js";
 import { writeEngineSchemaExport } from "./engineProjectExport.js";
 import { ensureWebExportRomSource } from "./exportWebProject.js";
@@ -29,7 +29,81 @@ function legacyWav(): Buffer {
   return bytes;
 }
 
+function tiledBackground(count: number): Buffer {
+  const width = 256;
+  const height = count > 1024 ? 264 : 256;
+  const pixels = new Uint8Array(width * height * 4).fill(255);
+  for (let tile = 0; tile < width * height / 64; tile++) {
+    const origin = Math.floor(tile / 32) * 8 * width + (tile % 32) * 8;
+    // A single marked corner prevents flip deduplication. Interior pixels encode the tile number.
+    pixels[origin * 4] = 0;
+    for (let bit = 0; bit < 11; bit++) {
+      if ((tile % count) & (1 << bit)) {
+        pixels[(origin + (1 + Math.floor(bit / 6)) * width + 1 + bit % 6) * 4] = 0;
+      }
+    }
+  }
+  return encodeRgbaPng(width, height, pixels);
+}
+
+it("allows 895 background tiles, identifies 896 locally and never reuses a stale overflow", async () => {
+  const root = await mkdtemp(join(tmpdir(), "gbs-budget-"));
+  try {
+    const filename = "Fundo da estação.png";
+    const source = join(root, filename);
+    const destination = join(root, "Exportação");
+    const engine = resolve("../../packages/GBAStudioEngine");
+    const blank = createRoomInProject(buildProjectFromTemplate("empty", { name: "Teste" }), {
+      id: "room", name: "Sala", sceneType: "custom", width: 30, height: 20
+    });
+    const data = updateRoomFieldsInProject(appendImportedAssetsToProject(blank, [
+      { id: "asset", name: filename, relativePath: filename, kind: "Background", systemImage: "photo" }
+    ]), "room", { backgroundAssetName: filename });
+    const prepared = prepareEngineProjectExport(data, { enginePackPath: engine, enginePackVersion: "2.27.0" });
+    expect(prepared.error).toBeUndefined();
+    const run = () => writeEngineSchemaExport({
+      destination, prepared: prepared.generated!, projectPath: join(root, "Projeto.gba-project"),
+      assetcPath: join(engine, "tools/assetc/assetc.py"), cacheEnabled: true
+    });
+    const pack = async () => JSON.parse(await readFile(join(destination, "asset_pack_report.json"), "utf8"));
+    await writeFile(source, tiledBackground(895));
+    await run();
+    expect(await pack()).toMatchObject({ ok: true, allocations: [{ resources: { bg_tiles: 895 } }] });
+
+    await writeFile(source, tiledBackground(896));
+    const error = await run().catch((failure: unknown) => failure);
+    expect(await pack()).toMatchObject({ ok: false, overflow_report: [
+      { severity: "error", resource: "bg_tiles", requested: 896, largest_free_block: 895 }
+    ] });
+    expect(error).toBeInstanceOf(AssetcInputError);
+    const details = exportFailureDetails(error);
+    expect(details.error).toContain(filename);
+    expect(details.error).toMatch(/896 tiles.*895.*[Rr]eutilize.*8 × 8/);
+    expect(details.error).not.toContain(root);
+    const identity = { editor: "0.1.0-rc.13", platform: "win32", arch: "x64" };
+    expect(makeFailureReport("export", details, identity)).toEqual({
+      ...identity, id: expect.any(String), schema: 1, stage: "assetc", cause: "ASSET_BUDGET"
+    });
+
+    await writeFile(source, "invalid PNG");
+    const nextError = await run().catch((failure: unknown) => failure);
+    expect(makeFailureReport("export", exportFailureDetails(nextError), identity)?.cause).toBe("INVALID_IMAGE");
+    await writeFile(source, tiledBackground(895));
+    await run();
+    expect((await pack()).ok).toBe(true);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 const cases = [
+  {
+    filename: "Fundo panorâmico.png",
+    kind: "Background",
+    bytes: () => tiledBackground(1056),
+    cause: "ASSET_BUDGET",
+    reason: /1024 tiles.*[Rr]eutilize/
+  },
   {
     filename: "Fundo da estação.png",
     kind: "Background",
