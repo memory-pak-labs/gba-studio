@@ -780,7 +780,7 @@ def normalize_obj_transparency(colors, indices, transparent_color_index):
     return normalized_colors, normalized_indices
 
 
-def prepare_obj_asset_pixels(colors, indices, transparent_index, asset):
+def prepare_obj_asset_pixels(colors, indices, transparent_index, asset, source=None):
     sprite_bpp = int(asset.get("sprite_bpp", 4))
     if sprite_bpp not in (4, 8):
         raise SystemExit(f"{asset.get('name', 'asset')}: sprite_bpp suporta somente 4 ou 8")
@@ -812,9 +812,10 @@ def prepare_obj_asset_pixels(colors, indices, transparent_index, asset):
     if reserve_transparency and transparent_index is None and 0 in normalized_indices:
         visible_color_limit = 15 if sprite_bpp == 4 else 255
         if len(normalized_colors) > visible_color_limit:
-            raise SystemExit(
-                f"{asset.get('name', 'asset')}: OBJ opaco precisa reservar uma cor para transparencia;"
-                f" a paleta tem mais de {visible_color_limit} cores visiveis"
+            reject_asset_input(
+                "SPRITE_PALETTE_OVERFLOW", source or asset.get("png") or asset.get("name", "sprite"),
+                f"O sprite de {sprite_bpp} bpp precisa reservar uma cor para transparência. "
+                f"Reduza a paleta para até {visible_color_limit} cores visíveis e reimporte a imagem.",
             )
         normalized_colors = [(0, 0, 0), *normalized_colors]
         normalized_indices = [index + 1 for index in normalized_indices]
@@ -870,7 +871,7 @@ def plan_pack_obj_palettes(assets, base_dir):
     for a in [*four, *eight]:
         bpp = int(a.get("sprite_bpp", 4))
         _, _, colors, indices, transparent = read_png(base_dir / a["png"], max_colors=None if bpp == 8 else 16, include_transparency=True)
-        colors, indices = prepare_obj_asset_pixels(colors, indices, transparent, a)
+        colors, indices = prepare_obj_asset_pixels(colors, indices, transparent, a, base_dir / a["png"])
         visible[id(a)] = list(dict.fromkeys(rgb15(colors[i]) for i in indices if i != 0))
 
     # Only shared 8bpp sheets join scene masters. Shared 4bpp icons retain a
@@ -2303,7 +2304,7 @@ def obj_sprite_tile_lookup_for_asset(asset_report, base_dir, asset_id, descripti
     sprite_bpp = assetc_arg_int(args, "--sprite-bpp", 4)
     width, height, colors, indices, transparent = read_png(path, max_colors=None if sprite_bpp == 8 else 16, include_transparency=True, _source_bytes=source_bytes)
     if "obj_pixel_options" in header:
-        colors, indices = prepare_obj_asset_pixels(colors, indices, transparent, header["obj_pixel_options"])
+        colors, indices = prepare_obj_asset_pixels(colors, indices, transparent, header["obj_pixel_options"], path)
     destination_tile = assetc_arg_int(args, "--destination-tile", 0)
     palette_bank = assetc_arg_int(args, "--palette-bank", 0)
     sprite_width = 16
@@ -3163,7 +3164,10 @@ def convert_wav_to_pcm8(path, target_sample_rate=None):
     if compression != "NONE":
         raise SystemExit("WAV precisa ser PCM sem compressao")
     if channels <= 0 or channels > 2:
-        raise SystemExit("WAV suporta mono ou stereo nesta versao")
+        reject_asset_input(
+            "UNSUPPORTED_WAV_CHANNELS", path,
+            f"O WAV tem {channels} canais. Converta o áudio para mono ou estéreo e reimporte o efeito.",
+        )
     if sample_width not in (1, 2):
         reject_asset_input(
             "UNSUPPORTED_WAV_BIT_DEPTH", path,
@@ -5959,6 +5963,7 @@ def pack_png_resources(asset, base_dir):
             indices,
             transparent_index,
             asset,
+            path,
         )
         sprite_width = int(asset.get("sprite_width", 16))
         sprite_height = int(asset.get("sprite_height", 16))
@@ -6114,7 +6119,7 @@ def pack_global_obj_palette_key(asset, base_dir):
         return None
     bpp = int(asset.get("sprite_bpp", 4))
     _width, _height, colors, indices, transparent = read_png(base_dir / asset["png"], max_colors=None if bpp == 8 else 16, include_transparency=True)
-    colors, _indices = prepare_obj_asset_pixels(colors, indices, transparent, asset)
+    colors, _indices = prepare_obj_asset_pixels(colors, indices, transparent, asset, base_dir / asset["png"])
     count = len(asset["object_palette_plan"]["values"]) if "object_palette_plan" in asset else 256 if bpp == 8 else 16
     values = [rgb15(color) for color in colors]
     return tuple(values + [0] * (count - len(values)))
@@ -8092,6 +8097,7 @@ def emit_asset_header_from_pack_entry(asset, base_dir, symbol, allocation=None):
             indices,
             transparent_index,
             asset,
+            image_path,
         )
         return emit_sprite_header(
             symbol,

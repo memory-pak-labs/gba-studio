@@ -2,7 +2,9 @@ export type BuildFailureStage = "build" | "export" | "web-export" | "assetc" | "
 export type FailureStage = BuildFailureStage | "runtime" | "manual";
 export type AutomaticFailureKind = "build" | "runtime";
 
-export const assetcInputCauses = ["INVALID_PNG_DIMENSIONS", "UNSUPPORTED_WAV_BIT_DEPTH", "ASSET_BUDGET"] as const;
+export const assetcInputCauses = [
+  "INVALID_PNG_DIMENSIONS", "SPRITE_PALETTE_OVERFLOW", "UNSUPPORTED_WAV_BIT_DEPTH", "UNSUPPORTED_WAV_CHANNELS", "ASSET_BUDGET"
+] as const;
 export type AssetcInputCause = typeof assetcInputCauses[number];
 
 export const runtimeFailureCodes = [

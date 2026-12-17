@@ -60,15 +60,17 @@ class ReceiverTests(unittest.TestCase):
         self.assertEqual(self.request(length="9000")[0], 413)
         self.assertEqual(self.request(method="GET")[0], 405)
 
-    def test_groups_png_dimensions_and_wav_bit_depth_as_distinct_assetc_causes(self):
-        for cause in ("INVALID_PNG_DIMENSIONS", "UNSUPPORTED_WAV_BIT_DEPTH"):
+    def test_groups_assetc_input_causes_without_accepting_filenames(self):
+        causes = ("INVALID_PNG_DIMENSIONS", "SPRITE_PALETTE_OVERFLOW",
+                  "UNSUPPORTED_WAV_BIT_DEPTH", "UNSUPPORTED_WAV_CHANNELS")
+        for cause in causes:
             report = {**self.report, "id": str(uuid4()), "cause": cause}
             self.assertEqual(self.request(report={**report, "filename": "private.png"})[0], 400)
             self.assertEqual(self.request(report={**report, "stage": "build"})[0], 400)
             self.assertEqual(self.request(report=report)[0], 204)
         with sqlite3.connect(self.database) as db:
             rows = db.execute("SELECT cause, COUNT(*) FROM reports GROUP BY cause ORDER BY cause").fetchall()
-        self.assertEqual(rows, [("INVALID_PNG_DIMENSIONS", 1), ("UNSUPPORTED_WAV_BIT_DEPTH", 1)])
+        self.assertEqual(rows, [(cause, 1) for cause in causes])
 
     def test_accepts_runtime_reports_and_shows_only_escaped_manual_descriptions(self):
         auth = "Basic " + base64.b64encode(b"team:team-password").decode()
