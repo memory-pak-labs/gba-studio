@@ -1,35 +1,157 @@
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { createInterface } from "node:readline";
 import { expect, it } from "vitest";
 import { appendImportedAssetsToProject } from "../shared/filesWorkspace.js";
 import { buildProjectFromTemplate } from "../shared/projectTemplates.js";
-import { createRoomInProject } from "../shared/roomsWorkspace.js";
+import { createRoomInProject, updateRoomFieldsInProject } from "../shared/roomsWorkspace.js";
 import { prepareEngineProjectExport } from "./exportEngineProject.js";
 import { writeEngineSchemaExport } from "./engineProjectExport.js";
 import { ensureWebExportRomSource } from "./exportWebProject.js";
-import { makeFailureReport } from "./failureSharing.js";
+import { FailureSharing, makeFailureReport } from "./failureSharing.js";
+import type { FailureReport } from "../shared/failureSharing.js";
 import { encodeRgbaPng } from "./gifAnimationImport.js";
 import { AssetcInputError, exportFailureDetails } from "./assetcInputError.js";
 
-function legacyWav(): Buffer {
-  const bytes = Buffer.alloc(50);
+function legacyWav(channels = 1, bits = 24): Buffer {
+  const frameSize = channels * bits / 8;
+  const bytes = Buffer.alloc(44 + 2 * frameSize);
   bytes.write("RIFF", 0);
   bytes.writeUInt32LE(bytes.length - 8, 4);
   bytes.write("WAVEfmt ", 8);
   bytes.writeUInt32LE(16, 16);
   bytes.writeUInt16LE(1, 20);
-  bytes.writeUInt16LE(1, 22);
+  bytes.writeUInt16LE(channels, 22);
   bytes.writeUInt32LE(22050, 24);
-  bytes.writeUInt32LE(22050 * 3, 28);
-  bytes.writeUInt16LE(3, 32);
-  bytes.writeUInt16LE(24, 34);
+  bytes.writeUInt32LE(22050 * frameSize, 28);
+  bytes.writeUInt16LE(frameSize, 32);
+  bytes.writeUInt16LE(bits, 34);
   bytes.write("data", 36);
-  bytes.writeUInt32LE(6, 40);
+  bytes.writeUInt32LE(bytes.length - 44, 40);
   return bytes;
 }
 
+function opaqueSprite(colors: number): Buffer {
+  const pixels = new Uint8Array(16 * 32 * 4).fill(255);
+  for (let i = 0; i < pixels.length; i += 4) pixels[i] = ((i / 4) % colors) * 8;
+  return encodeRgbaPng(16, 32, pixels);
+}
+
+async function checkDelivery(root: string, report: FailureReport, message: string) {
+  const python = process.env.GBA_STUDIO_PYTHON || (process.platform === "win32" ? "python" : "python3");
+  const child = spawn(python, ["-B", "-u", "receive_once.py", join(root, "reports.sqlite")], {
+    cwd: resolve("../../tools/build-diagnostics"), stdio: ["ignore", "pipe", "inherit"], timeout: 20000
+  });
+  const closed = once(child, "close");
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  try {
+    const port = Number((await lines.next()).value);
+    expect(port).toBeGreaterThan(0);
+    const service = new FailureSharing(join(root, "prefs.json"), `http://127.0.0.1:${port}/v1/reports`, () => {});
+    await service.capture(report, undefined, message);
+    expect(await service.send(report.id)).toBe(true);
+    expect(JSON.parse((await lines.next()).value)).toEqual([
+      report.id, "assetc", report.cause, process.platform, process.arch, null
+    ]);
+    expect((await closed)[0]).toBe(0);
+  } finally {
+    if (child.exitCode === null) child.kill();
+    await closed;
+  }
+}
+
+function tiledBackground(count: number): Buffer {
+  const width = 256;
+  const height = count > 1024 ? 264 : 256;
+  const pixels = new Uint8Array(width * height * 4).fill(255);
+  for (let tile = 0; tile < width * height / 64; tile++) {
+    const origin = Math.floor(tile / 32) * 8 * width + (tile % 32) * 8;
+    // A single marked corner prevents flip deduplication. Interior pixels encode the tile number.
+    pixels[origin * 4] = 0;
+    for (let bit = 0; bit < 11; bit++) {
+      if ((tile % count) & (1 << bit)) {
+        pixels[(origin + (1 + Math.floor(bit / 6)) * width + 1 + bit % 6) * 4] = 0;
+      }
+    }
+  }
+  return encodeRgbaPng(width, height, pixels);
+}
+
+it("allows 895 background tiles, identifies 896 locally and never reuses a stale overflow", async () => {
+  const root = await mkdtemp(join(tmpdir(), "gbs-budget-"));
+  try {
+    const filename = "Fundo da estação.png";
+    const source = join(root, filename);
+    const destination = join(root, "Exportação");
+    const engine = resolve("../../packages/GBAStudioEngine");
+    const blank = createRoomInProject(buildProjectFromTemplate("empty", { name: "Teste" }), {
+      id: "room", name: "Sala", sceneType: "custom", width: 30, height: 20
+    });
+    const data = updateRoomFieldsInProject(appendImportedAssetsToProject(blank, [
+      { id: "asset", name: filename, relativePath: filename, kind: "Background", systemImage: "photo" }
+    ]), "room", { backgroundAssetName: filename });
+    const prepared = prepareEngineProjectExport(data, { enginePackPath: engine, enginePackVersion: "2.27.0" });
+    expect(prepared.error).toBeUndefined();
+    const run = () => writeEngineSchemaExport({
+      destination, prepared: prepared.generated!, projectPath: join(root, "Projeto.gba-project"),
+      assetcPath: join(engine, "tools/assetc/assetc.py"), cacheEnabled: true
+    });
+    const pack = async () => JSON.parse(await readFile(join(destination, "asset_pack_report.json"), "utf8"));
+    await writeFile(source, tiledBackground(895));
+    await run();
+    expect(await pack()).toMatchObject({ ok: true, allocations: [{ resources: { bg_tiles: 895 } }] });
+
+    await writeFile(source, tiledBackground(896));
+    const error = await run().catch((failure: unknown) => failure);
+    expect(await pack()).toMatchObject({ ok: false, overflow_report: [
+      { severity: "error", resource: "bg_tiles", requested: 896, largest_free_block: 895 }
+    ] });
+    expect(error).toBeInstanceOf(AssetcInputError);
+    const details = exportFailureDetails(error);
+    expect(details.error).toContain(filename);
+    expect(details.error).toMatch(/896 tiles.*895.*[Rr]eutilize.*8 × 8/);
+    expect(details.error).not.toContain(root);
+    const identity = { editor: "0.1.0-rc.13", platform: "win32", arch: "x64" };
+    expect(makeFailureReport("export", details, identity)).toEqual({
+      ...identity, id: expect.any(String), schema: 1, stage: "assetc", cause: "ASSET_BUDGET"
+    });
+
+    await writeFile(source, "invalid PNG");
+    const nextError = await run().catch((failure: unknown) => failure);
+    expect(makeFailureReport("export", exportFailureDetails(nextError), identity)?.cause).toBe("INVALID_IMAGE");
+    await writeFile(source, tiledBackground(895));
+    await run();
+    expect((await pack()).ok).toBe(true);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 const cases = [
+  {
+    filename: "Herói da estação.png",
+    kind: "Sprite",
+    bytes: () => opaqueSprite(16),
+    cause: "SPRITE_PALETTE_OVERFLOW",
+    reason: /4 bpp.*transparência.*15 cores visíveis/
+  },
+  {
+    filename: "Explosão tripla.wav",
+    kind: "SFX",
+    bytes: () => legacyWav(3, 16),
+    cause: "UNSUPPORTED_WAV_CHANNELS",
+    reason: /3 canais.*[Mm]ono.*estéreo/
+  },
+  {
+    filename: "Fundo panorâmico.png",
+    kind: "Background",
+    bytes: () => tiledBackground(1056),
+    cause: "ASSET_BUDGET",
+    reason: /1024 tiles.*[Rr]eutilize/
+  },
   {
     filename: "Fundo da estação.png",
     kind: "Background",
@@ -58,6 +180,9 @@ it.each(cases)("identifies $filename locally and shares only $cause", async ({ f
       id: "room", name: "Sala", sceneType: "custom", width: 30, height: 20
     });
     const data = appendImportedAssetsToProject(blank, [{ id: "asset", name: filename, relativePath, kind, systemImage: "photo" }]);
+    if (kind === "Sprite") {
+      data.actors = [{ id: "actor", name: "Ator", roomName: "Sala", x: 3, y: 5, spriteSheet: filename, animationName: "idle_down" }];
+    }
     const rooms = [data.rooms, data.scenas].flatMap(value => (
       Array.isArray(value) ? value as Record<string, unknown>[] : []
     ));
@@ -79,13 +204,24 @@ it.each(cases)("identifies $filename locally and shares only $cause", async ({ f
     expect(error).toBeInstanceOf(AssetcInputError);
     const failure = error as AssetcInputError;
     const report = makeFailureReport("export", exportFailureDetails(failure), {
-      editor: "0.1.0-rc.12", platform: "win32", arch: "x64"
+      editor: "0.1.0-rc.14", platform: process.platform, arch: process.arch
     });
     expect(report).toMatchObject({ stage: "assetc", cause });
     expect(JSON.stringify(report)).not.toContain(filename);
     expect(failure.message).toContain(filename);
     expect(failure.message).toMatch(reason);
     expect(failure.message).not.toContain(root);
+    if (cause === "SPRITE_PALETTE_OVERFLOW" || cause === "UNSUPPORTED_WAV_CHANNELS") {
+      await checkDelivery(root, report!, failure.message);
+      const validInputs = kind === "Sprite" ? [opaqueSprite(15)] : [legacyWav(1, 16), legacyWav(2, 16)];
+      for (const input of validInputs) {
+        await writeFile(source, input);
+        await writeEngineSchemaExport({
+          destination: join(root, "Exportação"), prepared: prepared.generated!,
+          assetcPath: join(engine, "tools/assetc/assetc.py"), projectPath
+        });
+      }
+    }
     await expect(ensureWebExportRomSource({
       data, romFileName: "teste.gba", projectPath, requireRom: true,
       buildRom: () => Promise.reject(failure)

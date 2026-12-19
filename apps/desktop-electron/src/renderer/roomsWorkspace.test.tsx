@@ -1,3 +1,4 @@
+import { createTerrain } from "../shared/terrainShapes.js";
 import { createBlankProjectWithScene } from "../testFixtures/blankProject.js";
 /** @vitest-environment happy-dom */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -2688,6 +2689,95 @@ describe("RoomsWorkspace React smoke", () => {
 
     await user.click(within(sceneFolder!).getByRole("button", { name: /Porta/ }));
     expect(handlers.onSetActiveRoom).toHaveBeenCalledWith("room-1", roomName);
+  });
+
+  it.each([
+    ["topdown", "BG2"],
+    ["topdown", "BG1"],
+    ["platformer", "BG2"],
+    ["platformer", "BG1"]
+  ])("pinta um retângulo de terreno e cancela com Esc em %s %s", async (sceneType, mapping) => {
+    const user = userEvent.setup();
+    const commit = vi.fn();
+    const scene = {
+      id: "cena_1",
+      name: "Jardim",
+      width: 30,
+      height: 20,
+      sceneType,
+      collisionTypes: ["solid", "slope_up_right", "damage", "ladder"],
+      backgroundAssetName: "map.png",
+      tilemapIndexBase: 1,
+      tilemap: Array(600).fill(0)
+    };
+    const project = {
+      ...createBlankProjectWithScene({ name: "Terrenos" }),
+      editorState: { activeTileLayerMapping: mapping },
+      scenas: [scene],
+      scena: scene,
+      assets: [
+        {
+          id: "map",
+          name: "map.png",
+          kind: "Tileset",
+          metadata: { source: "Assets/tiles/map.png", width: 32, height: 40 }
+        }
+      ],
+      advancedTools: { autotileSets: [createTerrain("grass", "Grama", "map.png", 4, 5, "quarters")] }
+    };
+    const workspace = (data: Parameters<typeof deriveRoomsWorkspacePresentation>[0]) => (
+      <RoomsWorkspace
+        presentation={deriveRoomsWorkspacePresentation(data)}
+        projectData={data}
+        projectPath="/tmp/terrenos.gba-project"
+        {...roomsWorkspaceHandlers()}
+        onTerrainChange={commit}
+      />
+    );
+    const { container, rerender } = render(workspace(project));
+    await focusScene(user, "Jardim");
+    await user.click(screen.getByRole("button", { name: "Pintura - Tiles" }));
+    const image = container.querySelector<HTMLImageElement>(".room-paint-tileset-preview img")!;
+    Object.defineProperties(image, { naturalWidth: { value: 32 }, naturalHeight: { value: 40 } });
+    fireEvent.load(image);
+    await user.click(screen.getByRole("button", { name: "Terrenos" }));
+    await user.click(container.querySelector<HTMLButtonElement>(".terrain-item > button")!);
+    await user.click(screen.getByRole("button", { name: "Retângulo" }));
+    const editor = container.querySelector(".room-focused-scene-editor-frame")!;
+    const probe = editor.querySelector<HTMLImageElement>(".room-stage-tileset-probe")!;
+    Object.defineProperties(probe, { naturalWidth: { value: 32 }, naturalHeight: { value: 40 } });
+    fireEvent.load(probe);
+    expect(editor.querySelector(".room-stage-preview-loading")).toBeNull();
+    const cells = container.querySelectorAll(".room-stage-cell");
+    fireEvent.pointerDown(cells[0]!, { button: 0, buttons: 1, pointerId: 27 });
+    fireEvent.pointerEnter(cells[63]!, { buttons: 1, pointerId: 27 });
+    expect(container.querySelectorAll(".terrain-patch")).toHaveLength(16);
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.pointerUp(cells[63]!, { buttons: 0, pointerId: 27 });
+    expect(commit).not.toHaveBeenCalled();
+    fireEvent.pointerDown(cells[0]!, { button: 0, buttons: 1, pointerId: 28 });
+    fireEvent.pointerEnter(cells[63]!, { buttons: 1, pointerId: 28 });
+    fireEvent.pointerUp(cells[63]!, { buttons: 0, pointerId: 28 });
+    expect(commit).toHaveBeenCalledTimes(1);
+    const painted = commit.mock.calls[0][0].scenas[0];
+    expect(Object.keys(painted.terrainCells)).toEqual([mapping]);
+    expect(Object.keys(painted.terrainCells[mapping])).toHaveLength(16);
+    expect(painted.collisionTypes).toEqual(scene.collisionTypes);
+    rerender(workspace(commit.mock.calls[0][0]));
+    expect(editor.querySelector(".room-stage-preview-loading")).toBeNull();
+    expect(editor.querySelector<HTMLElement>(".room-stage-cell-tile")?.style.backgroundImage).toBeTruthy();
+    expect(editor.querySelector('[data-tile-index="0"] [data-collision-type="solid"]')).toBeInTheDocument();
+    expect(editor.querySelector('[data-tile-index="1"] [data-collision-type="slope_up_right"]')).toBeInTheDocument();
+    expect(editor.querySelector('[data-tile-index="4"] [data-collision-overlay]')).toBeNull();
+    expect(container.querySelector(".room-paint-floating-toolbar")).toHaveTextContent("Retângulo");
+    await user.click(container.querySelector<HTMLButtonElement>('.terrain-tools [aria-label="Copiar"]')!);
+    fireEvent.pointerDown(cells[31]!, { button: 0, buttons: 1, pointerId: 29 });
+    fireEvent.pointerUp(cells[31]!, { buttons: 0, pointerId: 29 });
+    expect(container.querySelectorAll(".terrain-patch")).toHaveLength(4);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(container.querySelectorAll(".terrain-patch")).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "Tiles" }));
+    expect(container.querySelector(".room-paint-floating-toolbar")).toHaveTextContent("Fantasma");
   });
 
   it("dedica toda a lateral ao inspector de pintura", async () => {

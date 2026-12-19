@@ -4,6 +4,7 @@
 @import "./styles/workspace-common.css";
 @import "./styles/files.css";
 @import "./styles/rooms.css";
+@import "./styles/terrain.css";
 @import "./styles/sprites.css";
 @import "./styles/events.css";
 @import "./styles/audio.css";

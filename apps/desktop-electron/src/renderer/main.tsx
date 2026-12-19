@@ -3719,6 +3719,7 @@ function App(): React.ReactElement {
               onUpdateRoomFields={updateRoomFields}
               onUpdateRoomScaleProfile={updateRoomScaleProfile}
               onUpdateRoomBackgroundTilesetGrid={updateRoomBackgroundTilesetGrid}
+              onTerrainChange={commitProjectData}
               onApplyTileBrush={applyRoomTileBrush}
               onSetActiveTileLayerMapping={setActiveTileLayerMapping}
               onToggleCollisionCell={toggleRoomCollisionCell}

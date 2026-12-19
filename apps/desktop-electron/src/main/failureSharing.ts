@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { probableBuildCause } from "../shared/buildDiagnosticReport.js";
-import { assetcInputCauses, manualDescription, type AssetcInputCause, type AutomaticFailureKind, type BuildFailureStage, type FailureReport, type FailureStage } from "../shared/failureSharing.js";
+import { assetcInputCauses, exportBudgetCauses, type ExportBudgetCause, manualDescription, type AssetcInputCause, type AutomaticFailureKind, type BuildFailureStage, type FailureReport, type FailureStage } from "../shared/failureSharing.js";
 import type { EnginePackBuildResult } from "../shared/ipc.js";
 
 export function diagnosticEndpoint(value: string | undefined, packaged: boolean): string | null {
@@ -17,6 +17,7 @@ export function diagnosticEndpoint(value: string | undefined, packaged: boolean)
 export type FailureEvidence = Partial<Pick<EnginePackBuildResult, "ran" | "exitCode" | "stderr" | "stdout" | "error">> & {
   canceled?: boolean;
   assetcCause?: AssetcInputCause;
+  exportCause?: ExportBudgetCause;
 };
 export type AppIdentity = { editor: string; platform: string; arch: string };
 
@@ -26,6 +27,10 @@ export function makeFailureReport(stage: BuildFailureStage, evidence: FailureEvi
   const inputCause = assetcInputCauses.find(cause => cause === evidence.assetcCause);
   if (inputCause && (stage === "assetc" || stage === "export" || stage === "web-export")) {
     return createFailureReport("assetc", inputCause, identity);
+  }
+  const exportCause = exportBudgetCauses.find(cause => cause === evidence.exportCause);
+  if (exportCause && (stage === "export" || stage === "web-export")) {
+    return createFailureReport(stage, exportCause, identity);
   }
   const text = [evidence.stderr, evidence.error].filter(Boolean).join("\n");
   // execFile includes the failing invocation on its first line, including inside a Web export warning.

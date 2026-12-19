@@ -1,3 +1,4 @@
+import { resolveTerrainExport } from "../shared/terrainPaint.js";
 import { isLargeAffineSource, pagedAffineSceneIssue } from "../shared/affineScene.js";
 import { isSfxInstanceAudio, isSfxInstanceVerb, parseSfxInstanceCommand } from "../shared/sfxInstanceCommands.js";
 import { hasSceneRasterEffects, hasSceneScanlineControls, normalizeSceneRasterEffects, rgb555, sceneRasterEffectIssues } from "../shared/sceneRasterEffects.js";
@@ -140,7 +141,8 @@ import { battleRpgSceneConfigFromRuntime, cutsceneSceneConfigFromRuntime, dungeo
 import type { IsometricSceneConfig } from "../shared/sceneTypeProfiles.js";
 import { buildScenePreflightReport, type ScenePreflightReport } from "../shared/scenePreflight.js";
 import {
-  auditGbaHardwareBlockingErrors,
+  formatHardwareBlocker,
+  gbaHardwareBlockers,
   buildGbaHardwareContract,
   type GbaHardwareContract
 } from "../shared/gbaHardwareContract.js";
@@ -2434,6 +2436,7 @@ export interface PreparedEngineSchemaExport {
 }
 
 export interface PreparedEngineProjectExport {
+  exportCause?: import("../shared/failureSharing.js").ExportBudgetCause;
   generated?: PreparedEngineSchemaExport;
   error?: string;
 }
@@ -6257,7 +6260,7 @@ function buildTopdownRooms(
   actorSizePx: number,
   startMenuScriptIndex = -1
 ): EngineExportTopdownRoom[] {
-  const rooms = exportRoomsForKind(data, "topdown");
+  const rooms = exportRoomsForKind(data, "topdown").map(room => resolveTerrainExport(data,room));
   const events = projectArray(data, "events");
   const dialogues = projectArray(data, "dialogues");
   const audioItems = projectArray(data, "audioItems");
@@ -6790,7 +6793,7 @@ function buildPlatformerRooms(
   actorSizePx: number,
   startMenuScriptIndex = -1
 ): EngineExportPlatformerRoom[] {
-  const rooms = exportRoomsForKind(data, "platformer");
+  const rooms = exportRoomsForKind(data, "platformer").map(room => resolveTerrainExport(data, room));
   const events = projectArray(data, "events");
   const dialogues = projectArray(data, "dialogues");
   const audioItems = projectArray(data, "audioItems");
@@ -11666,17 +11669,25 @@ function prepareEngineProjectExportUncached(
     }
     const tilemapBlockingErrors = auditProjectTilemapBlockingErrors(data);
     if (tilemapBlockingErrors.length > 0) {
-      return { error: `Export bloqueado: ${tilemapBlockingErrors.join(" | ")}` };
+      return {
+        exportCause: "INVALID_TILE_INDEX",
+        error: `Export bloqueado: ${tilemapBlockingErrors.join(" | ")} Remapeie os tiles indicados para células válidas da imagem de origem.`
+      };
     }
 
-    const hardwareBlockingErrors = auditGbaHardwareBlockingErrors(data);
-    if (hardwareBlockingErrors.length > 0) {
-      return { error: `Export bloqueado: ${hardwareBlockingErrors.join(" | ")}` };
+    const blockers = gbaHardwareBlockers(data);
+    if (blockers.length > 0) {
+      const first = blockers[0];
+      if (first.code === "SCENE_EXCEEDS_GBA_BACKGROUND_MAP" || first.code === "PALETTE_BANK_LIMIT_EXCEEDED") {
+        const explanation = [first.message, first.resolution].filter(Boolean).join(" ");
+        return { exportCause: first.code, error: [explanation, ...blockers.slice(1).map(formatHardwareBlocker)].join(" | ") };
+      }
+      return { error: `Export bloqueado: ${blockers.map(formatHardwareBlocker).join(" | ")}` };
     }
 
     const spriteVramBlockingErrors = auditProjectSpriteVramBlockingErrors(data);
     if (spriteVramBlockingErrors.length > 0) {
-      return { error: `Export bloqueado: ${spriteVramBlockingErrors.join(" | ")}` };
+      return { exportCause: "SPRITE_VRAM_OVERFLOW", error: `Export bloqueado: ${spriteVramBlockingErrors.join(" | ")}` };
     }
 
     const audioErrors = projectArray(data, "audioItems").flatMap(audio => audioContractIssues(audio, data)

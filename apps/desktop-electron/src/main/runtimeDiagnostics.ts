@@ -1,4 +1,4 @@
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { runtimeFailureCodes, type FailureReport, type RuntimeFailureCode } from "../shared/failureSharing.js";
 import { createFailureReport, type AppIdentity } from "./failureSharing.js";
 
@@ -37,13 +37,17 @@ export class RuntimeDiagnostics {
           ? saved.pending.slice(-pendingLimit).flatMap((value: unknown) => this.readOccurrence(value) ?? [])
           : [];
         const interrupted = this.readOccurrence(saved.session);
-        if (interrupted?.report.cause === "SESSION_INTERRUPTED" && saved.knownFailure !== true) {
+        if (interrupted?.report.cause === "SESSION_INTERRUPTED" && saved.knownFailure !== true &&
+            !this.wasClosed(interrupted.report.id)) {
           this.pending.push(interrupted);
         }
       }
     } catch { /* A missing or unreadable record gives no evidence of an interruption. */ }
     this.session = this.occurrence("SESSION_INTERRUPTED");
-    this.save();
+    if (this.save()) {
+      // Only retire the receipt once the previous session is no longer on disk.
+      try { unlinkSync(this.file + ".closed"); } catch { /* Normally there is no receipt. */ }
+    }
   }
 
   record(cause: RendererFailureCode): void {
@@ -59,8 +63,19 @@ export class RuntimeDiagnostics {
   }
 
   finish(): void {
+    const id = this.session?.report.id;
     this.session = null;
-    this.save();
+    if (this.save() || !id) return;
+    // A locked journal must not turn a normal exit into a crash. Keep the pending
+    // reports intact and acknowledge only this session, never a later one.
+    try {
+      writeFileSync(this.file + ".closed", id, { mode: 0o600, flag: "wx" });
+    } catch { /* A previous receipt may still be needed if startup also failed to save. */ }
+  }
+
+  private wasClosed(id: string): boolean {
+    try { return readFileSync(this.file + ".closed", "utf8") === id; }
+    catch { return false; }
   }
 
   reports(): FailureReport[] { return this.pending.filter(item => this.fresh(item.recordedAt)).map(item => item.report); }
@@ -90,13 +105,14 @@ export class RuntimeDiagnostics {
     return { report: createFailureReport("runtime", report.cause, report, report.id), recordedAt: time };
   }
 
-  private save(): void {
+  private save(): boolean {
     this.pending = this.pending.filter(item => this.fresh(item.recordedAt)).slice(-pendingLimit);
     try {
       writeFileSync(this.file + ".tmp", JSON.stringify({
         schema: 1, session: this.session, pending: this.pending, knownFailure: this.knownFailure
       }), { mode: 0o600 });
       renameSync(this.file + ".tmp", this.file);
-    } catch { /* Reporting must not prevent the editor from starting, recovering, or closing. */ }
+      return true;
+    } catch { return false; }
   }
 }

@@ -305,30 +305,63 @@ bool platformer_actor_on_ground(const TileMap& map, const PlatformerActor& actor
     return false;
 }
 
+static int slope_floor_y(TileSlope slope, int x, int row) {
+    const int local = clamp_int(x % gba_tile_size, 0, gba_tile_size - 1);
+    return row * gba_tile_size + (slope == TileSlope::BlockBelowRising ? gba_tile_size - 1 - local : local);
+}
+
 bool platformer_slope_floor_y_at(const TileMap& map, int pixel_x, int tile_y, int* floor_y) {
-    if (floor_y == nullptr) {
-        return false;
-    }
-    const int tile_x = pixel_x / gbs::gba_tile_size;
-    const TileSlope slope = tile_slope_at(map, tile_x, tile_y);
-    const int local_x = clamp_int(pixel_x - tile_x * gbs::gba_tile_size, 0, gbs::gba_tile_size - 1);
-    int local_floor_y = 0;
-
-    switch (slope) {
-    case TileSlope::BlockBelowRising:
-        local_floor_y = gbs::gba_tile_size - 1 - local_x;
-        break;
-    case TileSlope::BlockBelowFalling:
-        local_floor_y = local_x;
-        break;
-    case TileSlope::None:
-    case TileSlope::BlockAboveRising:
-    case TileSlope::BlockAboveFalling:
-        return false;
-    }
-
-    *floor_y = tile_y * gbs::gba_tile_size + local_floor_y;
+    if (floor_y == nullptr) return false;
+    const TileSlope slope = tile_slope_at(map, pixel_x / gba_tile_size, tile_y);
+    if (slope != TileSlope::BlockBelowRising && slope != TileSlope::BlockBelowFalling) return false;
+    *floor_y = slope_floor_y(slope, pixel_x, tile_y);
     return true;
+}
+
+// Sample the uphill edge of the feet. A center probe reaches the lip too
+// late for a wide body. The bounds limit the search to this step's travel.
+static int uphill_floor_y(const TileMap& map, Rect rect, int low, int high) {
+    for (int row = low / gba_tile_size; row <= high / gba_tile_size; ++row) {
+        for (int side = 0; side < 2; ++side) {
+            const int x = side == 0 ? rect.right() - 1 : rect.x;
+            const auto slope = side == 0 ? TileSlope::BlockBelowRising : TileSlope::BlockBelowFalling;
+            if (tile_slope_at(map, x / gba_tile_size, row) != slope) continue;
+            const int floor = slope_floor_y(slope, x, row);
+            if (floor >= low && floor <= high) return floor;
+        }
+    }
+    return -1;
+}
+
+static bool walk_across_slopes(const TileMap& map, Rect& rect, int dx, bool& hit_wall) {
+    const int dir = sign_int(dx);
+    bool supported = uphill_floor_y(map, rect, rect.bottom(), rect.bottom()) >= 0;
+    for (int remaining = abs_int(dx); remaining > 0; --remaining) {
+        Rect next = rect;
+        next.x += dir;
+        const int bottom = rect.bottom();
+        const int floor = uphill_floor_y(map, next, bottom - 1, bottom + 1);
+        if (floor >= 0) {
+            next.y = floor - next.height;
+        } else if (supported && bottom % gba_tile_size == gba_tile_size - 1) {
+            // The last pixel at the low end is one above the flat floor.
+            Rect probe = next;
+            probe.y += 2;
+            if (rect_hits_platformer_vertical(map, probe, 1, bottom + 1, false)) ++next.y;
+        }
+        // A lower slope must not drag the trailing foot into a solid floor.
+        if (next.y > rect.y && rect_hits_platformer_vertical(map, next, 1, bottom, false)) {
+            next.y = rect.y;
+        }
+        if (rect_hits_platformer_horizontal(map, next, dir) ||
+            (next.y < rect.y && rect_hits_platformer_vertical(map, next, -1, bottom, false))) {
+            hit_wall = true;
+            break;
+        }
+        rect = next;
+        supported = floor == rect.bottom();
+    }
+    return supported;
 }
 
 bool snap_platformer_actor_to_slope_floor(const TileMap& map, PlatformerActor& actor, int max_snap_pixels) {
@@ -662,34 +695,48 @@ void update_platformer_actor(const TileMap& map, PlatformerActor& actor, InputSt
     Rect moved_rect = actor.bounds_pixels;
     bool hit = false;
     bool landed = false;
-    move_axis(
-        map,
-        moved_rect,
-        consume_subpixel_delta(actor.velocity_x256.x, actor.movement_remainder_x256.x),
-        true,
-        hit,
-        landed,
-        false,
-        actor.dashing && config.dash_through >= 3
-    );
+    const int dx = consume_subpixel_delta(actor.velocity_x256.x, actor.movement_remainder_x256.x);
+    bool on_slope = false;
+    const bool can_follow_slope = !actor.dashing && !actor.on_ladder &&
+        actor.drop_through_timer == 0 && actor.velocity_x256.y >= 0;
+    if (map.slopes && actor.on_ground && can_follow_slope) {
+        on_slope = walk_across_slopes(map, moved_rect, dx, hit);
+    } else {
+        move_axis(map, moved_rect, dx, true, hit, landed, false, actor.dashing && config.dash_through >= 3);
+    }
     if (hit) {
         actor.hit_wall = true;
         actor.velocity_x256.x = 0;
         actor.movement_remainder_x256.x = 0;
     }
 
-    hit = false;
-    landed = false;
-    move_axis(
-        map,
-        moved_rect,
-        consume_subpixel_delta(actor.velocity_x256.y, actor.movement_remainder_x256.y),
-        false,
-        hit,
-        landed,
-        actor.drop_through_timer > 0,
-        actor.dashing && config.dash_through >= 3
-    );
+    hit = on_slope;
+    landed = on_slope;
+    if (!on_slope) {
+        const int bottom = moved_rect.bottom();
+        move_axis(
+            map,
+            moved_rect,
+            consume_subpixel_delta(actor.velocity_x256.y, actor.movement_remainder_x256.y),
+            false,
+            hit,
+            landed,
+            actor.drop_through_timer > 0,
+            actor.dashing && config.dash_through >= 3
+        );
+        // Land on the same edge used when walking, including after a jump.
+        if (map.slopes && !actor.on_ground && can_follow_slope) {
+            const int floor = uphill_floor_y(map, moved_rect, bottom, moved_rect.bottom() + 1);
+            if (floor >= 0) {
+                Rect candidate = moved_rect;
+                candidate.y = floor - candidate.height;
+                if (!rect_hits_platformer_vertical(map, candidate, 1, bottom, false)) {
+                    moved_rect = candidate;
+                    landed = hit = true;
+                }
+            }
+        }
+    }
     // Subpixel gravity may produce no integer movement this frame. Contact
     // must not alternate between grounded and falling until a pixel accrues.
     // Probe support at the new horizontal position without moving the actor;
@@ -720,7 +767,8 @@ void update_platformer_actor(const TileMap& map, PlatformerActor& actor, InputSt
         // Adjacent diagonal slope cells can change their vertical handoff by
         // one tile between frames. The normal public snap budget remains 4px,
         // while the gameplay step accepts the full 8px GBA tile transition.
-        actor.on_ground = snap_platformer_actor_to_slope_floor(map, moved_actor, gbs::gba_tile_size);
+        actor.on_ground = can_follow_slope &&
+            snap_platformer_actor_to_slope_floor(map, moved_actor, gbs::gba_tile_size);
         moved_rect = moved_actor.bounds_pixels;
         actor.velocity_x256.y = moved_actor.velocity_x256.y;
         actor.movement_remainder_x256.y = moved_actor.movement_remainder_x256.y;

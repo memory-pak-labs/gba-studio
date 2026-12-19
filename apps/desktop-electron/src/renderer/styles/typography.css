@@ -1606,3 +1606,24 @@
 /* Context, validation and shared resource scope in the editor. */
 .dialogue-scope-notice, .project-problem-technical summary { font-size: var(--studio-font-size-xs); }
 .inspector-editing-scope, .audio-card-header em { font-size: var(--studio-font-size-2xs); }
+
+/* Terrain library and tileset editor. */
+.terrain-tabs button,
+.terrain-panel button,
+.terrain-dialog button,
+.terrain-dialog select,
+.terrain-dialog input:not([type="checkbox"]) {
+  font-weight: var(--studio-font-weight-medium);
+}
+
+.terrain-panel,
+.terrain-dialog p,
+.terrain-panel p,
+.terrain-dialog small,
+.terrain-panel small,
+.terrain-examples figure {
+  font-size: var(--studio-font-size-sm);
+}
+
+.terrain-dialog { font-size: var(--studio-font-size-md); }
+.terrain-dialog h2 { font-size: var(--studio-font-size-lg); }

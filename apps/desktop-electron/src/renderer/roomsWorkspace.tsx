@@ -1,3 +1,9 @@
+import {
+  applyTerrainStroke, copyTerrainRegion, supportsTerrainScene, terrainIssue,
+  terrainLibrary, terrainPatch, terrainRectangle, terrainRooms
+} from "../shared/terrainPaint";
+import { terrainToolLabel } from "./TerrainPanel";
+import type { TerrainBrush } from "../shared/terrainShapes";
 import { PagedAffinePreview } from "./PagedAffinePreview";
 import { roomEntityFieldValidation } from "../shared/roomEntityFieldValidation";
 import { useWorkspaceState, useWorkspaceRef, useWorkspaceChangeEffect } from "./workspaceSessionState";
@@ -357,7 +363,8 @@ interface RoomEntityPointerDrag {
 }
 
 interface RoomGridGesture {
-  kind: "brush" | "rectangle" | "trigger";
+  kind: "brush" | "rectangle" | "trigger" | "terrain";
+  terrain?: { brush: TerrainBrush; indexes: Set<number>; mapping: string };
   canvas: HTMLElement;
   pointerID: number;
   button: number;
@@ -380,6 +387,7 @@ function invokeHistoryAware<Result>(
 }
 
 interface RoomsWorkspaceProps {
+  onTerrainChange?(data: GBAProjectData): void;
   projectSceneListRequested?: boolean;
   onProjectSceneListOpened?(): void;
   getEventsPresentation?(): EventsWorkspacePresentation | null;
@@ -5639,6 +5647,8 @@ interface RoomTilemapEditorProps {
   selectedEntityTool: RoomEntityCanvasTool;
   canvasLayerLocks: Record<RoomCanvasLayerID, boolean>;
   canvasLayerVisibility: Record<RoomCanvasLayerID, boolean>;
+  terrainBrush?: TerrainBrush | null;
+  onTerrainChange?: RoomsWorkspaceProps["onTerrainChange"];
   onApplyTileBrush: RoomsWorkspaceProps["onApplyTileBrush"];
   onSetCollisionType: RoomsWorkspaceProps["onSetCollisionType"];
   onApplyCollisionFill: RoomsWorkspaceProps["onApplyCollisionFill"];
@@ -5721,6 +5731,7 @@ function RoomTilemapEditor({
   selectedEntityTool,
   canvasLayerLocks,
   canvasLayerVisibility,
+  terrainBrush, onTerrainChange,
   onApplyTileBrush,
   onSetCollisionType,
   onApplyCollisionFill,
@@ -5878,10 +5889,14 @@ function RoomTilemapEditor({
   const tacticalSurfacePages = tacticalSurfacePagesForRoom(room);
   const hasTacticalSurfacePreview = hasResolvableTacticalSurfacePage(tacticalSurfacePages, projectData, projectPath);
 
-  useEffect(() => {
-    setBackgroundPreviewError(false);
+  // Adding the first BG1 tile changes the list of layers, but the atlas image
+  // stays mounted. Only reset its measurements when the probe itself reloads.
+  useLayoutEffect(() => {
     setTilesetSize(null);
     setCompiledBackground(null);
+  }, [backgroundCompilationKey]);
+  useLayoutEffect(() => {
+    setBackgroundPreviewError(false);
   }, [backgroundCompilationKey, backgroundLayerURLs.map((layer) => layer.url).join("|")]);
 
   function beginCanvasHistoryGroup(): string {
@@ -5946,12 +5961,103 @@ function RoomTilemapEditor({
     setSelectedTileStamp(stamp);
   }
 
+  const terrainMode = selectedEditMode === "tiles" && !!terrainBrush;
+  const terrainSource =
+    terrainMode && projectData
+      ? terrainRooms(projectData).find((r, i) => (r.id ?? `room-${i + 1}`) === room.id)
+      : undefined;
+  const definition =
+    terrainMode && projectData ? terrainLibrary(projectData).find((t) => t.id === terrainBrush.id) : undefined;
+  const canPaintTerrain =
+    terrainMode &&
+    projectData &&
+    terrainSource &&
+    definition &&
+    onTerrainChange &&
+    (room.activeTileLayerMapping === "BG2" || room.activeTileLayerMapping === "BG1") &&
+    !readOnlyPreview &&
+    !canvasLayerLocks.background &&
+    canvasLayerVisibility.background &&
+    !terrainIssue(projectData, terrainSource, definition);
+  const [terrainSelection, setTerrainSelection] = useState<{
+    start: number;
+    end: number;
+    indexes: Set<number>;
+  } | null>(null);
+  useEffect(() => {
+    setTerrainSelection(null);
+  }, [terrainBrush, terrainMode, room.id, room.width, room.height, room.activeTileLayerMapping]);
+
+  function updateTerrainGesture(gesture: RoomGridGesture, last: number, cell: number): void {
+    if (!projectData || !terrainSource || !gesture.terrain) return;
+    const { brush, indexes } = gesture.terrain;
+    const selecting = brush.tool === "copy" || brush.tool === "move";
+    if (selecting || brush.tool === "rectangle") {
+      indexes.clear();
+      for (const i of terrainRectangle(room.width, gesture.start, cell).indexes) indexes.add(i);
+    } else {
+      const logicalWidth = room.width / 2;
+      const logical = (i: number) =>
+        Math.floor(i / (room.width * 2)) * logicalWidth + Math.floor((i % room.width) / 2);
+      for (const i of roomCellLineIndexes(logicalWidth, logical(last), logical(cell))) {
+        indexes.add(Math.floor(i / logicalWidth) * room.width * 2 + (i % logicalWidth) * 2);
+      }
+    }
+    const tiles = selecting
+      ? new Map([...indexes].map((i) => [i, 0]))
+      : terrainPatch(projectData, terrainSource, brush, indexes).tiles;
+    for (const [i, overlay] of gesture.preview) {
+      if (!tiles.has(i)) {
+        overlay?.remove();
+        gesture.preview.delete(i);
+      }
+    }
+    for (const [i, tile] of tiles) {
+      if (!gesture.cells[i]) continue;
+      const overlay = gesture.preview.get(i) ?? gesture.cells[i].appendChild(document.createElement("span"));
+      overlay.className = "terrain-patch" + (tile < 0 ? " erase" : "");
+      overlay.setAttribute("aria-hidden", "true");
+      overlay.style.cssText = "";
+      if (tile > 0) Object.assign(overlay.style, tileCellStyle(tile, 0.87));
+      gesture.preview.set(i, overlay);
+    }
+  }
+
+  function commitTerrain(brush: TerrainBrush, indexes: Set<number>, start: number, end: number) {
+    if (!canPaintTerrain || !projectData || !onTerrainChange) return;
+    if (brush.tool === "copy" || brush.tool === "move") {
+      if (!terrainSelection) {
+        setTerrainSelection({ start, end, indexes });
+        return;
+      }
+      const next = copyTerrainRegion(
+        projectData,
+        room.id,
+        terrainSelection.start,
+        terrainSelection.end,
+        start,
+        brush.tool === "move"
+      );
+      if (next !== projectData) {
+        onTerrainChange(next);
+        setTerrainSelection(null);
+      }
+      return;
+    }
+    const next = applyTerrainStroke(projectData, room.id, brush, indexes);
+    if (next !== projectData) onTerrainChange(next);
+  }
+
   function updateGridGesture(cellIndex: number): void {
     const gesture = gridGesture.current;
     if (!gesture) return;
 
     const { start, last, kind, collisionType, preview, cells } = gesture;
     gesture.last = cellIndex;
+    if (kind === "terrain") {
+      updateTerrainGesture(gesture,last,cellIndex);
+      return;
+    }
     if (kind === "trigger") {
       const rect = deriveTriggerPlacementFromCells(room.width, start, cellIndex);
       const overlay = preview.get(start) ?? gesture.canvas.appendChild(document.createElement("span"));
@@ -6001,7 +6107,10 @@ function RoomTilemapEditor({
     if (!commit) return;
     onSelectCanvasCell(room.id, gesture.start);
     const historyGroupID = canvasHistoryGroupID.current ?? undefined;
-    if (gesture.kind === "trigger") {
+    if (gesture.terrain) {
+      if (gesture.terrain.mapping !== room.activeTileLayerMapping) return;
+      commitTerrain(gesture.terrain.brush,gesture.terrain.indexes,gesture.start,gesture.last);
+    } else if (gesture.kind === "trigger") {
       const rect = deriveTriggerPlacementFromCells(room.width, gesture.start, gesture.last);
       const created = invokeHistoryAware(onCreateTrigger, [{ ...rect, roomID: room.id }], historyGroupID);
       if (created) setSelectedEntityKeys([`trigger:${created}`]);
@@ -6016,6 +6125,12 @@ function RoomTilemapEditor({
     const canvas = event.currentTarget.closest<HTMLElement>(".room-stage-card-canvas");
     if (!canvas) return;
     gridGesture.current = {
+      terrain: kind === "terrain" && terrainBrush
+        ? {
+            brush: event.button === 2 ? { ...terrainBrush, tool: "eraser" } : terrainBrush,
+            indexes: new Set(),
+            mapping: room.activeTileLayerMapping
+          } : undefined,
       kind, canvas, pointerID: event.pointerId, button: event.button, start: cellIndex, last: cellIndex,
       startClientX: event.clientX, startClientY: event.clientY,
       collisionType: event.button === 2 ? "free" : selectedCollisionType,
@@ -6028,14 +6143,16 @@ function RoomTilemapEditor({
 
   useEffect(() => {
     const gesture = gridGesture.current;
-    if (gesture && (gesture.kind === "trigger" ? !triggerPlacementActive || canvasLayerLocks.triggers
+    if (gesture && (gesture.kind === "terrain"
+      ? !canPaintTerrain || gesture.terrain?.mapping !== room.activeTileLayerMapping
+      : gesture.kind === "trigger" ? !triggerPlacementActive || canvasLayerLocks.triggers
       : selectedEditMode !== "collision" || canvasLayerLocks.collision)) {
       finishGridGesture(false);
       endCanvasHistoryGroup();
     }
     if (!connectionZonePlacementActive) resetConnectionZonePlacement();
     if (!cameraZonePlacementActive) resetCameraZonePlacement();
-  }, [cameraZonePlacementActive, canvasLayerLocks.collision, canvasLayerLocks.triggers,
+  }, [canPaintTerrain, room.activeTileLayerMapping, cameraZonePlacementActive, canvasLayerLocks.collision, canvasLayerLocks.triggers,
     connectionZonePlacementActive, selectedEditMode, triggerPlacementActive]);
 
   function resetConnectionZonePlacement(): void {
@@ -6342,6 +6459,11 @@ function RoomTilemapEditor({
       if (event.key !== "Escape") return;
       const target = event.target;
       if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (terrainSelection) {
+        setTerrainSelection(null);
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
       const hasActiveGesture = entityPointerDrag.current !== null
         || gridGesture.current !== null
         || connectionZonePlacementStart !== null
@@ -6360,7 +6482,7 @@ function RoomTilemapEditor({
 
     window.addEventListener("keydown", handleCanvasEscape, true);
     return () => window.removeEventListener("keydown", handleCanvasEscape, true);
-  }, [cameraZonePlacementStart, connectionZonePlacementStart]);
+  }, [cameraZonePlacementStart, connectionZonePlacementStart, terrainSelection]);
 
   function applyCanvasActions(
     cellIndex: number,
@@ -6400,6 +6522,18 @@ function RoomTilemapEditor({
 
   function handleGridPointerDown(event: React.PointerEvent<HTMLButtonElement>, cellIndex: number): void {
     if (sceneMapCardDragActiveRef.current || entityPointerDrag.current || gridGesture.current) return;
+    if (terrainMode) {
+      if (event.button === 2 && terrainSelection) {
+        event.preventDefault();
+        setTerrainSelection(null);
+        return;
+      }
+      if (!canPaintTerrain || (event.button !== 0 && event.button !== 2)) return;
+      event.preventDefault();
+      beginCanvasHistoryGroup();
+      beginGridGesture(event,cellIndex,"terrain");
+      return;
+    }
     const collisionErase = event.button === 2
       && selectedEditMode === "collision"
       && !canvasLayerLocks.collision;
@@ -6586,7 +6720,7 @@ function RoomTilemapEditor({
       return;
     }
 
-    if (event.buttons !== 1 || selectedEditMode === "collision") return;
+    if (terrainMode || event.buttons !== 1 || selectedEditMode === "collision") return;
     const previousCellIndex = lastPaintCellIndex.current ?? cellIndex;
     applyCanvasActions(cellIndex, previousCellIndex);
   }
@@ -6660,6 +6794,11 @@ function RoomTilemapEditor({
     event.preventDefault();
     event.stopPropagation();
     if (event.repeat) return;
+    if (terrainMode) {
+      const cells = terrainRectangle(room.width, index, index).indexes;
+      commitTerrain(terrainBrush, new Set(cells), index, index);
+      return;
+    }
     if (!isActiveRoom) onActivateRoom?.();
     onSelectCanvasCell(room.id, index);
     beginCanvasHistoryGroup();
@@ -6914,7 +7053,7 @@ function RoomTilemapEditor({
           endCanvasHistoryGroup();
         }}
         onContextMenu={(event) => {
-          if (selectedEditMode === "collision") event.preventDefault();
+          if (selectedEditMode === "collision" || terrainMode) event.preventDefault();
         }}
         role={showRacingPseudo3dCamera || showRacingTechnicalMap ? undefined : selectedToolPanelMode === "hud" && menuConfig?.textInput ? "group" : "grid"}
         aria-label={selectedToolPanelMode === "hud" && menuConfig?.textInput
@@ -7030,6 +7169,7 @@ function RoomTilemapEditor({
         {backgroundURL ? (
           <img
             alt={room.background ? ui("Tileset {0}", { 0: room.background }) : ui("Tileset da cena")}
+            key={backgroundCompilationKey}
             className="room-stage-tileset-probe"
             crossOrigin={isDesktopAssetURL(backgroundURL) ? "anonymous" : undefined}
             onLoad={(event) => {
@@ -7076,7 +7216,7 @@ function RoomTilemapEditor({
                 .filter(({ tileID: overlayTileID }) => overlayTileID > 0)
               : [];
             const ghostTileID = paintGhostTileID(index);
-            const showPaintGhost = selectedEditMode === "tiles"
+            const showPaintGhost = !terrainMode && selectedEditMode === "tiles"
               && ghostPreviewEnabled
               && selectedTool === "brush"
               && ghostTileID !== null
@@ -7154,6 +7294,7 @@ function RoomTilemapEditor({
                     }}
                   />
                 )) : null}
+                {terrainMode && terrainSelection?.indexes.has(index) && <span className="terrain-patch" aria-hidden="true" />}
                 {showPaintGhost ? (
                   <span
                     aria-hidden="true"
@@ -7422,6 +7563,7 @@ export function RoomsWorkspace({
   onCreateRoom,
   onSetActiveRoom,
   onUpdateRoomFields,
+  onTerrainChange,
   onApplyTileBrush,
   onSetActiveTileLayerMapping,
   onSetCollisionType,
@@ -7494,7 +7636,17 @@ export function RoomsWorkspace({
     tileIDs: [1],
     width: 1
   });
-  const [selectedTool, setSelectedTool] = useWorkspaceState<RoomTilePaintTool>("rooms.selectedTool", "brush");
+  const [terrainBrush, setTerrainBrush] = useState<TerrainBrush | null>(null);
+  useEffect(() => {
+    if (terrainBrush?.id && projectData && !terrainLibrary(projectData).some(t => t.id === terrainBrush.id)) {
+      setTerrainBrush({ id: "", tool: "brush", replace: false });
+    }
+  }, [projectData, terrainBrush]);
+  const [selectedTool, setManualTool] = useWorkspaceState<RoomTilePaintTool>("rooms.selectedTool", "brush");
+  function setSelectedTool(tool: RoomTilePaintTool) {
+    setTerrainBrush(null);
+    setManualTool(tool);
+  }
   const [ghostPreviewEnabled, setGhostPreviewEnabled] = useWorkspaceState("rooms.ghostPreviewEnabled", true);
   const [ghostOpacity, setGhostOpacity] = useWorkspaceState("rooms.ghostOpacity", 0.65);
   const [selectedEditMode, setSelectedEditMode] = useWorkspaceState<RoomCanvasEditMode>("rooms.selectedEditMode", "select");
@@ -9634,6 +9786,8 @@ export function RoomsWorkspace({
       onRacingMapViewChange={open=>setFocusViewMode(open?"map":"viewport")}
       menuPreviewScreenID={selectedSceneMenuScreen?.id}
       menuPreviewItemIndex={sceneMenuItemIndex}
+      terrainBrush={supportsTerrainScene(focusSceneRoom.sceneType) ? terrainBrush : null}
+      onTerrainChange={onTerrainChange}
       onApplyTileBrush={onApplyTileBrush}
       onCreateActor={onCreateActor}
       onCreateTrigger={onCreateTrigger}
@@ -10380,6 +10534,11 @@ export function RoomsWorkspace({
               {focusSceneRoom ? (
                 <>
                   <RoomEditorSecondaryToolbar
+                    terrainLabel={terrainBrush && supportsTerrainScene(focusSceneRoom.sceneType)
+                      ? terrainBrush.id
+                        ? ui("Terrenos") + " · " + ui(terrainToolLabel(terrainBrush.tool)) + " · 16 × 16"
+                        : ui("Escolha um terreno")
+                      : undefined}
                     canvasLayerLocks={canvasLayerLocks}
                     canvasLayerVisibility={canvasLayerVisibility}
                     collisionHoverPreviewEnabled={collisionHoverPreviewEnabled}
@@ -11015,6 +11174,20 @@ export function RoomsWorkspace({
                 )
               ) : inspectorContext.kind === "paint" ? (
                 <RoomPaintPaletteInspector
+                  key={inspectorRoom.id+"-"+inspectorRoom.backgroundSource}
+                  terrain={onTerrainChange && projectData && supportsTerrainScene(inspectorRoom.sceneType) ? {
+                    data: projectData,
+                    brush: terrainBrush,
+                    blocked: canvasLayerLocks.background || !canvasLayerVisibility.background,
+                    setBrush: setTerrainBrush,
+                    commit: onTerrainChange,
+                    openCopy: (id, name) => {
+                      setFocusedSceneEditorRoomID(id);
+                      setSelectedSceneMapRoomName(name);
+                      setSelectedEntityKeys([]);
+                      setSelectedConnectionIndex(null);
+                    }
+                  } : undefined}
                   backgroundAssets={presentation.options.backgroundAssets}
                   onImportTileset={onImportTileset}
                   onImportTiledMap={onImportTiledMap}

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, expect, it } from "vitest";
@@ -11,11 +11,48 @@ function fixture() {
   roots.push(root);
   let now = Date.UTC(2026, 11, 8);
   return {
+    file: join(root, "session.json"),
     advance: (days: number) => { now += days * 86_400_000; },
     open: (editor = "0.1.0-rc.8") => new RuntimeDiagnostics(join(root, "session.json"),
       { editor, platform: "win32", arch: "x64" }, () => now)
   };
 }
+
+it("does not report a clean exit when the journal cannot be replaced, preserving an earlier freeze", () => {
+  const { file, open } = fixture();
+  const first = open();
+  first.start();
+  first.record("WINDOW_UNRESPONSIVE");
+  first.healthy();
+  const [freeze] = first.reports();
+  mkdirSync(file + ".tmp");
+  first.finish();
+  first.finish(); // session-end followed by will-quit
+  rmSync(file + ".tmp", { recursive: true });
+
+  const next = open();
+  next.start();
+  expect(next.reports()).toEqual([freeze]);
+  expect(existsSync(file + ".closed")).toBe(false);
+  next.acknowledge(freeze.id);
+  const afterCrash = open();
+  afterCrash.start();
+  expect(afterCrash.reports().map(r => r.cause)).toEqual(["SESSION_INTERRUPTED"]);
+});
+
+it("ignores an old clean exit receipt when a later session really was interrupted", () => {
+  const { file, open } = fixture();
+  const previous = open();
+  previous.start();
+  const id = JSON.parse(readFileSync(file, "utf8")).session.report.id;
+  previous.finish();
+  open().start();
+  writeFileSync(file + ".closed", id);
+  const next = open();
+  next.start();
+  expect(next.reports().map(r => r.cause)).toEqual(["SESSION_INTERRUPTED"]);
+  expect(existsSync(file + ".closed")).toBe(false);
+});
 
 it("recovers a session interrupted without a known cause and preserves the original version", () => {
   const { open } = fixture();

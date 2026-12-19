@@ -91,6 +91,25 @@ describe("WorkspaceAdvancedTools", () => {
     expect(screen.queryByRole("heading", { name: "Partículas" })).not.toBeInTheDocument();
   });
 
+  it("projeta a amostra de quatro colunas na largura da cena ativa", () => {
+    const room = (id: string) => ({ id, name: id, sceneType: "topdown", width: 30, height: 20, tilemap: Array(600).fill(0) });
+    const projectData = {
+      scenas: [room("start"), room("end")], scena: room("end"),
+      advancedTools: { autotileSets: [{ id: "a", name: "Trilha", baseTile: 16, topology: "four-neighbor" }] }
+    };
+    const onChange = vi.fn();
+    render(<StudioI18nProvider>
+      <WorkspaceAdvancedTools onChangeProjectData={onChange} onEnableTool={vi.fn()}
+        presentation={deriveAdvancedToolsPresentation(projectData)} projectData={projectData}
+        surface="Editor" toolIDs={["autotile"]} />
+    </StudioI18nProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar na cena ativa" }));
+    const [first, second] = onChange.mock.calls[0][0].scenas;
+    expect(first.tilemap[31]).toBe(0);
+    expect(second.tilemap[31]).toBe(31);
+    expect(second.tilemap[5]).toBe(0);
+  });
+
   it("monta os recursos no contexto local sem criar o painel global", () => {
     const projectData = {
       rooms: [{ id: "start", name: "start", width: 2, height: 2, tilemap: [0, 0, 0, 0] }],
