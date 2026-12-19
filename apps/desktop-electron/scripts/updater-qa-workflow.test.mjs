@@ -59,3 +59,16 @@ describe('installed updater QA workflow', () => {
     expect(publication.jobs.publish.steps.at(-1).run).toContain('publish_release.py publish');
   });
 });
+
+it('keeps the Windows export report smoke opt-in and separate from installer jobs', () => {
+  const qa = workflow.jobs['export-diagnostics-qa'];
+  expect(workflow.on.workflow_dispatch.inputs.export_qa_url.default).toBe('');
+  expect(qa.if).toContain("inputs.export_qa_url != ''");
+  expect(qa['runs-on']).toBe('windows-2022');
+  expect(qa.steps.at(-1).run).toContain('smoke-export-diagnostics.mjs --send-fixtures');
+  for (const job of ['engine-pack', 'installed-updater-qa', 'published-updater-qa']) {
+    expect(workflow.jobs[job].if).toContain("inputs.export_qa_url == ''");
+  }
+  expect(workflow.jobs.desktop.needs).toBe('engine-pack');
+  expect(workflow.concurrency.group).toContain('inputs.export_qa_url');
+});
