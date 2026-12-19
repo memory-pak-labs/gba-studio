@@ -159,8 +159,11 @@ export function registerFailureSharing(editorWindow: () => BrowserWindow | undef
       function record(evidence: FailureEvidence) {
         if (!fromEditor(event) || (inScope && !inScope(...args))) return;
         const report = makeFailureReport(stage, evidence, identity());
-        const localMessage = report?.stage === "assetc" && report.cause === evidence.assetcCause ? evidence.error : undefined;
-        if (report) void current().capture(report, undefined, localMessage).catch(() => { /* Keep the original build outcome. */ });
+        if (!report) return;
+        const hasLocalDetail = report.stage === "assetc" && report.cause === evidence.assetcCause ||
+          (report.stage === "export" || report.stage === "web-export") && report.cause === evidence.exportCause;
+        void current().capture(report, undefined, hasLocalDetail ? evidence.error : undefined)
+          .catch(() => { /* Keep the original build outcome. */ });
       }
       let result: Result;
       try {

@@ -2,6 +2,11 @@ export type BuildFailureStage = "build" | "export" | "web-export" | "assetc" | "
 export type FailureStage = BuildFailureStage | "runtime" | "manual";
 export type AutomaticFailureKind = "build" | "runtime";
 
+export const exportBudgetCauses = [
+  "SCENE_EXCEEDS_GBA_BACKGROUND_MAP", "INVALID_TILE_INDEX", "PALETTE_BANK_LIMIT_EXCEEDED", "SPRITE_VRAM_OVERFLOW"
+] as const;
+export type ExportBudgetCause = typeof exportBudgetCauses[number];
+
 export const assetcInputCauses = [
   "INVALID_PNG_DIMENSIONS", "SPRITE_PALETTE_OVERFLOW", "UNSUPPORTED_WAV_BIT_DEPTH", "UNSUPPORTED_WAV_CHANNELS", "ASSET_BUDGET"
 ] as const;

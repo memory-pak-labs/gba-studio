@@ -18,6 +18,7 @@ export interface BuildProjectRomArtifactOptions {
 }
 
 export interface BuildProjectRomArtifactResult {
+  exportCause?: import("../shared/failureSharing.js").ExportBudgetCause;
   romPath: string | null;
   memoryReportPath?: string | null;
   romOccupancyPath?: string | null;
@@ -46,7 +47,7 @@ export async function buildProjectRomArtifact(
     pluginRegistry: options.destinationRoot ? await loadProjectPlugins(options.projectPath) : undefined
   });
   if (!prepared.generated) {
-    return { romPath: null, error: prepared.error ?? "Falha ao preparar exportacao Engine Pack." };
+    return { romPath: null, error: prepared.error ?? "Falha ao preparar exportacao Engine Pack.", exportCause: prepared.exportCause };
   }
 
   const destination = join(options.destinationRoot ?? resolveRomExportRoot(options.projectPath, options.data), prepared.generated.target);

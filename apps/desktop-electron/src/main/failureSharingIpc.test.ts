@@ -122,3 +122,14 @@ it("detects a frozen foreground renderer without a Chromium event and offers the
   expect(editor.send).toHaveBeenCalledOnce();
   expect(editor.send.mock.calls[0][1].report).toMatchObject({cause: "WINDOW_UNRESPONSIVE"});
 });
+
+it("shows the blocked scene locally and sends only a typed export code", async () => {
+  const {observe} = register();
+  host.handlers.get(ipcChannels.failureReady)!(event);
+  const blocked = { error: "Cena particular excede o mapa.", exportCause: "SCENE_EXCEEDS_GBA_BACKGROUND_MAP" } as const;
+  await observe("export", async () => blocked)(event);
+  const offer = editor.send.mock.calls[0][1];
+  expect(offer.localMessage).toBe(blocked.error);
+  expect(offer.report).toMatchObject({ stage: "export", cause: blocked.exportCause });
+  expect(JSON.stringify(offer.report)).not.toContain("particular");
+});

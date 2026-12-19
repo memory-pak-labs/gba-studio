@@ -1,5 +1,5 @@
 import { registerFailureSharing } from "./failureSharingIpc.js";
-import { exportFailureDetails } from "./assetcInputError.js";
+import { ExportBudgetError, exportFailureDetails } from "./assetcInputError.js";
 import { AudioPreviewSession } from "./engineAudioPreview.js";
 import type { PrepareAudioPreviewRequest } from "../shared/audioPreview.js";
 import type { OpenDialogOptions, SaveDialogOptions } from "electron";
@@ -917,7 +917,7 @@ ipcMain.handle(ipcChannels.exportEngineProject, observeFailure("export", async (
     developmentStartScene: request.developmentStartScene
   });
   if (!prepared.generated) {
-    return { canceled: false, error: prepared.error ?? "Falha ao preparar exportacao Engine Pack." };
+    return { canceled: false, error: prepared.error ?? "Falha ao preparar exportacao Engine Pack.", exportCause: prepared.exportCause };
   }
 
   const generated = prepared.generated;
@@ -1002,6 +1002,7 @@ ipcMain.handle(ipcChannels.exportWebProject, observeFailure("web-export", async 
               projectPath: request.projectPath as string
             });
             if (built.error) {
+              if (built.exportCause) throw new ExportBudgetError(built.error, built.exportCause);
               throw new Error(built.error);
             }
             return built.romPath;
