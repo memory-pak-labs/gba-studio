@@ -1,3 +1,4 @@
+import { detachManualTiles, resizeTerrains, supportsTerrainScene } from "../terrainPaint.js";
 import { gameplayScaleType, scaleSceneType } from "../gameplayScaleProfiles.js";
 import { normalizeRoomScaleProfile, scaleProfilesForSceneType, type RoomScaleProfileID } from "../roomScaleProfiles.js";
 import { mapAuthoredEventCommands } from "../authoredEventCommands.js";
@@ -3500,6 +3501,7 @@ function syncActiveRoomCollision(data: GBAProjectData, sourceRoom: Record<string
 
 function syncActiveRoomTilemap(data: GBAProjectData, sourceRoom: Record<string, unknown>, sourceIndex: number): void {
   if (roomMatchesKnownRoom(data.scena, sourceRoom, sourceIndex)) {
+    if (sourceRoom.terrainCells) data.scena.terrainCells = cloneProjectData(sourceRoom.terrainCells);
     data.scena.tilemap = cloneProjectData(sourceRoom.tilemap);
     if (sourceRoom.gbStudioUseBackgroundLayout !== undefined) data.scena.gbStudioUseBackgroundLayout = sourceRoom.gbStudioUseBackgroundLayout;
     if (sourceRoom.tilemapIndexBase !== undefined) data.scena.tilemapIndexBase = sourceRoom.tilemapIndexBase;
@@ -3540,7 +3542,8 @@ function applyLayeredTileEdit(
     width
   });
   room.tileLayers = result.layers;
-  room.tilemap = result.exportTilemap;
+  if (room.terrainCells) detachManualTiles(data, room, layers, result.layers, mapping, options.cellIndex);
+  room.tilemap = room.terrainCells ? composeSceneTilemap(result.layers, width, height) : result.exportTilemap;
   useEditableBlankBackground(data, room);
   return true;
 }
@@ -4120,6 +4123,32 @@ export function duplicateRoomInProject(data: GBAProjectData, options: DuplicateR
   return next;
 }
 
+export function createEditableTerrainCopy(data:GBAProjectData, sourceRoomID:string, columns:number, rows:number):GBAProjectData {
+  const rooms = projectRooms(data);
+  const source = rooms.find((r,i)=>roomID(r,i)===sourceRoomID);
+  if (!source || !supportsTerrainScene(source.sceneType) || !source.gbStudioUseBackgroundLayout ||
+      !Number.isSafeInteger(columns) || !Number.isSafeInteger(rows) || columns<1 || rows<1) return data;
+  const width = Number(source.width), height = Number(source.height);
+  const newRoomID = crypto.randomUUID();
+  const base = String(source.name)+"_tiles";
+  let newName = base;
+  for (let n=2; rooms.some(r=>String(r.name).toLowerCase()===newName.toLowerCase()); n++) newName=base+"_"+n;
+  const next = duplicateRoomInProject(data,{sourceRoomID,newRoomID,newName});
+  if (next===data) return data;
+  const room = projectRooms(next).find(r=>r.id===newRoomID)!;
+  const layers = ensureRoomSceneTileLayers(room,String(room.sceneType));
+  const bg = layers.find(l=>l.mapping==="BG2")!;
+  const fits = width === columns && height === rows;
+  bg.tilemap = Array.from({length: width*height},(_,i)=>fits ? i+1 : -1);
+  bg.tileSourceAssetNames = bg.tilemap.map(tile=>tile>0 ? String(room.backgroundAssetName) : "");
+  room.tilemap = composeSceneTilemap(layers,width,height);
+  delete room.terrainCells;
+  room.tilemapIndexBase = 1;
+  room.gbStudioUseBackgroundLayout = false;
+  next.scena = cloneProjectData(room);
+  return next;
+}
+
 export function setActiveRoomInProject(data: GBAProjectData, roomIDToOpen: string): GBAProjectData {
   const next = cloneProjectData(data);
   const rooms = projectRooms(next);
@@ -4152,7 +4181,10 @@ export function updateRoomFieldsInProject(data: GBAProjectData, roomIDToUpdate: 
   const followsDefaultBackground = previousDefaultBackground !== "" && room.backgroundAssetName === previousDefaultBackground;
   const previousRacingPresentation = isRecord(room.runtime) && isRecord(room.runtime.config) ? room.runtime.config.presentation : undefined;
   const previousScaleType = scaleSceneType(stringField(previousSceneType, "topdown"), room.runtime);
+  const oldWidth = positiveInteger(room.width, 30);
   applyRoomFields(room, fields, usesBlankPlayerDefaults(next));
+  if (room.terrainCells && (fields.width !== undefined || fields.height !== undefined)) resizeTerrains(next,room,oldWidth);
+  if (room.terrainCells && (room.backgroundAssetName !== projectRooms(data)[roomIndex]?.backgroundAssetName || room.sceneType !== previousSceneType)) delete room.terrainCells;
   const scaleTypeChanged = previousScaleType !== scaleSceneType(stringField(room.sceneType, "topdown"), room.runtime);
   if (scaleTypeChanged) delete room.scaleProfileId;
   if (usesBlankPlayerDefaults(next) && previousSceneType !== "battleRpg" && room.sceneType === "battleRpg") {
@@ -4210,6 +4242,10 @@ export function updateRoomFieldsInProject(data: GBAProjectData, roomIDToUpdate: 
   }
   setProjectRooms(next, rooms);
   syncActiveRoomFields(next, room, roomIndex, fields);
+  if (projectRooms(data)[roomIndex]?.terrainCells && roomMatchesKnownRoom(next.scena,room,roomIndex)) {
+    if (!room.terrainCells) delete next.scena.terrainCells;
+    syncActiveRoomTilemap(next,room,roomIndex);
+  }
   if (scaleTypeChanged && roomMatchesKnownRoom(next.scena, room, roomIndex)) delete next.scena.scaleProfileId;
   if (changesDefaultHud && roomMatchesKnownRoom(next.scena, room, roomIndex)) {
     if (room.hudPresetId === undefined) delete next.scena.hudPresetId;

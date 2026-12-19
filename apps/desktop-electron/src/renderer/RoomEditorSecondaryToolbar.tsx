@@ -31,6 +31,7 @@ const isometricOverlayLayers: Array<[RoomCanvasLayerID, string, LucideIcon]> = [
 ];
 
 export interface RoomEditorSecondaryToolbarProps {
+  terrainLabel?: string;
   canvasLayerLocks: Record<RoomCanvasLayerID, boolean>;
   canvasLayerVisibility: Record<RoomCanvasLayerID, boolean>;
   collisionHoverPreviewEnabled: boolean;
@@ -63,6 +64,7 @@ export interface RoomEditorSecondaryToolbarProps {
 }
 
 export function RoomEditorSecondaryToolbar({
+  terrainLabel,
   collisionHoverPreviewEnabled,
   ghostOpacity,
   ghostPreviewEnabled,
@@ -105,6 +107,7 @@ export function RoomEditorSecondaryToolbar({
           </strong>
           {selectedToolPanelMode === "paint" ? (
             <RoomPaintFloatingToolbar
+              terrainLabel={terrainLabel}
               ghostOpacity={ghostOpacity}
               ghostPreviewEnabled={ghostPreviewEnabled}
               layout="docked"

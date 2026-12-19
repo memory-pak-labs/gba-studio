@@ -228,35 +228,7 @@ export function saveInputReplayInProject(data: GBAProjectData, replay: InputRepl
   return next;
 }
 
-export function applyAutotileTerrainInProject(
-  data: GBAProjectData,
-  roomID: string,
-  selectedCellIndexes: readonly number[],
-  baseTile: number
-): GBAProjectData {
-  const next = clone(data);
-  const collectionKey = Array.isArray(next.rooms) ? "rooms" : "scenas";
-  const rooms = Array.isArray(next[collectionKey]) ? next[collectionKey] as unknown[] : [];
-  const room = rooms.find((entry) => isRecord(entry) && (entry.id === roomID || entry.name === roomID));
-  if (!isRecord(room)) return data;
-  const width = typeof room.width === "number" && room.width > 0 ? Math.floor(room.width) : 0;
-  const height = typeof room.height === "number" && room.height > 0 ? Math.floor(room.height) : 0;
-  if (width === 0 || height === 0 || !Array.isArray(room.tilemap)) return data;
-  const selected = new Set(selectedCellIndexes.filter((index) => Number.isInteger(index) && index >= 0 && index < width * height));
-  const tilemap = [...room.tilemap] as number[];
-  for (const index of selected) {
-    const x = index % width;
-    const y = Math.floor(index / width);
-    let mask = 0;
-    if (y > 0 && selected.has(index - width)) mask |= 1;
-    if (x < width - 1 && selected.has(index + 1)) mask |= 2;
-    if (y < height - 1 && selected.has(index + width)) mask |= 4;
-    if (x > 0 && selected.has(index - 1)) mask |= 8;
-    tilemap[index] = baseTile + mask;
-  }
-  room.tilemap = tilemap;
-  return next;
-}
+export { paintFourNeighbors as applyAutotileTerrainInProject } from "./terrainPaint.js";
 
 export type GameplayComponentID =
   | "dialogue"

@@ -15,6 +15,7 @@ type RoomImageSize = {
 };
 
 export interface RoomPaintFloatingToolbarProps {
+  terrainLabel?: string;
   ghostOpacity: number;
   ghostPreviewEnabled: boolean;
   layout?: "docked" | "floating";
@@ -49,6 +50,7 @@ function selectedTilePreviewStyle(
 }
 
 export function RoomPaintFloatingToolbar({
+  terrainLabel,
   ghostOpacity,
   ghostPreviewEnabled,
   layout = "floating",
@@ -112,17 +114,19 @@ export function RoomPaintFloatingToolbar({
       aria-label={ui("Barra de pintura")}
     >
       <div className="room-paint-floating-toolbar-row">
-        <div className="room-paint-floating-toolbar-preview" title={ui("Tile {0}", { 0: selectedTileID })}>
-          {backgroundURL && selectedRegion && tilesetSize ? (
-            <span
-              aria-hidden="true"
-              className="room-paint-floating-toolbar-tile"
-              style={selectedTilePreviewStyle(backgroundURL, selectedRegion, tilesetSize)}
-            />
-          ) : (
-            <span className="room-paint-floating-toolbar-tile empty"># {selectedTileID}</span>
+        {!terrainLabel && (
+          <div className="room-paint-floating-toolbar-preview" title={ui("Tile {0}", { 0: selectedTileID })}>
+            {backgroundURL && selectedRegion && tilesetSize ? (
+              <span
+                aria-hidden="true"
+                className="room-paint-floating-toolbar-tile"
+                style={selectedTilePreviewStyle(backgroundURL, selectedRegion, tilesetSize)}
+              />
+            ) : (
+              <span className="room-paint-floating-toolbar-tile empty"># {selectedTileID}</span>
           )}
-        </div>
+          </div>
+        )}
 
         <label className="room-paint-floating-control">
           <span>{ui("Camada")}</span>
@@ -139,40 +143,42 @@ export function RoomPaintFloatingToolbar({
           </select>
         </label>
 
-        <label className="room-paint-floating-control">
-          <span>{ui("Modo")}</span>
-          <select
-            onChange={(event) => setSelectedTool(event.currentTarget.value as RoomTilePaintTool)}
-            value={selectedTool}
-          >
-            <option value="brush">{ui("Pincel")}</option>
-            <option value="eraser">{ui("Borracha")}</option>
-            <option value="fill">{ui("Preencher")}</option>
-          </select>
-        </label>
+        {terrainLabel ? <strong>{terrainLabel}</strong> : <>
+          <label className="room-paint-floating-control">
+            <span>{ui("Modo")}</span>
+            <select
+              onChange={(event) => setSelectedTool(event.currentTarget.value as RoomTilePaintTool)}
+              value={selectedTool}
+            >
+              <option value="brush">{ui("Pincel")}</option>
+              <option value="eraser">{ui("Borracha")}</option>
+              <option value="fill">{ui("Preencher")}</option>
+            </select>
+          </label>
 
-        <label className="room-paint-floating-ghost">
-          <input
-            checked={ghostPreviewEnabled}
-            onChange={(event) => setGhostPreviewEnabled(event.currentTarget.checked)}
-            type="checkbox"
-          />
-          <span>{ui("Fantasma")}</span>
-        </label>
+          <label className="room-paint-floating-ghost">
+            <input
+              checked={ghostPreviewEnabled}
+              onChange={(event) => setGhostPreviewEnabled(event.currentTarget.checked)}
+              type="checkbox"
+            />
+            <span>{ui("Fantasma")}</span>
+          </label>
 
-        <label className="room-paint-floating-opacity" title={ui("Opacidade do preview fantasma · mínimo 0% · máximo 100% · passo 5%")}>
-          <span>{ui("Opac. ")}{Math.round(ghostOpacity * 100)}%</span>
-          <input
-            aria-label={ui("Opacidade do preview fantasma")}
-            disabled={!ghostPreviewEnabled}
-            max={1}
-            min={0}
-            onChange={(event) => setGhostOpacity(event.currentTarget.valueAsNumber)}
-            step={0.05}
-            type="range"
-            value={ghostOpacity}
-          />
-        </label>
+          <label className="room-paint-floating-opacity" title={ui("Opacidade do preview fantasma · mínimo 0% · máximo 100% · passo 5%")}>
+            <span>{ui("Opac. ")}{Math.round(ghostOpacity * 100)}%</span>
+            <input
+              aria-label={ui("Opacidade do preview fantasma")}
+              disabled={!ghostPreviewEnabled}
+              max={1}
+              min={0}
+              onChange={(event) => setGhostOpacity(event.currentTarget.valueAsNumber)}
+              step={0.05}
+              type="range"
+              value={ghostOpacity}
+            />
+          </label>
+        </>}
       </div>
     </div>
   );

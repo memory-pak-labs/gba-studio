@@ -1,3 +1,4 @@
+import { resolveTerrainExport } from "../shared/terrainPaint.js";
 import { isLargeAffineSource, pagedAffineSceneIssue } from "../shared/affineScene.js";
 import { isSfxInstanceAudio, isSfxInstanceVerb, parseSfxInstanceCommand } from "../shared/sfxInstanceCommands.js";
 import { hasSceneRasterEffects, hasSceneScanlineControls, normalizeSceneRasterEffects, rgb555, sceneRasterEffectIssues } from "../shared/sceneRasterEffects.js";
@@ -6259,7 +6260,7 @@ function buildTopdownRooms(
   actorSizePx: number,
   startMenuScriptIndex = -1
 ): EngineExportTopdownRoom[] {
-  const rooms = exportRoomsForKind(data, "topdown");
+  const rooms = exportRoomsForKind(data, "topdown").map(room => resolveTerrainExport(data,room));
   const events = projectArray(data, "events");
   const dialogues = projectArray(data, "dialogues");
   const audioItems = projectArray(data, "audioItems");
@@ -6792,7 +6793,7 @@ function buildPlatformerRooms(
   actorSizePx: number,
   startMenuScriptIndex = -1
 ): EngineExportPlatformerRoom[] {
-  const rooms = exportRoomsForKind(data, "platformer");
+  const rooms = exportRoomsForKind(data, "platformer").map(room => resolveTerrainExport(data, room));
   const events = projectArray(data, "events");
   const dialogues = projectArray(data, "dialogues");
   const audioItems = projectArray(data, "audioItems");
