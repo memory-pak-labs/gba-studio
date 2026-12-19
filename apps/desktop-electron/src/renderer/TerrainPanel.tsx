@@ -380,8 +380,8 @@ export function TerrainPanel({
   const [editing, setEditing] = useState<Terrain | null>(null);
   const roomData = terrainRooms(data).find((r, i) => (r.id ?? `room-${i + 1}`) === room.id);
   if (!brush || !roomData) return null;
-  if (room.activeTileLayerMapping !== "BG2")
-    return <p role="status">{ui("Selecione BG2 para pintar terrenos.")}</p>;
+  if (room.activeTileLayerMapping !== "BG2" && room.activeTileLayerMapping !== "BG1")
+    return <p role="status">{ui("Selecione BG2 ou BG1 para pintar terrenos.")}</p>;
   if (!room.background || !url || !size)
     return <p role="status">{ui("Selecione ou importe um tileset PNG acima.")}</p>;
   if (size.width % 8 || size.height % 8)
@@ -419,7 +419,7 @@ export function TerrainPanel({
   return (
     <div className="terrain-panel">
       <div className="terrain-heading">
-        <strong>{ui("Terrenos")}</strong>
+        <strong>{ui("Terrenos")} · {room.activeTileLayerMapping}</strong>
         <button
           type="button"
           onClick={() =>

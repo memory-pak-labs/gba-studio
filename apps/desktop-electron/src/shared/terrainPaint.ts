@@ -367,6 +367,21 @@ export function applyTerrainStroke(
   return applyPatch(data, room, cells, tiles);
 }
 
+// Terrain uses 2 × 2 visual cells even when the scene edits collisions one 8 × 8 tile at a time.
+export function terrainRectangle(width: number, start: number, end: number) {
+  const a = anchor(start, width);
+  const b = anchor(end, width);
+  const x = Math.min(a % width, b % width);
+  const y = Math.floor(Math.min(a, b) / width);
+  const columns = Math.abs((a % width) - (b % width)) + 2;
+  const rows = Math.abs(Math.floor(a / width) - Math.floor(b / width)) + 2;
+  const indexes = Array.from(
+    { length: rows * columns },
+    (_, i) => (y + Math.floor(i / columns)) * width + x + (i % columns)
+  );
+  return { columns, rows, indexes };
+}
+
 export function copyTerrainRegion(
   data: GBAProjectData,
   roomID: string,
@@ -381,27 +396,21 @@ export function copyTerrainRegion(
   const w = Number(room.width),
     h = Number(room.height);
   if (w % 2 || h % 2 || ![start, end, dest].every((i) => Number.isInteger(i) && i >= 0 && i < w * h)) return data;
-  const [a, b, target] = [start, end, dest].map((i) => anchor(i, w));
-  const x = Math.min(a % w, b % w),
-    y = Math.floor(Math.min(a, b) / w);
-  const width = Math.abs((a % w) - (b % w)) + 2,
-    height = Math.abs(Math.floor(a / w) - Math.floor(b / w)) + 2;
-  if ((target % w) + width > w || Math.floor(target / w) + height > h) return data;
+  const target = anchor(dest, w);
+  const { columns, rows, indexes } = terrainRectangle(w, start, end);
+  if ((target % w) + columns > w || Math.floor(target / w) + rows > h) return data;
   const original = cellsFor(room, mapping),
     cells = { ...original };
   const base = layerOf(room, mapping)?.tilemap;
   if (!base) return data;
   const tiles = new Map<number, number>();
-  const offsets = Array.from({ length: height * width }, (_, i) => Math.floor(i / width) * w + (i % width));
   if (move)
-    for (const offset of offsets) {
-      const from = y * w + x + offset;
+    for (const from of indexes) {
       delete cells[from];
       tiles.set(from, -1);
     }
-  for (const offset of offsets) {
-    const from = y * w + x + offset,
-      to = target + offset;
+  for (const from of indexes) {
+    const to = target + from - indexes[0];
     if (original[from]) cells[to] = original[from];
     else delete cells[to];
     tiles.set(to, base[from]);

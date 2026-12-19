@@ -1,4 +1,7 @@
-import { applyTerrainStroke, copyTerrainRegion, terrainPatch, terrainIssue, terrainLibrary, terrainRooms } from "../shared/terrainPaint";
+import {
+  applyTerrainStroke, copyTerrainRegion, supportsTerrainScene, terrainIssue,
+  terrainLibrary, terrainPatch, terrainRectangle, terrainRooms
+} from "../shared/terrainPaint";
 import { terrainToolLabel } from "./TerrainPanel";
 import type { TerrainBrush } from "../shared/terrainShapes";
 import { PagedAffinePreview } from "./PagedAffinePreview";
@@ -361,7 +364,7 @@ interface RoomEntityPointerDrag {
 
 interface RoomGridGesture {
   kind: "brush" | "rectangle" | "trigger" | "terrain";
-  terrain?: { brush: TerrainBrush; indexes: Set<number> };
+  terrain?: { brush: TerrainBrush; indexes: Set<number>; mapping: string };
   canvas: HTMLElement;
   pointerID: number;
   button: number;
@@ -5883,10 +5886,14 @@ function RoomTilemapEditor({
   const tacticalSurfacePages = tacticalSurfacePagesForRoom(room);
   const hasTacticalSurfacePreview = hasResolvableTacticalSurfacePage(tacticalSurfacePages, projectData, projectPath);
 
-  useEffect(() => {
-    setBackgroundPreviewError(false);
+  // Adding the first BG1 tile changes the list of layers, but the atlas image
+  // stays mounted. Only reset its measurements when the probe itself reloads.
+  useLayoutEffect(() => {
     setTilesetSize(null);
     setCompiledBackground(null);
+  }, [backgroundCompilationKey]);
+  useLayoutEffect(() => {
+    setBackgroundPreviewError(false);
   }, [backgroundCompilationKey, backgroundLayerURLs.map((layer) => layer.url).join("|")]);
 
   function beginCanvasHistoryGroup(): string {
@@ -5964,7 +5971,7 @@ function RoomTilemapEditor({
     terrainSource &&
     definition &&
     onTerrainChange &&
-    room.activeTileLayerMapping === "BG2" &&
+    (room.activeTileLayerMapping === "BG2" || room.activeTileLayerMapping === "BG1") &&
     !readOnlyPreview &&
     !canvasLayerLocks.background &&
     canvasLayerVisibility.background &&
@@ -5984,14 +5991,7 @@ function RoomTilemapEditor({
     const selecting = brush.tool === "copy" || brush.tool === "move";
     if (selecting || brush.tool === "rectangle") {
       indexes.clear();
-      for (const i of sceneTilemapCellIndexesForRectangle(
-        room.width,
-        room.height,
-        gesture.start,
-        cell,
-        room.tilemapContract
-      ))
-        indexes.add(i);
+      for (const i of terrainRectangle(room.width, gesture.start, cell).indexes) indexes.add(i);
     } else {
       const logicalWidth = room.width / 2;
       const logical = (i: number) =>
@@ -6105,6 +6105,7 @@ function RoomTilemapEditor({
     onSelectCanvasCell(room.id, gesture.start);
     const historyGroupID = canvasHistoryGroupID.current ?? undefined;
     if (gesture.terrain) {
+      if (gesture.terrain.mapping !== room.activeTileLayerMapping) return;
       commitTerrain(gesture.terrain.brush,gesture.terrain.indexes,gesture.start,gesture.last);
     } else if (gesture.kind === "trigger") {
       const rect = deriveTriggerPlacementFromCells(room.width, gesture.start, gesture.last);
@@ -6122,7 +6123,11 @@ function RoomTilemapEditor({
     if (!canvas) return;
     gridGesture.current = {
       terrain: kind === "terrain" && terrainBrush
-        ? {brush: event.button === 2 ? {...terrainBrush,tool:"eraser"} : terrainBrush, indexes: new Set()} : undefined,
+        ? {
+            brush: event.button === 2 ? { ...terrainBrush, tool: "eraser" } : terrainBrush,
+            indexes: new Set(),
+            mapping: room.activeTileLayerMapping
+          } : undefined,
       kind, canvas, pointerID: event.pointerId, button: event.button, start: cellIndex, last: cellIndex,
       startClientX: event.clientX, startClientY: event.clientY,
       collisionType: event.button === 2 ? "free" : selectedCollisionType,
@@ -6135,14 +6140,16 @@ function RoomTilemapEditor({
 
   useEffect(() => {
     const gesture = gridGesture.current;
-    if (gesture && (gesture.kind === "terrain" ? !canPaintTerrain : gesture.kind === "trigger" ? !triggerPlacementActive || canvasLayerLocks.triggers
+    if (gesture && (gesture.kind === "terrain"
+      ? !canPaintTerrain || gesture.terrain?.mapping !== room.activeTileLayerMapping
+      : gesture.kind === "trigger" ? !triggerPlacementActive || canvasLayerLocks.triggers
       : selectedEditMode !== "collision" || canvasLayerLocks.collision)) {
       finishGridGesture(false);
       endCanvasHistoryGroup();
     }
     if (!connectionZonePlacementActive) resetConnectionZonePlacement();
     if (!cameraZonePlacementActive) resetCameraZonePlacement();
-  }, [canPaintTerrain, cameraZonePlacementActive, canvasLayerLocks.collision, canvasLayerLocks.triggers,
+  }, [canPaintTerrain, room.activeTileLayerMapping, cameraZonePlacementActive, canvasLayerLocks.collision, canvasLayerLocks.triggers,
     connectionZonePlacementActive, selectedEditMode, triggerPlacementActive]);
 
   function resetConnectionZonePlacement(): void {
@@ -6785,7 +6792,7 @@ function RoomTilemapEditor({
     event.stopPropagation();
     if (event.repeat) return;
     if (terrainMode) {
-      const cells = sceneTilemapCellIndexesForCell(room.width, room.height, index, room.tilemapContract);
+      const cells = terrainRectangle(room.width, index, index).indexes;
       commitTerrain(terrainBrush, new Set(cells), index, index);
       return;
     }
@@ -7159,6 +7166,7 @@ function RoomTilemapEditor({
         {backgroundURL ? (
           <img
             alt={room.background ? ui("Tileset {0}", { 0: room.background }) : ui("Tileset da cena")}
+            key={backgroundCompilationKey}
             className="room-stage-tileset-probe"
             crossOrigin={isDesktopAssetURL(backgroundURL) ? "anonymous" : undefined}
             onLoad={(event) => {
@@ -9775,7 +9783,7 @@ export function RoomsWorkspace({
       onRacingMapViewChange={open=>setFocusViewMode(open?"map":"viewport")}
       menuPreviewScreenID={selectedSceneMenuScreen?.id}
       menuPreviewItemIndex={sceneMenuItemIndex}
-      terrainBrush={focusSceneRoom.sceneType === "topdown" ? terrainBrush : null}
+      terrainBrush={supportsTerrainScene(focusSceneRoom.sceneType) ? terrainBrush : null}
       onTerrainChange={onTerrainChange}
       onApplyTileBrush={onApplyTileBrush}
       onCreateActor={onCreateActor}
@@ -10523,7 +10531,7 @@ export function RoomsWorkspace({
               {focusSceneRoom ? (
                 <>
                   <RoomEditorSecondaryToolbar
-                    terrainLabel={terrainBrush && focusSceneRoom.sceneType === "topdown"
+                    terrainLabel={terrainBrush && supportsTerrainScene(focusSceneRoom.sceneType)
                       ? terrainBrush.id
                         ? ui("Terrenos") + " · " + ui(terrainToolLabel(terrainBrush.tool)) + " · 16 × 16"
                         : ui("Escolha um terreno")
@@ -11167,7 +11175,7 @@ export function RoomsWorkspace({
               ) : inspectorContext.kind === "paint" ? (
                 <RoomPaintPaletteInspector
                   key={inspectorRoom.id+"-"+inspectorRoom.backgroundSource}
-                  terrain={onTerrainChange && projectData && inspectorRoom.sceneType === "topdown" ? {
+                  terrain={onTerrainChange && projectData && supportsTerrainScene(inspectorRoom.sceneType) ? {
                     data: projectData,
                     brush: terrainBrush,
                     blocked: canvasLayerLocks.background || !canvasLayerVisibility.background,
