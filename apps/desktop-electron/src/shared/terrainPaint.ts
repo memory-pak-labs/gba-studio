@@ -64,7 +64,15 @@ export function terrainSampleCells(sample: readonly number[], width: number, hei
 }
 
 function cellsFor(room: Room, mapping: Mapping): Cells {
-  return child(child(room.terrainCells)[mapping]) as Cells;
+  const raw = child(child(room.terrainCells)[mapping]);
+  const cells: Cells = {};
+  const length = Number(room.width) * Number(room.height);
+  for (const [key, id] of Object.entries(raw)) {
+    const index = Number(key);
+    if (typeof id === "string" && id && Number.isSafeInteger(index) && index >= 0 && index < length)
+      cells[index] = id;
+  }
+  return cells;
 }
 
 function writeCells(room: Room, mapping: Mapping, cells: Cells): void {
@@ -84,6 +92,8 @@ export function terrainLibrary(data: GBAProjectData): Terrain[] {
       (t.layout === "quarters" || t.layout === "full") &&
       Number.isSafeInteger(t.columns) &&
       Number.isSafeInteger(t.rows) &&
+      Number(t.rows) > 0 &&
+      Number(t.columns) > 0 &&
       Array.isArray(t.pieces)
   );
 }
@@ -98,10 +108,15 @@ function layerOf(room: Room, mapping: Mapping) {
     : undefined;
 }
 
-export function terrainIssue(data: GBAProjectData, room: Room, t: Terrain): string {
+export function terrainIssue(
+  data: GBAProjectData,
+  room: Room,
+  t: Terrain,
+  action: "paint" | "export" = "paint"
+): string {
   if (room.sceneType !== "topdown" || gbaVideoModeFromProjectData(data) !== 0)
     return "Use uma cena de Aventura no modo 0.";
-  if (Number(room.width) % 2 || Number(room.height) % 2)
+  if (action === "paint" && (Number(room.width) % 2 || Number(room.height) % 2))
     return "Use largura e altura pares para blocos de 16 × 16.";
   if (room.backgroundAssetName !== t.source) return "Selecione o tileset " + t.source + " para este terreno.";
   const blocked = terrainBlockReason(data, room, "BG2");
@@ -228,7 +243,7 @@ export function resolveTerrainExport(data: GBAProjectData, room: Room): Room {
   for (const id of used) {
     const t = terrainLibrary(data).find((t) => t.id === id);
     if (!t) throw new Error("Terreno ausente em " + room.name + " · " + id);
-    const issue = terrainIssue(data, { ...room, layerEditing: {} }, t);
+    const issue = terrainIssue(data, { ...room, layerEditing: {} }, t, "export");
     if (issue) throw new Error(room.name + " · " + issue);
   }
   const exported = { ...room };
@@ -256,6 +271,7 @@ export function saveTerrain(
       if (terrainIssue(next, room, t)) return data;
       for (const key of Object.keys(cells).map(Number))
         if (cells[key] === replaceInRoom.previousID) cells[key] = t.id;
+      writeCells(room, "BG2", cells);
     }
     if (Object.values(cells).includes(t.id)) rebuildBase(next, room);
   }
@@ -268,7 +284,7 @@ export function saveTerrain(
 export function terrainPatch(data: GBAProjectData, room: Room, brush: TerrainBrush, indexes: Iterable<number>) {
   const width = Number(room.width),
     height = Number(room.height);
-  const cells = { ...cellsFor(room, "BG2") };
+  const cells = cellsFor(room, "BG2");
   const base = layerOf(room, "BG2")?.tilemap ?? (room.tilemap as number[] | undefined);
   const tiles = new Map<number, number>();
   const touched = new Set<number>();
@@ -425,6 +441,7 @@ export function detachManualTiles(
     .map(Number)
     .filter((i) => i === index || old.tilemap[i] !== layer.tilemap[i]);
   for (const i of touched) release(cells, i, Number(room.width));
+  writeCells(room, mapping, cells);
   updateTerrainTiles(data, room, layer, cells, touched);
 }
 
@@ -435,7 +452,7 @@ export function resizeTerrains(data: GBAProjectData, room: Room, oldWidth: numbe
   const layers = ensureRoomSceneTileLayers(room, String(room.sceneType ?? "topdown"));
   for (const layer of layers) {
     const moved: Cells = {};
-    for (const [key, id] of Object.entries(cellsFor(room, layer.mapping))) {
+    for (const [key, id] of Object.entries(cellsFor({ ...room, width: oldWidth }, layer.mapping))) {
       const x = Number(key) % oldWidth,
         y = Math.floor(Number(key) / oldWidth);
       if (x < width && y < height && (id.startsWith("four:") || ((x | 1) < width && (y | 1) < height)))

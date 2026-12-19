@@ -91,11 +91,24 @@ it("recalcula ao apagar, trocar, editar a definição, duplicar, redimensionar e
   const b = applyTerrainStroke(pair, "b", { id: "grass", tool: "brush", replace: false }, [0]);
   const changed = saveTerrain(b, { ...grass, pieces: [20, ...grass.pieces.slice(1)] });
   expect([tiles(changed)[0], tiles(changed, 1)[0]]).toEqual([20, 20]);
+  const local = saveTerrain(
+    b,
+    { ...grass, id: "copy", pieces: [19, ...grass.pieces.slice(1)] },
+    { roomID: "b", previousID: "grass" }
+  );
+  expect([tiles(local)[0], tiles(local, 1)[0]]).toEqual([1, 19]);
   expect(tiles(pair)[0]).toBe(1);
   const manual = applyRoomTileBrushInProject(pair, "cena_1", { cellIndex: 1, tileID: 9, tool: "brush" });
   expect(tiles(paint(manual, [0, 4])).slice(0, 4)).toEqual([1, 9, 1, 6]);
   const resized = updateRoomFieldsInProject(paint(map(), [136, 138]), "cena_1", { width: 70 });
   expect(tiles(paint(resized, [144])).slice(140, 146)).toEqual([1, 6, 5, 6, 5, 2]);
+});
+
+it("exporta os blocos completos mesmo se o redimensionamento cortar a última coluna", () => {
+  const resized = updateRoomFieldsInProject(paint(map(), [0, 64, 66]), "cena_1", { width: 67 });
+  expect(terrainIssue(resized, terrainRooms(resized)[0], grass)).toMatch(/pares/);
+  expect(tiles(resized).slice(64, 66)).toEqual([1, 2]);
+  expect(buildEngineExportProjectContract(resized).topdown_project!.rooms[0].visual_tiles).toEqual(tiles(resized));
 });
 
 it("move ou copia uma seleção mista sem transformar retoques em terreno", () => {
