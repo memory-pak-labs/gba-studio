@@ -1,5 +1,6 @@
 import { uiText as ui, useStudioUiText } from "./studioUiText";
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { TerrainPanel, type TerrainControls } from "./TerrainPanel";
 import { ZoomIn, ZoomOut } from "lucide-react";
 import { InspectorInfoTip } from "./InspectorControls";
 
@@ -24,6 +25,7 @@ type RoomImageSize = {
 };
 
 type RoomPaintPaletteInspectorProps = {
+  terrain?: TerrainControls;
   backgroundAssets: Array<{ label: string; value: string }>;
   onImportTileset(roomID: string): Promise<void>;
   onImportTiledMap(roomID: string): Promise<void>;
@@ -53,6 +55,7 @@ function selectOptionsWithCurrent(
 }
 
 export function RoomPaintPaletteInspector({
+  terrain,
   backgroundAssets,
   onImportTileset,
   onImportTiledMap,
@@ -109,7 +112,7 @@ export function RoomPaintPaletteInspector({
       }
     : null;
   const backgroundOptions = selectOptionsWithCurrent(backgroundAssets, room.background);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setTilesetSize(null);
     setTilesetPreviewError(false);
   }, [backgroundURL, room.background, room.id]);
@@ -190,7 +193,11 @@ export function RoomPaintPaletteInspector({
   }
 
   return (
-    <section className="room-paint-inspector" aria-label={ui("Inspector Pintura")}>
+    <section className={"room-paint-inspector"+(terrain?.brush?" is-terrain":"")} aria-label={ui("Inspector Pintura")}>
+      {terrain && <div className="terrain-tabs">
+        <button type="button" aria-pressed={!terrain.brush} onClick={()=>terrain.setBrush(null)}>{ui("Tiles")}</button>
+        <button type="button" aria-pressed={!!terrain.brush} onClick={()=>terrain.setBrush(terrain.brush ?? {id:"",tool:"brush",replace:false})}>{ui("Terrenos")}</button>
+      </div>}
       <div className="room-paint-panel">
         <div className="room-paint-panel-heading">
           <h4>{ui("Paleta")}</h4>
@@ -231,6 +238,8 @@ export function RoomPaintPaletteInspector({
           {ui("Tiled")}</button>
       </div>
 
+      {terrain?.brush && <TerrainPanel key={room.id+backgroundURL} room={room} url={backgroundURL}
+        size={tilesetSize} controls={terrain}/>}
       <div className="room-paint-tileset-zoom" role="group" aria-label={ui("Zoom do tileset")}>
         <button
           aria-label={ui("Reduzir zoom do tileset")}
