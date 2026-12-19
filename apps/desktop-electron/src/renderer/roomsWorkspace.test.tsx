@@ -642,6 +642,51 @@ describe("RoomsWorkspace React smoke", () => {
     }));
   });
 
+  it("direciona o evento à prévia clicada após selecionar outra cena na árvore", () => {
+    const project = createRoomInProject(createBlankProjectWithScene({ name: "Duas cenas" }), {
+      id: "room-2", name: "cena_2", sceneType: "topdown", width: 30, height: 20
+    });
+    const onCreateBoundEventsForTargets = vi.fn(() => ["cena_1_oninit"]);
+    function Editor() {
+      const [data, setData] = useState(project);
+      return <RoomsWorkspace
+        {...roomsWorkspaceHandlers()}
+        projectData={data}
+        presentation={deriveRoomsWorkspacePresentation(data)}
+        onSetActiveRoom={id => setData(current => setActiveRoomInProject(current, id))}
+        onCreateBoundEventsForTargets={onCreateBoundEventsForTargets}
+        commandSuggestions={[greetingRecipe]}
+      />;
+    }
+
+    const { container } = render(<Editor />);
+    fireEvent.click(container.querySelectorAll(".scene-tree-row")[1]!);
+    fireEvent.click(screen.getByRole("tab", { name: "Eventos" }));
+    expect(screen.getByLabelText("Eventos da cena cena_2")).toBeInTheDocument();
+    fireEvent.pointerDown(container.querySelector(".room-stage-card-canvas-readonly")!, { button: 0 });
+    fireEvent.click(screen.getByRole("button", { name: "Começar script em Ao iniciar" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Modelos de script" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cumprimentar o jogador" }));
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar evento selecionado" }));
+
+    expect(onCreateBoundEventsForTargets).toHaveBeenCalledWith({
+      initialCommands: ["show_dialogue greeting"],
+      targets: [{ targetKind: "room", targetName: "cena_1", bindingKey: "onInit" }]
+    });
+    expect(screen.getByLabelText("Eventos da cena cena_1")).toBeInTheDocument();
+    expect(container.querySelectorAll(".room-stage-card-frame.selected")).toHaveLength(1);
+  });
+
+  it("mostra no menu quando a cena já é a inicial", () => {
+    const project = createBlankProjectWithScene({ name: "Início" });
+    const handlers = roomsWorkspaceHandlers();
+    render(<RoomsWorkspace presentation={deriveRoomsWorkspacePresentation(project)} projectData={project} {...handlers} />);
+    fireEvent.click(screen.getByRole("button", { name: "Mais opções da cena cena_1" }));
+    const menu = screen.getByRole("list", { name: "Ações para cena_1" });
+    expect(within(menu).getByRole("button", { name: "Cena inicial" })).toBeDisabled();
+    expect(handlers.onSetStartRoom).not.toHaveBeenCalled();
+  });
+
   it("mantém os estados de evento da cena exclusivamente na aba Eventos", async () => {
     const user = userEvent.setup();
     const project = createBlankProjectData({ name: "Eventos da cena" });
