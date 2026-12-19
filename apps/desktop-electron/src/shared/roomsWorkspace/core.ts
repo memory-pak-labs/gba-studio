@@ -1802,7 +1802,8 @@ function activeRoomName(data: GBAProjectData, rooms: Record<string, unknown>[]):
 function startRoomName(data: GBAProjectData, rooms: Record<string, unknown>[]): string | null {
   const settings = isRecord(data.settings) ? data.settings : undefined;
   const general = settings && isRecord(settings.general) ? settings.general : undefined;
-  return nullableString(general?.startScene) ?? activeRoomName(data, rooms);
+  // An empty startScene follows project order, independently of editor navigation.
+  return nullableString(general?.startScene) ?? (rooms[0] ? stringField(rooms[0].name, "Cena sem nome") : null);
 }
 
 function normalizedBackgroundRenderMode(value: unknown): string {

@@ -1812,6 +1812,20 @@ describe("Rooms workspace presentation", () => {
     expect(next.sceneRouteTables).toEqual([{ id: "route", routes: [], fallback: null }]);
   });
 
+  it("mantém o início na primeira cena ao navegar e permite voltar após uma escolha explícita", () => {
+    const project = {
+      scenas: [{ id: "a", name: "cena_1" }, { id: "b", name: "cena_2" }],
+      settings: { general: { startScene: "" } }
+    };
+    const editingSecond = setActiveRoomInProject(project, "b");
+    const startNames = (data: typeof editingSecond) =>
+      deriveRoomsWorkspacePresentation(data).rooms.filter(room => room.isStart).map(room => room.name);
+    expect(startNames(editingSecond)).toEqual(["cena_1"]);
+    const second = setStartRoomInProject(editingSecond, "b");
+    expect(startNames(setActiveRoomInProject(second, "a"))).toEqual(["cena_2"]);
+    expect(startNames(setStartRoomInProject(second, "a"))).toEqual(["cena_1"]);
+  });
+
   it("sets the start room from a scene map card action", () => {
     const project = {
       scenas: [

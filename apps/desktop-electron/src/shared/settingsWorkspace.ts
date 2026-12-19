@@ -1657,7 +1657,7 @@ export function deriveSettingsWorkspacePresentation(data: GBAProjectData): Setti
   ];
   const enabledDebugFlagCount = countEnabled(debugFlags);
   const engineBackend = stringField(build, "engineBackend", "Nao definido");
-  const startScene = stringField(general, "startScene", "Nao definida");
+  const startScene = stringField(general, "startScene", stringField(projectRooms(data)[0], "name", "Nao definida"));
   const audioMode = stringField(audio, "audioMode", "Nao definido");
 
   const audioChannels = [
@@ -1700,7 +1700,7 @@ export function deriveSettingsWorkspacePresentation(data: GBAProjectData): Setti
         item("Titulo", stringField(general, "gameTitle", "Nao definido")),
         item("Autor", stringField(general, "author", "Nao definido")),
         item("Versao", stringField(general, "version", "Nao definida")),
-        item("Cena inicial", stringField(general, "startScene", "Nao definida")),
+        item("Cena inicial", startScene),
         item("Tipo inicial", stringField(general, "startSceneType", "Nao definido")),
         item("Player inicial", stringField(general, "startPlayer", "Nao definido")),
         item("Idioma", stringField(general, "defaultLanguage", "Nao definido")),

@@ -4284,7 +4284,7 @@ function EditorExplorerContextMenu({
   }, [onClose]);
 
   const menuLeft = Math.min(state.x, window.innerWidth - 188);
-  const contextualActionCount = [onAddRoomBeside, onConnectNextScene, onRunRoom, onSetStartRoom && !isStart]
+  const contextualActionCount = [onAddRoomBeside, onConnectNextScene, onRunRoom, onSetStartRoom]
     .filter(Boolean)
     .length;
   const moveGroupOptionCount = moveGroupOpen ? Math.max(1, groups.length + 1) : 0;
@@ -4329,9 +4329,12 @@ function EditorExplorerContextMenu({
             <button disabled={runRoomDisabled} onClick={onRunRoom} type="button">{ui("Testar cena")}</button>
           </li>
         ) : null}
-        {onSetStartRoom && !isStart ? (
+        {onSetStartRoom ? (
           <li>
-            <button onClick={onSetStartRoom} type="button">{ui("Definir como cena inicial")}</button>
+            <button disabled={isStart} onClick={onSetStartRoom} type="button">
+              {isStart ? <Check aria-hidden="true" size={14} /> : null}
+              {isStart ? ui("Cena inicial") : ui("Definir como cena inicial")}
+            </button>
           </li>
         ) : null}
         {onMoveToGroup ? (
@@ -8912,7 +8915,7 @@ export function RoomsWorkspace({
     setRailExpanded((current) => toggleEditorRailSection(current, section));
   }
 
-  function focusRoomInExplorer(room: RoomsWorkspaceRoom): void {
+  function focusRoom(room: RoomsWorkspaceRoom): void {
     setPendingCreatedSceneFocusID(null);
     if (focusedSceneEditorRoomID) setFocusedSceneEditorRoomID(room.id);
     onSetActiveRoom(room.id, room.name);
@@ -9031,7 +9034,7 @@ export function RoomsWorkspace({
   function openRoomContextMenu(event: React.MouseEvent<HTMLElement>, room: RoomsWorkspaceRoom): void {
     event.preventDefault();
     event.stopPropagation();
-    focusRoomInExplorer(room);
+    focusRoom(room);
     setExplorerContextMenu({
       room,
       x: event.clientX,
@@ -9131,7 +9134,7 @@ export function RoomsWorkspace({
       setSelectedSceneIDs(new Set([room.id]));
     }
     setLastSelectedSceneID(room.id);
-    focusRoomInExplorer(room);
+    focusRoom(room);
   }
 
   function toggleSceneSelection(roomID: string): void {
@@ -10635,10 +10638,7 @@ export function RoomsWorkspace({
                             if (event.button !== 0) return;
                             if (event.target instanceof HTMLElement && event.target.closest(".room-stage-card-canvas, .room-entity-canvas, button, input, select, textarea, [contenteditable='true']")) return;
                             startSceneMapCardDrag(room, event);
-                            setSelectedSceneMapRoomName(room.name);
-                            onSetActiveRoom(room.id, room.name);
-                            setSelectedEntityKeys([]);
-                            setSelectedConnectionIndex(null);
+                            focusRoom(room);
                           }}
                           style={{
                             left: `${displayedPosition.x}px`,
@@ -10662,7 +10662,7 @@ export function RoomsWorkspace({
                             connectionZones={deriveRoomConnectionAreasForRoom(room.name, presentation.connections)}
                             entities={roomEntities}
                             isActiveRoom={room.isActive}
-                            onActivateRoom={() => onSetActiveRoom(room.id, room.name)}
+                            onActivateRoom={() => focusRoom(room)}
                             onFocusScene={() => enterSceneFocus(room)}
                             onOpenContextMenu={(event) => openRoomContextMenu(event, room)}
                             onRunRoom={() => onRunRoom(room.id, room.name)}

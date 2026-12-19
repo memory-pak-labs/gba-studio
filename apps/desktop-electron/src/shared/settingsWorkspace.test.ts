@@ -448,6 +448,18 @@ describe("Settings workspace presentation", () => {
     expect(updated).toMatchObject({ settings: { build: { splitProjectResources: true } } });
   });
 
+  it("reconhece a primeira cena do projeto nos diagnósticos sem alterar a escolha automática", () => {
+    const project = {
+      scenas: [{ name: "cena_1" }, { name: "cena_2" }],
+      settings: { general: { startScene: "" } }
+    };
+    const presentation = deriveSettingsWorkspacePresentation(project);
+    expect(presentation.summary.startScene).toBe("cena_1");
+    expect(presentation.diagnostics.find(entry => entry.id === "start-scene")?.tone).toBe("ok");
+    const section = presentation.sections.find(item => item.id === "general");
+    expect(section?.editableFields.find(field => field.key === "startScene")?.value).toBe("");
+  });
+
   it("ignores legacy top-level paths and reports missing current settings groups", () => {
     const presentation = deriveSettingsWorkspacePresentation({
       settings: {
