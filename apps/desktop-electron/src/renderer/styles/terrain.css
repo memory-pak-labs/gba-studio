@@ -36,7 +36,6 @@
   justify-content: center;
   gap: 6px;
   font: inherit;
-  font-weight: 600;
   padding: 5px 8px;
   border-radius: 7px;
   min-width: 0;
@@ -66,7 +65,6 @@
 .terrain-panel {
   display: grid;
   gap: 10px;
-  font-size: 12px;
   min-width: 0;
 }
 .terrain-heading {
@@ -107,7 +105,6 @@
   color: var(--studio-color-text-primary);
   border-radius: 15px;
   box-shadow: 0 24px 80px #06021945;
-  font-size: 13px;
 }
 .terrain-dialog::backdrop {
   background: #14102880;
@@ -122,7 +119,6 @@
   color: var(--studio-color-accent);
 }
 .terrain-dialog h2 {
-  font-size: 16px;
   margin: 0;
   flex: 1;
   color: var(--studio-color-text-primary);
@@ -161,7 +157,6 @@
 .terrain-panel p,
 .terrain-dialog small,
 .terrain-panel small {
-  font-size: 12px;
   color: var(--studio-color-text-secondary);
   line-height: 1.5;
   margin: 0;
@@ -238,7 +233,6 @@
 .terrain-examples figure {
   margin: 0;
   text-align: center;
-  font-size: 12px;
 }
 .terrain-examples figure > div {
   grid-template-columns: repeat(5, minmax(0, 1fr));
