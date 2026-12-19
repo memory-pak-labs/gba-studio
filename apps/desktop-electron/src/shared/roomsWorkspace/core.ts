@@ -1,3 +1,4 @@
+import { detachManualTiles, resizeTerrains } from "../terrainPaint.js";
 import { gameplayScaleType, scaleSceneType } from "../gameplayScaleProfiles.js";
 import { normalizeRoomScaleProfile, scaleProfilesForSceneType, type RoomScaleProfileID } from "../roomScaleProfiles.js";
 import { mapAuthoredEventCommands } from "../authoredEventCommands.js";
@@ -3344,6 +3345,8 @@ function applyRoomFields(room: Record<string, unknown>, fields: UpdateRoomFields
     }
   }
 
+  if (newWidth !== oldWidth || newHeight !== oldHeight) resizeTerrains(room, oldWidth);
+
   if (fields.collisionTypes !== undefined) {
     room.collisionTypes = resizeCollisionTypeCells(fields.collisionTypes, newWidth, newHeight, newWidth, newHeight, "free");
     delete room.collisions;
@@ -3500,6 +3503,7 @@ function syncActiveRoomCollision(data: GBAProjectData, sourceRoom: Record<string
 
 function syncActiveRoomTilemap(data: GBAProjectData, sourceRoom: Record<string, unknown>, sourceIndex: number): void {
   if (roomMatchesKnownRoom(data.scena, sourceRoom, sourceIndex)) {
+    if (sourceRoom.terrainCells) data.scena.terrainCells = cloneProjectData(sourceRoom.terrainCells);
     data.scena.tilemap = cloneProjectData(sourceRoom.tilemap);
     if (sourceRoom.gbStudioUseBackgroundLayout !== undefined) data.scena.gbStudioUseBackgroundLayout = sourceRoom.gbStudioUseBackgroundLayout;
     if (sourceRoom.tilemapIndexBase !== undefined) data.scena.tilemapIndexBase = sourceRoom.tilemapIndexBase;
@@ -3540,7 +3544,8 @@ function applyLayeredTileEdit(
     width
   });
   room.tileLayers = result.layers;
-  room.tilemap = result.exportTilemap;
+  if (room.terrainCells) detachManualTiles(room, layers, result.layers, mapping, options.cellIndex);
+  room.tilemap = room.terrainCells ? composeSceneTilemap(result.layers, width, height) : result.exportTilemap;
   useEditableBlankBackground(data, room);
   return true;
 }

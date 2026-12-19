@@ -1,6 +1,8 @@
 import { uiText as ui, useStudioUiText } from "./studioUiText";
 import { useMemo, useState } from "react";
 import type { GBAProjectData } from "../shared/projectFile";
+import { activeTerrainRoom, terrainBlockReason, terrainSampleCells, terrainMask } from "../shared/terrainPaint";
+import { activeTileLayerMappingFromProject } from "../shared/sceneTileLayers";
 import type { InputReplay } from "../shared/inputReplay";
 import {
   addAdvancedToolResourceInProject,
@@ -98,16 +100,24 @@ function Field(props: {
 
 function AutotileEditor({ projectData, onChangeProjectData }: AdvancedToolEditorsProps): React.ReactElement | null {
   const ui = useStudioUiText();
-  const terrain = firstResource(projectData, "autotileSets");
+  const [chosen, setChosen] = useState("");
+  const legacy = resources(projectData, "autotileSets").filter(item => item.topology !== "blob47");
+  const terrain = legacy.find(item => item.id === chosen) ?? legacy[0];
   const [selected, setSelected] = useState<number[]>([1, 4, 5, 6, 9]);
-  const room = (Array.isArray(projectData.rooms) ? projectData.rooms : [])
-    .find(isRecord);
+  const room = activeTerrainRoom(projectData);
+  const mapping = activeTileLayerMappingFromProject(projectData);
+  const blocked = room && terrainBlockReason(projectData,room,mapping);
+  const sample = terrainSampleCells(selected,Number(room?.width),Number(room?.height));
   if (!terrain) return null;
   const roomID = text(room?.id) || text(room?.name);
   return (
     <section className="advanced-editor-card">
       <h3>{ui("Autotile")}</h3>
-      <p>{ui("Máscara visual de quatro vizinhos. O resultado é gravado no tilemap da cena, portanto o preview e a ROM usam os mesmos índices.")}</p>
+      <p>{ui("Prévia 4 × 4 no canto superior esquerdo")} · {text(room?.name)} · {mapping}</p>
+      {legacy.length > 1 && <select aria-label={ui("Terreno")} value={resourceID(terrain)} onChange={e=>setChosen(e.target.value)}>
+        {legacy.map(item=><option key={resourceID(item)} value={resourceID(item)}>{text(item.name)}</option>)}
+      </select>}
+      {blocked && <p role="status">{ui(blocked)}</p>}
       <div className="advanced-editor-row">
         <Field
           label={ui("Nome do terreno")}
@@ -133,21 +143,22 @@ function AutotileEditor({ projectData, onChangeProjectData }: AdvancedToolEditor
               : [...current, index])}
             type="button"
           >
-            {number(terrain.baseTile) + index}
+            {selected.includes(index) ? number(terrain.baseTile) + terrainMask(index%4, Math.floor(index/4),
+              (x,y) => x>=0 && x<4 && y>=0 && y<4 && selected.includes(y*4+x)) : "·"}
           </button>
         ))}
       </div>
       <button
-        disabled={!roomID || selected.length === 0}
+        disabled={!roomID || !!blocked || sample.length === 0}
         onClick={() => onChangeProjectData(applyAutotileTerrainInProject(
           projectData,
           roomID,
-          selected,
+          sample,
           number(terrain.baseTile)
         ))}
         type="button"
       >
-        {ui("Aplicar na primeira cena")}</button>
+        {ui("Aplicar na cena ativa")}</button>
     </section>
   );
 }
