@@ -7928,6 +7928,11 @@ body.room-scene-map-card-dragging .room-stage-card-frame.is-dragging {
   position: absolute;
 }
 
+/* Show the enabled collision overlay above painted tiles and below terrain strokes. */
+.room-stage-cell > .tile-overlay-collision {
+  z-index: 2;
+}
+
 .room-stage-card-canvas.isometric .tile-overlay-collision {
   clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
   height: 100%;

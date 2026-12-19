@@ -401,6 +401,86 @@ void test_platformer_can_jump_up_through_one_way_platform() {
     assert(actor.bounds_pixels.y < 16);
 }
 
+// A 16px body crosses four 8px incline tiles. The flat floor can continue
+// underneath, or the landing can start with a single one-way tile.
+void test_walk_across_ramp(bool mirrored, bool one_way) {
+    constexpr int width = 30;
+    uint8_t flags[width * 20] {};
+    gbs::TileSlope slopes[width * 20] {};
+    const auto cell = [&](int x, int y) { return y * width + (mirrored ? width - 1 - x : x); };
+    for (int x = 0; x < width; ++x) {
+        if (!one_way || x < 9 || x >= 14) flags[cell(x, 16)] = gbs::TileSolid;
+        if (x >= 14) {
+            for (int y = 12; y < 16; ++y) flags[cell(x, y)] = gbs::TileSolid;
+        }
+    }
+    if (one_way) flags[cell(14, 12)] = gbs::TileBlockTop;
+    for (int i = 0; i < 4; ++i) {
+        slopes[cell(10 + i, 15 - i)] = mirrored
+            ? gbs::TileSlope::BlockBelowFalling : gbs::TileSlope::BlockBelowRising;
+    }
+    gbs::TileMap map {flags, width, 20, slopes};
+    auto actor = gbs::platformer_actor_from_rect({mirrored ? 160 : 64, 112, 16, 16});
+    actor.on_ground = true;
+    auto config = test_config;
+    config.max_run_speed_x256 = 256;
+    auto step = [&](int direction) {
+        const int x = actor.bounds_pixels.x;
+        const int y = actor.bounds_pixels.y;
+        const uint16_t held = direction == 0 ? 0 : direction > 0 ? gbs::ButtonRight : gbs::ButtonLeft;
+        gbs::update_platformer_actor(map, actor, {held, 0, 0}, config);
+        assert(actor.bounds_pixels.x == x + direction && !actor.hit_wall);
+        assert(actor.on_ground);
+        int dy = actor.bounds_pixels.y - y;
+        assert(dy >= -1 && dy <= 1);
+        if (direction == 0) assert(dy == 0);
+        else assert(direction == (mirrored ? -1 : 1) ? dy <= 0 : dy >= 0);
+    };
+    for (int pass = 0; pass < 4; ++pass) {
+        const int direction = (pass % 2 == 0 ? 1 : -1) * (mirrored ? -1 : 1);
+        for (int i = 0; i < 64; ++i) {
+            step(direction);
+            if (pass >= 2 && i % 4 == 3) step(0);
+        }
+        step(0);
+        assert(actor.bounds_pixels.y == (pass % 2 == 0 ? 80 : 112));
+    }
+    if (!mirrored && !one_way) {
+        for (int i = 0; i < 16; ++i) step(1);
+        step(0);
+        const int before_jump = actor.bounds_pixels.y;
+        gbs::update_platformer_actor(map, actor, {gbs::ButtonA, gbs::ButtonA, 0}, config);
+        assert(!actor.on_ground && actor.bounds_pixels.y < before_jump);
+        for (int i = 0; i < 24; ++i) gbs::update_platformer_actor(map, actor, {}, config);
+        assert(actor.on_ground && actor.bounds_pixels.y == before_jump);
+        for (int i = 0; i < 48; ++i) step(1);
+        assert(actor.bounds_pixels.y == 80);
+    }
+}
+
+// The outer foot can be over the low side of a peak while the other foot
+// still rests on the solid ledge. Lowering the body would create a false wall.
+void test_platformer_walks_off_ledge_onto_bridge(bool mirrored) {
+    constexpr int width = 24;
+    uint8_t flags[width * 8] {};
+    gbs::TileSlope slopes[width * 8] {};
+    const auto cell = [&](int x, int y) { return y * width + (mirrored ? width - 1 - x : x); };
+    for (int x = 0; x < 11; ++x) flags[cell(x, 4)] = gbs::TileSolid;
+    slopes[cell(11, 4)] = mirrored ? gbs::TileSlope::BlockBelowFalling : gbs::TileSlope::BlockBelowRising;
+    slopes[cell(12, 4)] = mirrored ? gbs::TileSlope::BlockBelowRising : gbs::TileSlope::BlockBelowFalling;
+    for (int x = 14; x < 19; ++x) flags[cell(x, 5)] = gbs::TileBlockTop;
+    const gbs::TileMap map {flags, width, 8, slopes};
+    auto actor = gbs::platformer_actor_from_rect({mirrored ? 112 : 64, 8, 16, 24});
+    actor.on_ground = true;
+    const uint16_t held = mirrored ? gbs::ButtonLeft : gbs::ButtonRight;
+    for (int frame = 0; frame < 30; ++frame) {
+        gbs::update_platformer_actor(map, actor, {held, 0, 0}, test_config);
+        assert(!actor.hit_wall);
+    }
+    assert(actor.on_ground && actor.bounds_pixels.y == 16);
+    assert(mirrored ? actor.bounds_pixels.x < 64 : actor.bounds_pixels.x > 112);
+}
+
 void test_platformer_snaps_to_sloped_floor() {
     const uint8_t flags[] = {
         0, 0, 0,
@@ -1192,6 +1272,12 @@ int main() {
     test_platformer_advanced_dash_and_glide_use_dedicated_buttons();
     test_platformer_lands_on_one_way_platform_from_above();
     test_platformer_can_jump_up_through_one_way_platform();
+    test_walk_across_ramp(false, false);
+    test_walk_across_ramp(true, false);
+    test_walk_across_ramp(false, true);
+    test_walk_across_ramp(true, true);
+    test_platformer_walks_off_ledge_onto_bridge(false);
+    test_platformer_walks_off_ledge_onto_bridge(true);
     test_platformer_snaps_to_sloped_floor();
     test_platformer_update_accepts_eight_pixel_slope_handoff();
     test_platformer_snaps_to_diagonal_slope_in_adjacent_tile_row();
