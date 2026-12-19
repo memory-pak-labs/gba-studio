@@ -251,13 +251,17 @@ function walkAcrossSlopes(body: PlatformerPreviewBody, map: PlatformerPreviewMap
       verticalBlocked({ ...next, y: next.y + 2 }, map, 1, bottom + 1, false, false)) {
       next.y++;
     }
+    // Keep the trailing foot on the ledge until the whole body can descend.
+    if (next.y > body.y && verticalBlocked(next, map, 1, bottom, false, false)) {
+      next.y = body.y;
+    }
     if (horizontalBlocked(next, map, direction, false) ||
         (next.y < body.y && verticalBlocked(next, map, -1, bottom, false, false))) {
       return { hit: true, supported };
     }
     body.x = next.x;
     body.y = next.y;
-    supported = floor !== null;
+    supported = floor === body.y + body.height;
     remaining -= step;
   }
   return { hit: false, supported };

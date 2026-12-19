@@ -155,6 +155,26 @@ describe("Platformer Preview physics", () => {
     }
   });
 
+  it.each([false, true])("walks from a solid ledge over a peak onto a lower bridge (mirrored %s)", mirrored => {
+    const width = 24;
+    const collisionTypes = Array<string>(width * 8).fill("free");
+    const cell = (x: number, y: number) => y * width + (mirrored ? width - 1 - x : x);
+    for (let x = 0; x < 11; x++) collisionTypes[cell(x, 4)] = "solid";
+    collisionTypes[cell(11, 4)] = mirrored ? "slope_up_left" : "slope_up_right";
+    collisionTypes[cell(12, 4)] = mirrored ? "slope_up_right" : "slope_up_left";
+    for (let x = 14; x < 19; x++) collisionTypes[cell(x, 5)] = "down";
+    const map = { width, height: 8, collisionTypes };
+    const config = { ...DEFAULT_PLATFORMER_SCENE_CONFIG, acceleration: 1, gravity: 1, walkSpeed: 2 };
+    let body = createPlatformerPreviewBody(mirrored ? 112 : 64, 8, 16, 24);
+    for (let frame = 0; frame < 30; frame++) {
+      body = stepPlatformerPreview(body, input({ left: mirrored, right: !mirrored }), config, map);
+      expect(body.hitWall).toBe(false);
+    }
+    expect(body.onGround).toBe(true);
+    expect(body.y).toBe(16);
+    expect(mirrored ? body.x < 64 : body.x > 112).toBe(true);
+  });
+
   it("snaps a non-square body to the authored slope floor", () => {
     const config = { ...DEFAULT_PLATFORMER_SCENE_CONFIG, gravity: 0 };
     const width = 4;

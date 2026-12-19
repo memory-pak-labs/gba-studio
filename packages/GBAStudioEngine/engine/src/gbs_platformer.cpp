@@ -349,13 +349,17 @@ static bool walk_across_slopes(const TileMap& map, Rect& rect, int dx, bool& hit
             probe.y += 2;
             if (rect_hits_platformer_vertical(map, probe, 1, bottom + 1, false)) ++next.y;
         }
+        // A lower slope must not drag the trailing foot into a solid floor.
+        if (next.y > rect.y && rect_hits_platformer_vertical(map, next, 1, bottom, false)) {
+            next.y = rect.y;
+        }
         if (rect_hits_platformer_horizontal(map, next, dir) ||
             (next.y < rect.y && rect_hits_platformer_vertical(map, next, -1, bottom, false))) {
             hit_wall = true;
             break;
         }
         rect = next;
-        supported = floor >= 0;
+        supported = floor == rect.bottom();
     }
     return supported;
 }

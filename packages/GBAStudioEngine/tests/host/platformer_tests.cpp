@@ -458,6 +458,29 @@ void test_walk_across_ramp(bool mirrored, bool one_way) {
     }
 }
 
+// The outer foot can be over the low side of a peak while the other foot
+// still rests on the solid ledge. Lowering the body would create a false wall.
+void test_platformer_walks_off_ledge_onto_bridge(bool mirrored) {
+    constexpr int width = 24;
+    uint8_t flags[width * 8] {};
+    gbs::TileSlope slopes[width * 8] {};
+    const auto cell = [&](int x, int y) { return y * width + (mirrored ? width - 1 - x : x); };
+    for (int x = 0; x < 11; ++x) flags[cell(x, 4)] = gbs::TileSolid;
+    slopes[cell(11, 4)] = mirrored ? gbs::TileSlope::BlockBelowFalling : gbs::TileSlope::BlockBelowRising;
+    slopes[cell(12, 4)] = mirrored ? gbs::TileSlope::BlockBelowRising : gbs::TileSlope::BlockBelowFalling;
+    for (int x = 14; x < 19; ++x) flags[cell(x, 5)] = gbs::TileBlockTop;
+    const gbs::TileMap map {flags, width, 8, slopes};
+    auto actor = gbs::platformer_actor_from_rect({mirrored ? 112 : 64, 8, 16, 24});
+    actor.on_ground = true;
+    const uint16_t held = mirrored ? gbs::ButtonLeft : gbs::ButtonRight;
+    for (int frame = 0; frame < 30; ++frame) {
+        gbs::update_platformer_actor(map, actor, {held, 0, 0}, test_config);
+        assert(!actor.hit_wall);
+    }
+    assert(actor.on_ground && actor.bounds_pixels.y == 16);
+    assert(mirrored ? actor.bounds_pixels.x < 64 : actor.bounds_pixels.x > 112);
+}
+
 void test_platformer_snaps_to_sloped_floor() {
     const uint8_t flags[] = {
         0, 0, 0,
@@ -1253,6 +1276,8 @@ int main() {
     test_walk_across_ramp(true, false);
     test_walk_across_ramp(false, true);
     test_walk_across_ramp(true, true);
+    test_platformer_walks_off_ledge_onto_bridge(false);
+    test_platformer_walks_off_ledge_onto_bridge(true);
     test_platformer_snaps_to_sloped_floor();
     test_platformer_update_accepts_eight_pixel_slope_handoff();
     test_platformer_snaps_to_diagonal_slope_in_adjacent_tile_row();
