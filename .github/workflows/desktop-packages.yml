@@ -3,6 +3,14 @@ name: Desktop packages
 on:
   workflow_dispatch:
     inputs:
+      export_qa_url:
+        description: 'Windows QA only. Send four consented synthetic reports to this HTTPS receiver instead of packaging'
+        type: string
+        default: ''
+      export_qa_version:
+        description: 'Editor version for the isolated Windows export QA build'
+        type: string
+        default: ''
       engine_pack_run_id:
         description: 'Optional prior run with an identical engine source tree and ARM-Engine-Pack artifact'
         type: string
@@ -30,13 +38,45 @@ permissions:
   actions: read
 
 concurrency:
-  group: desktop-packages-${{ github.ref }}-${{ (inputs.updater_qa_published || inputs.updater_qa_source_run_id != '') && github.run_id || 'build' }}
+  group: desktop-packages-${{ github.ref }}-${{ (inputs.export_qa_url != '' || inputs.updater_qa_published || inputs.updater_qa_source_run_id != '') && github.run_id || 'build' }}
   cancel-in-progress: true
 
 jobs:
+  export-diagnostics-qa:
+    name: Verify export report delivery (Windows)
+    if: inputs.export_qa_url != ''
+    runs-on: windows-2022
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: apps/desktop-electron
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: apps/desktop-electron/package-lock.json
+      - name: Set the candidate version in the disposable checkout
+        env:
+          QA_VERSION: ${{ inputs.export_qa_version }}
+        run: |
+          if ($env:QA_VERSION -notmatch '^[0-9]+[.][0-9]+[.][0-9]+(-rc[.][0-9]+)?$') { throw "Invalid editor version" }
+          npm pkg set "version=$env:QA_VERSION"
+      - run: npm ci
+      - run: node node_modules/electron/install.js
+      - run: npm test -- src/main/exportBudgetDiagnostics.test.ts src/main/failureSharingIpc.test.ts
+      - run: npm run build
+      - name: Verify the four previews and send each once
+        env:
+          GBA_EXPORT_QA_URL: ${{ inputs.export_qa_url }}
+        run: node scripts/smoke-export-diagnostics.mjs --send-fixtures
+
   engine-pack:
     name: Compile ARM Engine Pack
-    if: inputs.updater_qa_source_run_id == '' && !inputs.updater_qa_published
+    if: inputs.export_qa_url == '' && inputs.updater_qa_source_run_id == '' && !inputs.updater_qa_published
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -226,7 +266,7 @@ jobs:
 
   installed-updater-qa:
     name: Installed updater QA (${{ matrix.platform }})
-    if: inputs.updater_qa_source_run_id != '' && !inputs.updater_qa_published
+    if: inputs.export_qa_url == '' && inputs.updater_qa_source_run_id != '' && !inputs.updater_qa_published
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -295,7 +335,7 @@ jobs:
 
   published-updater-qa:
     name: Published updater QA (${{ matrix.platform }})
-    if: inputs.updater_qa_published
+    if: inputs.export_qa_url == '' && inputs.updater_qa_published
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
     strategy:

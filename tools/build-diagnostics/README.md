@@ -4,6 +4,12 @@ O editor envia um POST em `/v1/reports` depois de uma autorização local. O ser
 
 As preferências de envio automático para compilação e para travamentos são independentes. O editor com receptor configurado mantém localmente até oito ocorrências de travamento e encerramento por até 30 dias. Um travamento é apresentado quando a janela volta a responder. Após fechar inesperadamente, o relatório aparece ao reabrir ou recarregar o editor. O código `SESSION_INTERRUPTED` indica que a sessão anterior deixou um registro aberto. Desligamento abrupto e encerramento forçado também podem produzir esse código. Os relatórios só incluem metadados permitidos e o código do evento.
 
+Se o editor não conseguir atualizar o registro de sessão ao sair normalmente, tenta salvar apenas o identificador da sessão encerrada em um arquivo local separado. Esse comprovante evita um aviso incorreto na próxima abertura e é removido após a gravação da nova sessão. Se toda a pasta estiver indisponível, o encerramento pode ficar sem confirmação.
+
+O receptor aceita `SPRITE_PALETTE_OVERFLOW` e `UNSUPPORTED_WAV_CHANNELS` apenas na etapa `assetc`. O nome do arquivo e as instruções de correção aparecem somente no editor.
+
+Nas etapas `export` e `web-export`, o editor informa o primeiro bloqueio da preparação. Os códigos `SCENE_EXCEEDS_GBA_BACKGROUND_MAP`, `INVALID_TILE_INDEX`, `PALETTE_BANK_LIMIT_EXCEEDED` e `SPRITE_VRAM_OVERFLOW` identificam, respectivamente, tamanho do mapa, referência de tile, bancos de paleta e memória estimada dos sprites. Nomes, valores do projeto e orientações ficam no editor. Relatórios antigos com `ASSET_BUDGET` ou `UNKNOWN` continuam válidos e não são reclassificados.
+
 Ao atualizar o receptor, o SQLite adiciona a coluna de descrição aos registros existentes. Atualize o receptor antes de distribuir um editor que ofereça os novos tipos de relatório.
 
 ## Executar localmente

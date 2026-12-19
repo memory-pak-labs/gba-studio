@@ -451,6 +451,36 @@ def test_bg_budget_reserves_ui_tiles_for_pause_menu_and_dialogue():
     assert report["budget_summary"]["bg_tiles"]["remaining"] == 0
 
 
+def test_graphics_overflow_reports_only_the_blocking_image():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        output = root / "output"
+        for name in ("optional", "actor"):
+            write_indexed_png(root / f"{name}.png", 8, 8, [(0, 0, 0), (248, 0, 0)], [1] * 64)
+        project = {
+            "kind": "cutscene",
+            "template_dir": str(REPO / "templates" / "exported_cutscene"),
+            "asset_pack": {"assets": [
+                {"name": "optional", "kind": "bg", "png": "optional.png", "optional": True,
+                 "resources": {"bg_tiles": 1024}},
+                {"name": "actor", "kind": "obj", "png": "actor.png", "sprite_width": 8, "sprite_height": 8,
+                 "resources": {"obj_tiles": 1024}},
+            ]},
+        }
+        contract = root / "project.json"
+        contract.write_text(json.dumps(project), encoding="utf-8")
+        run = subprocess.run([sys.executable, str(ASSETC), "--export-project-json", str(contract), "-o", str(output)],
+                             capture_output=True, text=True)
+        assert run.returncode == 1, run.stderr
+        report = json.loads((output / "asset_pack_report.json").read_text(encoding="utf-8"))
+        assert [item["severity"] for item in report["overflow_report"]] == ["warning", "error"]
+        lines = [line for line in run.stderr.splitlines() if line.startswith("ERRO_ASSETC ")]
+        assert len(lines) == 1, run.stderr
+        error = json.loads(lines[0].split(" ", 1)[1])
+        assert error["code"] == "ASSET_BUDGET" and Path(error["source"]).name == "actor.png"
+        assert "sprite" in error["message"] and "1025" in error["message"]
+
+
 def test_asset_pack_reserves_bg_tile_zero_for_transparent_ui():
     report = run_assetc_pack({
         "assets": [{
@@ -1516,6 +1546,7 @@ def main():
     test_audio_export_serializes_psg_pan_for_all_step_kinds()
     test_oam_sprite_allocations_honor_pack_alignment()
     test_bg_budget_reserves_ui_tiles_for_pause_menu_and_dialogue()
+    test_graphics_overflow_reports_only_the_blocking_image()
     test_asset_pack_reserves_bg_tile_zero_for_transparent_ui()
     test_cutscene_steps_emit_resource_bank_groups()
     test_camera_zones_are_emitted_for_topdown_and_isometric_rooms()

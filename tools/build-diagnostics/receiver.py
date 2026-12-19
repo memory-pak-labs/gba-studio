@@ -17,7 +17,10 @@ BUILD_CAUSES = {"INVALID_IMAGE", "MISSING_INPUT", "PERMISSION_DENIED", "UNKNOWN"
           "EWRAM_OVERFLOW", "IWRAM_OVERFLOW", "ROM_OVERFLOW", "INPUTS_CHANGED",
           "TOOLCHAIN_MISSING", "ENGINE_PACK_MISSING", "ASSET_BUDGET", "MISSING_HEADER",
           "LINK_ERROR", "COMPILE_ERROR"}
-ASSETC_INPUT_CAUSES = {"INVALID_PNG_DIMENSIONS", "UNSUPPORTED_WAV_BIT_DEPTH"}
+EXPORT_CAUSES = {"SCENE_EXCEEDS_GBA_BACKGROUND_MAP", "INVALID_TILE_INDEX",
+                 "PALETTE_BANK_LIMIT_EXCEEDED", "SPRITE_VRAM_OVERFLOW"}
+ASSETC_INPUT_CAUSES = {"INVALID_PNG_DIMENSIONS", "SPRITE_PALETTE_OVERFLOW",
+                       "UNSUPPORTED_WAV_BIT_DEPTH", "UNSUPPORTED_WAV_CHANNELS"}
 RUNTIME_CAUSES = {"SESSION_INTERRUPTED", "WINDOW_UNRESPONSIVE", "RENDERER_CRASHED",
                   "RENDERER_OOM", "RENDERER_KILLED", "RENDERER_EXIT"}
 MANUAL_DESCRIPTION_LIMIT = 400
@@ -47,6 +50,7 @@ def valid(report):
     elif "description" in report:
         return False
     valid_cause = (stage in BUILD_STAGES and cause in BUILD_CAUSES
+                   or stage in {"export", "web-export"} and cause in EXPORT_CAUSES
                    or stage == "assetc" and cause in ASSETC_INPUT_CAUSES
                    or stage == "runtime" and cause in RUNTIME_CAUSES
                    or stage == "manual" and cause == "USER_REPORTED")
