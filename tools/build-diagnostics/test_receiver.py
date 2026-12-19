@@ -60,15 +60,31 @@ class ReceiverTests(unittest.TestCase):
         self.assertEqual(self.request(length="9000")[0], 413)
         self.assertEqual(self.request(method="GET")[0], 405)
 
-    def test_groups_png_dimensions_and_wav_bit_depth_as_distinct_assetc_causes(self):
-        for cause in ("INVALID_PNG_DIMENSIONS", "UNSUPPORTED_WAV_BIT_DEPTH"):
+    def test_export_budget_causes_are_scoped_and_private(self):
+        for cause in ("SCENE_EXCEEDS_GBA_BACKGROUND_MAP", "INVALID_TILE_INDEX",
+                      "PALETTE_BANK_LIMIT_EXCEEDED", "SPRITE_VRAM_OVERFLOW"):
+            for stage in ("export", "web-export"):
+                report = {**self.report, "id": str(uuid4()), "cause": cause, "stage": stage}
+                self.assertEqual(self.request(report={**report, "scene": "private"})[0], 400)
+                self.assertEqual(self.request(report={**report, "description": "private"})[0], 400)
+                for other in ("build", "assetc", "preflight", "runtime"):
+                    self.assertEqual(self.request(report={**report, "stage": other})[0], 400)
+                self.assertEqual(self.request(report=report)[0], 204)
+                self.assertEqual(self.request(report=report)[0], 204)
+        with sqlite3.connect(self.database) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM reports").fetchone()[0], 8)
+
+    def test_groups_assetc_input_causes_without_accepting_filenames(self):
+        causes = ("INVALID_PNG_DIMENSIONS", "SPRITE_PALETTE_OVERFLOW",
+                  "UNSUPPORTED_WAV_BIT_DEPTH", "UNSUPPORTED_WAV_CHANNELS")
+        for cause in causes:
             report = {**self.report, "id": str(uuid4()), "cause": cause}
             self.assertEqual(self.request(report={**report, "filename": "private.png"})[0], 400)
             self.assertEqual(self.request(report={**report, "stage": "build"})[0], 400)
             self.assertEqual(self.request(report=report)[0], 204)
         with sqlite3.connect(self.database) as db:
             rows = db.execute("SELECT cause, COUNT(*) FROM reports GROUP BY cause ORDER BY cause").fetchall()
-        self.assertEqual(rows, [("INVALID_PNG_DIMENSIONS", 1), ("UNSUPPORTED_WAV_BIT_DEPTH", 1)])
+        self.assertEqual(rows, [(cause, 1) for cause in causes])
 
     def test_accepts_runtime_reports_and_shows_only_escaped_manual_descriptions(self):
         auth = "Basic " + base64.b64encode(b"team:team-password").decode()

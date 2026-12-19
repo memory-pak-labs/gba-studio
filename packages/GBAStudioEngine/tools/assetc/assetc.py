@@ -253,9 +253,13 @@ def palette_mapping_error(color_counts, palette, nearest_cache=None):
     )
 
 
-def reject_asset_input(code, source, message):
+def report_asset_input_error(code, source, message):
     diagnostic = {"code": code, "source": str(source), "message": message}
     print(f"ERRO_ASSETC {json.dumps(diagnostic)}", file=sys.stderr)
+
+
+def reject_asset_input(code, source, message):
+    report_asset_input_error(code, source, message)
     raise SystemExit(f"{Path(source).name}: {message}")
 
 
@@ -776,7 +780,7 @@ def normalize_obj_transparency(colors, indices, transparent_color_index):
     return normalized_colors, normalized_indices
 
 
-def prepare_obj_asset_pixels(colors, indices, transparent_index, asset):
+def prepare_obj_asset_pixels(colors, indices, transparent_index, asset, source=None):
     sprite_bpp = int(asset.get("sprite_bpp", 4))
     if sprite_bpp not in (4, 8):
         raise SystemExit(f"{asset.get('name', 'asset')}: sprite_bpp suporta somente 4 ou 8")
@@ -808,9 +812,10 @@ def prepare_obj_asset_pixels(colors, indices, transparent_index, asset):
     if reserve_transparency and transparent_index is None and 0 in normalized_indices:
         visible_color_limit = 15 if sprite_bpp == 4 else 255
         if len(normalized_colors) > visible_color_limit:
-            raise SystemExit(
-                f"{asset.get('name', 'asset')}: OBJ opaco precisa reservar uma cor para transparencia;"
-                f" a paleta tem mais de {visible_color_limit} cores visiveis"
+            reject_asset_input(
+                "SPRITE_PALETTE_OVERFLOW", source or asset.get("png") or asset.get("name", "sprite"),
+                f"O sprite de {sprite_bpp} bpp precisa reservar uma cor para transparência. "
+                f"Reduza a paleta para até {visible_color_limit} cores visíveis e reimporte a imagem.",
             )
         normalized_colors = [(0, 0, 0), *normalized_colors]
         normalized_indices = [index + 1 for index in normalized_indices]
@@ -866,7 +871,7 @@ def plan_pack_obj_palettes(assets, base_dir):
     for a in [*four, *eight]:
         bpp = int(a.get("sprite_bpp", 4))
         _, _, colors, indices, transparent = read_png(base_dir / a["png"], max_colors=None if bpp == 8 else 16, include_transparency=True)
-        colors, indices = prepare_obj_asset_pixels(colors, indices, transparent, a)
+        colors, indices = prepare_obj_asset_pixels(colors, indices, transparent, a, base_dir / a["png"])
         visible[id(a)] = list(dict.fromkeys(rgb15(colors[i]) for i in indices if i != 0))
 
     # Only shared 8bpp sheets join scene masters. Shared 4bpp icons retain a
@@ -1225,6 +1230,10 @@ def reduce_background_tile_patterns_by_bank(occurrences, banks, tile_budget):
     }
 
 
+class BackgroundTileOverflow(SystemExit):
+    """A tilemap format limit reached before the pack allocator runs."""
+
+
 def build_4bpp_background(
     width,
     height,
@@ -1283,7 +1292,7 @@ def build_4bpp_background(
         )
         if matched is None:
             if optimize_tile_budget is None and len(tiles) >= 1024:
-                raise SystemExit("background regular suporta no maximo 1024 tiles unicos")
+                raise BackgroundTileOverflow("O fundo regular ultrapassa o limite de 1024 tiles únicos.")
             tile_key, _flags, packed = variants[0]
             tile_lookup[tile_key] = len(tiles)
             tiles.append(packed)
@@ -1480,7 +1489,7 @@ def build_affine_tiles(width, height, indices, optimize_tile_budget=None):
     if optimize_tile_budget is not None:
         tiles, tilemap_entries = _reduce_affine_tiles(tiles, tilemap_entries, optimize_tile_budget, reserve_blank=paged)
     elif len(tiles) > 256:
-        raise SystemExit("affine background suporta no maximo 256 tiles unicos")
+        raise BackgroundTileOverflow("O fundo affine ultrapassa o limite de 256 tiles únicos.")
 
     result = tiles, tilemap_entries, tilemap_width, tilemap_height
     AFFINE_TILE_CACHE[cache_key] = result
@@ -1505,7 +1514,7 @@ def build_indexed_background_tiles(width, height, indices, max_source_tiles=1024
                 tiles.append(packed)
             tilemap_entries.append(tile_lookup[tile_key])
     if len(tiles) > max_source_tiles:
-        raise SystemExit(f"indexed background suporta no maximo {max_source_tiles} tiles fonte")
+        raise BackgroundTileOverflow(f"O fundo indexado ultrapassa o limite de {max_source_tiles} tiles únicos.")
     return tiles, tilemap_entries, tilemap_width, tilemap_height
 
 
@@ -2295,7 +2304,7 @@ def obj_sprite_tile_lookup_for_asset(asset_report, base_dir, asset_id, descripti
     sprite_bpp = assetc_arg_int(args, "--sprite-bpp", 4)
     width, height, colors, indices, transparent = read_png(path, max_colors=None if sprite_bpp == 8 else 16, include_transparency=True, _source_bytes=source_bytes)
     if "obj_pixel_options" in header:
-        colors, indices = prepare_obj_asset_pixels(colors, indices, transparent, header["obj_pixel_options"])
+        colors, indices = prepare_obj_asset_pixels(colors, indices, transparent, header["obj_pixel_options"], path)
     destination_tile = assetc_arg_int(args, "--destination-tile", 0)
     palette_bank = assetc_arg_int(args, "--palette-bank", 0)
     sprite_width = 16
@@ -3155,7 +3164,10 @@ def convert_wav_to_pcm8(path, target_sample_rate=None):
     if compression != "NONE":
         raise SystemExit("WAV precisa ser PCM sem compressao")
     if channels <= 0 or channels > 2:
-        raise SystemExit("WAV suporta mono ou stereo nesta versao")
+        reject_asset_input(
+            "UNSUPPORTED_WAV_CHANNELS", path,
+            f"O WAV tem {channels} canais. Converta o áudio para mono ou estéreo e reimporte o efeito.",
+        )
     if sample_width not in (1, 2):
         reject_asset_input(
             "UNSUPPORTED_WAV_BIT_DEPTH", path,
@@ -5668,6 +5680,16 @@ PACK_RESOURCE_LIMITS = {
 PACK_BUDGET_WARNING_PERCENT = 80
 PACK_SPLIT_RECOMMENDATION_PERCENT = 50
 
+BACKGROUND_TILE_HINT = "Reutilize blocos de 8 × 8 pixels ou reduza a área do fundo."
+GRAPHICS_BUDGET_HINTS = {
+    "bg_tiles": ("tiles de fundo", BACKGROUND_TILE_HINT),
+    "affine_bg_tiles": ("tiles de fundo affine", BACKGROUND_TILE_HINT),
+    "obj_tiles": ("tiles de sprite", "Reduza o tamanho ou o número de quadros do sprite."),
+    "bg_palette_colors": ("cores de fundo", "Compartilhe paletas entre os fundos ou use menos cores."),
+    "obj_palette_colors": ("cores de sprite", "Compartilhe paletas entre os sprites ou use menos cores."),
+    "oam_sprites": ("sprites na tela", "Reduza o número de sprites simultâneos ou simplifique os personagens."),
+}
+
 PACK_PRODUCTION_PROFILE_LIMITS = {
     "global": {
         "bg_tiles": (60, 80),
@@ -5941,6 +5963,7 @@ def pack_png_resources(asset, base_dir):
             indices,
             transparent_index,
             asset,
+            path,
         )
         sprite_width = int(asset.get("sprite_width", 16))
         sprite_height = int(asset.get("sprite_height", 16))
@@ -6096,7 +6119,7 @@ def pack_global_obj_palette_key(asset, base_dir):
         return None
     bpp = int(asset.get("sprite_bpp", 4))
     _width, _height, colors, indices, transparent = read_png(base_dir / asset["png"], max_colors=None if bpp == 8 else 16, include_transparency=True)
-    colors, _indices = prepare_obj_asset_pixels(colors, indices, transparent, asset)
+    colors, _indices = prepare_obj_asset_pixels(colors, indices, transparent, asset, base_dir / asset["png"])
     count = len(asset["object_palette_plan"]["values"]) if "object_palette_plan" in asset else 256 if bpp == 8 else 16
     values = [rgb15(color) for color in colors]
     return tuple(values + [0] * (count - len(values)))
@@ -6184,7 +6207,10 @@ def pack_asset_resources(asset, base_dir):
     if asset.get("kind") == "palette":
         resources[inline_palette_resource(asset)] = 16
     elif "png" in asset:
-        resources.update(pack_png_resources(asset, base_dir))
+        try:
+            resources.update(pack_png_resources(asset, base_dir))
+        except BackgroundTileOverflow as error:
+            reject_asset_input("ASSET_BUDGET", base_dir / asset["png"], f"{error} {BACKGROUND_TILE_HINT}")
     manual = asset.get("resources", {})
     if manual is not None and not isinstance(manual, dict):
         raise SystemExit("resources precisa ser objeto")
@@ -8071,6 +8097,7 @@ def emit_asset_header_from_pack_entry(asset, base_dir, symbol, allocation=None):
             indices,
             transparent_index,
             asset,
+            image_path,
         )
         return emit_sprite_header(
             symbol,
@@ -21952,6 +21979,31 @@ class RuntimeDataCache:
             write_text_if_changed(self.path, json.dumps({"schema": 1, "headers": self.entries}, indent=2) + "\n")
 
 
+def report_graphics_overflow(asset_report):
+    # Use this run's allocations, never a previous report left in the export directory.
+    for allocation in asset_report["allocations"]:
+        source = allocation["source"].get("png", {}).get("path")
+        if not source:
+            continue
+        for error in allocation["diagnostics"]:
+            if error["severity"] != "error" or error["code"] != "GBS_ASSET_PACK_RESOURCE_OVERFLOW":
+                continue
+            hint = GRAPHICS_BUDGET_HINTS.get(error["resource"])
+            if not hint:
+                continue
+            unit, action = hint
+            requested = error["requested"]
+            available = error["largest_free_block"]
+            if error["allocation_mode"] == "fixed":
+                reason = "A posição reservada está indisponível. Revise a posição inicial."
+            elif requested > available:
+                reason = f"O maior bloco livre comporta {available}."
+            else:
+                reason = "Não há espaço contínuo compatível em todas as cenas que usam este arquivo."
+            report_asset_input_error("ASSET_BUDGET", source, f"A imagem precisa de {requested} {unit}. {reason} {action}")
+            return
+
+
 def emit_export_project(project_data, base_dir, output_dir, timings=None):
     if not isinstance(project_data, dict):
         raise SystemExit("export project json precisa ser objeto")
@@ -22015,6 +22067,7 @@ def emit_export_project(project_data, base_dir, output_dir, timings=None):
             encoding="utf-8",
         )
         if not asset_report["ok"]:
+            report_graphics_overflow(asset_report)
             return asset_report, False
 
         assets = asset_pack.get("assets", [])

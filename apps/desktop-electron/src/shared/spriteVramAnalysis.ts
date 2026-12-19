@@ -8,7 +8,7 @@ export const spriteVramHighUsageThresholdBytes = 32 * 1024;
 
 export const spriteVramWarningLabels = {
   horizontalOBJTileLimit: "Frame largo: sera decomposto em multiplos OBJs do GBA.",
-  highVRAMUsage: "Uso estimado de VRAM acima de 32 KB; reduza frames unicos ou reutilize frames."
+  highVRAMUsage: "O uso estimado de memória de vídeo ultrapassa 32 KB. Reduza o tamanho ou a quantidade de quadros da animação."
 } as const;
 
 export type SpriteVramWarning = typeof spriteVramWarningLabels[keyof typeof spriteVramWarningLabels];
@@ -66,7 +66,7 @@ function uniqueFrameCount(input: SpriteVramAnalysisInput): number {
   return frameCount;
 }
 
-export function auditProjectSpriteVramWarnings(data: GBAProjectData): string[] {
+function auditProjectSpriteVramMessages(data: GBAProjectData, label?: SpriteVramWarning): string[] {
   const animations = Array.isArray(data.animations) ? data.animations : [];
   const warnings = new Set<string>();
 
@@ -88,6 +88,7 @@ export function auditProjectSpriteVramWarnings(data: GBAProjectData): string[] {
     });
 
     for (const warning of analysis.warnings) {
+      if (label && warning !== label) continue;
       warnings.add(`${name} (${spriteSheet}): ${warning}`);
     }
   }
@@ -95,8 +96,8 @@ export function auditProjectSpriteVramWarnings(data: GBAProjectData): string[] {
   return [...warnings];
 }
 
-function auditProjectSpriteVramMessages(data: GBAProjectData, label: string): string[] {
-  return auditProjectSpriteVramWarnings(data).filter((warning) => warning.includes(label));
+export function auditProjectSpriteVramWarnings(data: GBAProjectData): string[] {
+  return auditProjectSpriteVramMessages(data);
 }
 
 /** Wide logical frames are supported by the metasprite exporter and remain visible as export notes. */

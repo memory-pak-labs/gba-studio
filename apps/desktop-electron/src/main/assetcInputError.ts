@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { EngineProjectExportAsset } from "../shared/engineProjectExport.js";
-import { assetcInputCauses, type AssetcInputCause } from "../shared/failureSharing.js";
+import { assetcInputCauses, type AssetcInputCause, type ExportBudgetCause } from "../shared/failureSharing.js";
 
 export class AssetcInputError extends Error {
   constructor(message: string, readonly assetcCause: AssetcInputCause) {
@@ -33,9 +33,16 @@ export function readAssetcInputError(
   return new AssetcInputError(`Arquivo "${filename}". ${message}`, cause);
 }
 
-export function exportFailureDetails(error: unknown): { error: string; assetcCause?: AssetcInputCause } {
+export class ExportBudgetError extends Error {
+  constructor(message: string, readonly exportCause: ExportBudgetCause) {
+    super(message);
+  }
+}
+
+export function exportFailureDetails(error: unknown): { error: string; assetcCause?: AssetcInputCause; exportCause?: ExportBudgetCause } {
   return {
     error: error instanceof Error ? error.message : String(error),
+    ...(error instanceof ExportBudgetError ? { exportCause: error.exportCause } : {}),
     ...(error instanceof AssetcInputError ? { assetcCause: error.assetcCause } : {})
   };
 }

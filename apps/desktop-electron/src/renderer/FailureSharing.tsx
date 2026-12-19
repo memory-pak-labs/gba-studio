@@ -63,7 +63,7 @@ export function PrivacySettings() {
 }
 
 const runtimeMessages: Record<string, string> = {
-  SESSION_INTERRUPTED: "A sessão anterior foi interrompida. A causa da interrupção é desconhecida.",
+  SESSION_INTERRUPTED: "O editor não conseguiu confirmar o encerramento da sessão anterior. Isso pode acontecer após um fechamento forçado ou uma queda de energia.",
   WINDOW_UNRESPONSIVE: "A janela do editor parou de responder.",
   RENDERER_OOM: "O processo da janela ficou sem memória.",
   RENDERER_CRASHED: "A janela do editor fechou inesperadamente.",

@@ -5,8 +5,8 @@ import type { GBAProjectData } from "./projectFile.js";
 export const tilemapGbaMaxTileIndex = 1023;
 
 export const tilemapAuditWarningLabels = {
-  tileIndexAboveHardwareLimit: "Tilemap referencia indice acima do limite pratico do GBA (1023).",
-  negativeTileIndex: "Tilemap contem indice de tile negativo invalido."
+  tileIndexAboveHardwareLimit: "O índice de tile ultrapassa o limite de 1023.",
+  negativeTileIndex: "O mapa contém um índice de tile negativo inválido."
 } as const;
 
 function projectArray(data: GBAProjectData, key: string): Record<string, unknown>[] {

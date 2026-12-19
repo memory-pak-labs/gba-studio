@@ -529,10 +529,16 @@ export function buildGbaHardwareContract(data: GBAProjectData): GbaHardwareContr
   };
 }
 
+export function gbaHardwareBlockers(data: GBAProjectData): GbaHardwareIssue[] {
+  return buildGbaHardwareContract(data).issues.filter(item => item.severity === "error");
+}
+
+export function formatHardwareBlocker(item: GbaHardwareIssue): string {
+  return `GBA hardware ${item.code}: ${item.message}`;
+}
+
 export function auditGbaHardwareBlockingErrors(data: GBAProjectData): string[] {
-  return buildGbaHardwareContract(data).issues
-    .filter((item) => item.severity === "error")
-    .map((item) => `GBA hardware ${item.code}: ${item.message}`);
+  return gbaHardwareBlockers(data).map(formatHardwareBlocker);
 }
 
 export function auditGbaHardwareWarnings(data: GBAProjectData): string[] {

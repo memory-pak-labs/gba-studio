@@ -7,7 +7,7 @@ import { generateEngineProjectExport, type EngineProjectExport } from "../shared
 import type { GBAProjectData } from "../shared/projectFile.js";
 import { resolvePluginPathWithinRoot } from "../shared/pluginPathContainment.js";
 import { writeEngineProjectExport } from "./engineProjectExport.js";
-import { AssetcInputError } from "./assetcInputError.js";
+import { AssetcInputError, ExportBudgetError } from "./assetcInputError.js";
 
 export interface WebProjectExport {
   target: string;
@@ -457,7 +457,7 @@ export async function ensureWebExportRomSource(
     }
     return { romSourcePath: null, source: "none", buildError: "Build de ROM nao produziu arquivo jogavel." };
   } catch (error) {
-    if (options.requireRom && error instanceof AssetcInputError) throw error;
+    if (options.requireRom && (error instanceof AssetcInputError || error instanceof ExportBudgetError)) throw error;
     return {
       romSourcePath: null,
       source: "none",
