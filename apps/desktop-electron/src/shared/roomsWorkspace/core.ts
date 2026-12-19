@@ -1,4 +1,4 @@
-import { detachManualTiles, resizeTerrains } from "../terrainPaint.js";
+import { detachManualTiles, resizeTerrains, supportsTerrainScene } from "../terrainPaint.js";
 import { gameplayScaleType, scaleSceneType } from "../gameplayScaleProfiles.js";
 import { normalizeRoomScaleProfile, scaleProfilesForSceneType, type RoomScaleProfileID } from "../roomScaleProfiles.js";
 import { mapAuthoredEventCommands } from "../authoredEventCommands.js";
@@ -4126,7 +4126,7 @@ export function duplicateRoomInProject(data: GBAProjectData, options: DuplicateR
 export function createEditableTerrainCopy(data:GBAProjectData, sourceRoomID:string, columns:number, rows:number):GBAProjectData {
   const rooms = projectRooms(data);
   const source = rooms.find((r,i)=>roomID(r,i)===sourceRoomID);
-  if (!source || source.sceneType !== "topdown" || !source.gbStudioUseBackgroundLayout ||
+  if (!source || !supportsTerrainScene(source.sceneType) || !source.gbStudioUseBackgroundLayout ||
       !Number.isSafeInteger(columns) || !Number.isSafeInteger(rows) || columns<1 || rows<1) return data;
   const width = Number(source.width), height = Number(source.height);
   const newRoomID = crypto.randomUUID();
@@ -4136,7 +4136,7 @@ export function createEditableTerrainCopy(data:GBAProjectData, sourceRoomID:stri
   const next = duplicateRoomInProject(data,{sourceRoomID,newRoomID,newName});
   if (next===data) return data;
   const room = projectRooms(next).find(r=>r.id===newRoomID)!;
-  const layers = ensureRoomSceneTileLayers(room,"topdown");
+  const layers = ensureRoomSceneTileLayers(room,String(room.sceneType));
   const bg = layers.find(l=>l.mapping==="BG2")!;
   const fits = width === columns && height === rows;
   bg.tilemap = Array.from({length: width*height},(_,i)=>fits ? i+1 : -1);

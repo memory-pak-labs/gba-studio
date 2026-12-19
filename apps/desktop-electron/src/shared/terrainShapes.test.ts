@@ -1,7 +1,15 @@
 import { expect, it } from "vitest";
 import { blobMask, blobMasks, createTerrain, terrainPieces, missingPieces } from "./terrainShapes.js";
-import { applyTerrainStroke, saveTerrain, terrainRooms, terrainIssue, copyTerrainRegion } from "./terrainPaint.js";
 import {
+  terrainUsage,
+  applyTerrainStroke,
+  saveTerrain,
+  terrainRooms,
+  terrainIssue,
+  copyTerrainRegion
+} from "./terrainPaint.js";
+import {
+  setActiveTileLayerMappingInProject,
   createEditableTerrainCopy,
   applyRoomTileBrushInProject,
   updateRoomFieldsInProject
@@ -11,11 +19,11 @@ import { createBlankProjectWithScene } from "../testFixtures/blankProject.js";
 
 const grass = createTerrain("grass", "Grama", "map.png", 4, 5, "quarters");
 const lake = { ...grass, id: "lake", name: "Lago", pieces: [...grass.pieces].reverse() };
-function map() {
+function map(sceneType = "topdown") {
   const scene = (id: string) => ({
     id,
     name: id,
-    sceneType: "topdown",
+    sceneType,
     width: 68,
     height: 20,
     tilemapIndexBase: 1,
@@ -109,6 +117,89 @@ it("exporta os blocos completos mesmo se o redimensionamento cortar a última co
   expect(terrainIssue(resized, terrainRooms(resized)[0], grass)).toMatch(/pares/);
   expect(tiles(resized).slice(64, 66)).toEqual([1, 2]);
   expect(buildEngineExportProjectContract(resized).topdown_project!.rooms[0].visual_tiles).toEqual(tiles(resized));
+});
+
+it.each(["topdown", "platformer"])("separa o terreno das colisões e das duas camadas em %s", (kind) => {
+  const data = map(kind);
+  const source = terrainRooms(data)[0];
+  source.collisionTypes = [
+    "solid",
+    "down",
+    "up",
+    "left",
+    "right",
+    "water",
+    "damage",
+    "ladder",
+    "slope_up_right",
+    "slope_up_left",
+    "free"
+  ];
+  const base = paint(data, [0, 2]);
+  const overlay = setActiveTileLayerMappingInProject(base, "BG1");
+  const painted = paint(overlay, [0], "lake");
+  expect(tiles(painted).slice(0, 4)).toEqual([20, 19, 5, 2]);
+  expect(terrainUsage(painted, "lake")).toHaveLength(1);
+  const moved = copyTerrainRegion(painted, "cena_1", 0, 0, 6, true);
+  expect(tiles(moved).slice(0, 8)).toEqual([1, 6, 5, 2, 0, 0, 20, 19]);
+  const erased = paint(moved, [6], "lake", true);
+  expect(tiles(erased)).toEqual(tiles(base));
+  expect(tiles(overlay)).toEqual(tiles(base));
+  expect(terrainRooms(erased)[0].collisionTypes).toEqual(source.collisionTypes);
+  expect(terrainRooms(erased)[0].eventBindings).toEqual(source.eventBindings);
+
+  // Re-open with stale visual caches and a different active layer. Both layers must be resolved from ownership.
+  const saved = setActiveTileLayerMappingInProject(JSON.parse(JSON.stringify(moved)), "BG2");
+  const room = terrainRooms(saved)[0];
+  const layers = room.tileLayers as Array<{ mapping: string; tilemap: number[] }>;
+  for (const l of layers) l.tilemap.fill(-1);
+  const output = buildEngineExportProjectContract(saved);
+  const exported = kind === "topdown" ? output.topdown_project!.rooms[0] : output.platformer_project!.rooms[0];
+  expect(exported.visual_tiles.slice(0, 4)).toEqual([1, 6, 5, 2]);
+  if (kind === "topdown") {
+    expect(output.topdown_project!.rooms[0].foreground_tiles?.slice(0, 8)).toEqual([
+      -1, -1, -1, -1, -1, -1, 20, 19
+    ]);
+  } else {
+    const maps = output.platformer_project!.rooms[0].background_layers!;
+    const fg = maps.find((l) => l.layer === "bg1")!;
+    expect(fg.tiles.slice(0, 8)).toEqual([0, 0, 0, 0, 0, 0, 20, 19]);
+    expect(fg.tilemap_layout).toBe("editor_tiles");
+    expect(maps.find((l) => l.layer === "bg2")?.tiles).toEqual(exported.visual_tiles);
+    expect(output.platformer_project!.rooms[0].hazards?.[0].area).toMatchObject({ x: 48, y: 0 });
+  }
+  expect(exported.collision_types!.slice(0, 11)).toEqual(source.collisionTypes);
+  expect(exported.collision_flags.slice(0, 11)).toEqual([1, 2, 4, 16, 8, 32, 64, 128, 0, 0, 0]);
+  expect(exported.collision_slopes!.slice(8, 10)).toEqual([2, 4]);
+  expect(layers.every((l) => l.tilemap.every((i) => i === -1))).toBe(true);
+});
+
+it("respeita os bloqueios por camada, inclusive ao editar a biblioteca, e não converte índices antigos", () => {
+  const base = paint(map("platformer"), [0]);
+  const active = setActiveTileLayerMappingInProject(base, "BG1");
+  terrainRooms(active)[0].layerEditing = { BG2: { locked: true } };
+  const result = paint(active, [2]);
+  expect(tiles(result).slice(0, 4)).toEqual([1, 2, 1, 2]);
+  expect(saveTerrain(result, { ...grass, pieces: [17, ...grass.pieces.slice(1)] })).toBe(result);
+  expect(paint(setActiveTileLayerMappingInProject(result, "BG0"), [6])).toEqual(
+    setActiveTileLayerMappingInProject(result, "BG0")
+  );
+  terrainRooms(result)[0].layerEditing = { BG1: { hidden: true } };
+  expect(paint(result, [4])).toBe(result);
+  expect(copyTerrainRegion(result, "cena_1", 2, 2, 4, true)).toBe(result);
+  const legacy = setActiveTileLayerMappingInProject(base, "BG1");
+  delete terrainRooms(legacy)[0].tilemapIndexBase;
+  expect(paint(legacy, [4])).toBe(legacy);
+});
+
+it("reassocia as duas camadas da cena, mantém os retoques e recompõe após redimensionar", () => {
+  const both = paint(setActiveTileLayerMappingInProject(paint(map("platformer"), [0]), "BG1"), [2, 4]);
+  const local = saveTerrain(both, { ...lake, id: "custom" }, { roomID: "cena_1", previousID: "grass" });
+  expect(terrainUsage(local, "grass")).toHaveLength(0);
+  expect(tiles(local).slice(0, 6)).toEqual([20, 19, 20, 15, 16, 19]);
+  const manual = applyRoomTileBrushInProject(local, "cena_1", { cellIndex: 3, tileID: 9, tool: "brush" });
+  const resized = updateRoomFieldsInProject(manual, "cena_1", { width: 70 });
+  expect(tiles(paint(resized, [2, 6])).slice(0, 8)).toEqual([20, 19, 20, 9, 20, 19, 1, 2]);
 });
 
 it("move ou copia uma seleção mista sem transformar retoques em terreno", () => {

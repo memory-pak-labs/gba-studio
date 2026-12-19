@@ -6791,7 +6791,7 @@ function buildPlatformerRooms(
   actorSizePx: number,
   startMenuScriptIndex = -1
 ): EngineExportPlatformerRoom[] {
-  const rooms = exportRoomsForKind(data, "platformer");
+  const rooms = exportRoomsForKind(data, "platformer").map(room => resolveTerrainExport(data, room));
   const events = projectArray(data, "events");
   const dialogues = projectArray(data, "dialogues");
   const audioItems = projectArray(data, "audioItems");

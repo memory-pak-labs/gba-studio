@@ -98,8 +98,15 @@ export function terrainLibrary(data: GBAProjectData): Terrain[] {
   );
 }
 
+const terrainMappings = ["BG2", "BG1"] as const;
+export function supportsTerrainScene(sceneType: unknown) {
+  return sceneType === "topdown" || sceneType === "platformer";
+}
+
 export function terrainUsage(data: GBAProjectData, id: string): Room[] {
-  return terrainRooms(data).filter((r) => Object.values(cellsFor(r, "BG2")).includes(id));
+  return terrainRooms(data).filter((room) =>
+    terrainMappings.some((mapping) => Object.values(cellsFor(room, mapping)).includes(id))
+  );
 }
 
 function layerOf(room: Room, mapping: Mapping) {
@@ -108,19 +115,38 @@ function layerOf(room: Room, mapping: Mapping) {
     : undefined;
 }
 
+function terrainLayerIssue(data: GBAProjectData, room: Room, mapping: Mapping, action: "paint" | "export") {
+  if (!supportsTerrainScene(room.sceneType) || gbaVideoModeFromProjectData(data) !== 0)
+    return "Use uma cena de Aventura ou Plataforma no modo 0.";
+  if (mapping !== "BG2" && mapping !== "BG1") return "Selecione BG2 ou BG1 para pintar terrenos.";
+  if (action === "paint" && (Number(room.width) % 2 || Number(room.height) % 2))
+    return "Use largura e altura pares para blocos de 16 × 16.";
+  const blocked = terrainBlockReason(data, action === "export" ? { ...room, layerEditing: {} } : room, mapping);
+  if (blocked) return blocked;
+  const layer = layerOf(room, mapping);
+  if (layer?.tileSourceAssetNames?.some((name) => name && name !== room.backgroundAssetName))
+    return "Use uma só imagem na camada " + mapping + ".";
+  // tilemapIndexBase belongs to the room. Switching it for BG1 would reinterpret a legacy BG2.
+  if (
+    room.tilemapIndexBase !== 1 &&
+    ((Array.isArray(room.tilemap) && room.tilemap.some((v) => v > 0)) ||
+      (Array.isArray(room.tileLayers) &&
+        room.tileLayers.some((l) => Array.isArray(l?.tilemap) && l.tilemap.some((v: number) => v > 0))))
+  )
+    return "Este mapa usa índices antigos. Crie uma cena com tiles editáveis.";
+  return "";
+}
+
 export function terrainIssue(
   data: GBAProjectData,
   room: Room,
   t: Terrain,
+  mapping: Mapping = activeTileLayerMappingFromProject(data),
   action: "paint" | "export" = "paint"
 ): string {
-  if (room.sceneType !== "topdown" || gbaVideoModeFromProjectData(data) !== 0)
-    return "Use uma cena de Aventura no modo 0.";
-  if (action === "paint" && (Number(room.width) % 2 || Number(room.height) % 2))
-    return "Use largura e altura pares para blocos de 16 × 16.";
-  if (room.backgroundAssetName !== t.source) return "Selecione o tileset " + t.source + " para este terreno.";
-  const blocked = terrainBlockReason(data, room, "BG2");
+  const blocked = terrainLayerIssue(data, room, mapping, action);
   if (blocked) return blocked;
+  if (room.backgroundAssetName !== t.source) return "Selecione o tileset " + t.source + " para este terreno.";
   const asset = Array.isArray(data.assets) ? data.assets.find((a) => a?.name === t.source) : null;
   const metadata = child(asset?.metadata);
   if ([asset?.kind, metadata.kind].some((k) => k === "paged_bg" || k === "affine_bg"))
@@ -134,15 +160,6 @@ export function terrainIssue(
     (metadata.height && metadata.height !== t.rows * 8)
   ) {
     return "Confira as dimensões e a grade de 8 × 8 do tileset " + t.source + ".";
-  }
-  const layer = layerOf(room, "BG2");
-  if (layer?.tileSourceAssetNames?.some((name) => name && name !== t.source))
-    return "Use uma só imagem na camada BG2.";
-  if (
-    room.tilemapIndexBase !== 1 &&
-    (layer?.tilemap ?? (room.tilemap as number[] | undefined))?.some((v) => v > 0)
-  ) {
-    return "Este mapa usa índices antigos. Crie uma cena com tiles editáveis.";
   }
   const missing = missingPieces(t);
   return missing.length ? `${t.name} · ${t.source} · falta a peça ${missing[0] + 1}.` : "";
@@ -224,30 +241,33 @@ function updateTerrainTiles(
   writeTiles(room, layer, resolveTiles(data, room, cells, touched));
 }
 
-function rebuildBase(data: GBAProjectData, room: Room) {
-  const layers = ensureRoomSceneTileLayers(room, "topdown");
-  const cells = cellsFor(room, "BG2");
-  updateTerrainTiles(
-    data,
-    room,
-    layers.find((l) => l.mapping === "BG2")!,
-    cells,
-    Object.keys(cells).map(Number)
-  );
+function rebuildTerrainLayers(data: GBAProjectData, room: Room, mappings: Mapping[]) {
+  const layers = ensureRoomSceneTileLayers(room, String(room.sceneType));
+  for (const layer of layers) {
+    if (!mappings.includes(layer.mapping)) continue;
+    const cells = cellsFor(room, layer.mapping);
+    updateTerrainTiles(data, room, layer, cells, Object.keys(cells).map(Number));
+  }
   room.tilemap = composeSceneTilemap(layers, Number(room.width), Number(room.height));
 }
 
 export function resolveTerrainExport(data: GBAProjectData, room: Room): Room {
-  const used = new Set(Object.values(cellsFor(room, "BG2")).filter((id) => !id.startsWith("four:")));
-  if (!used.size) return room;
-  for (const id of used) {
-    const t = terrainLibrary(data).find((t) => t.id === id);
-    if (!t) throw new Error("Terreno ausente em " + room.name + " · " + id);
-    const issue = terrainIssue(data, { ...room, layerEditing: {} }, t, "export");
-    if (issue) throw new Error(room.name + " · " + issue);
+  if (!room.terrainCells) return room;
+  const mappings: Mapping[] = [];
+  for (const mapping of terrainMappings) {
+    const used = new Set(Object.values(cellsFor(room, mapping)).filter((id) => !id.startsWith("four:")));
+    if (!used.size) continue;
+    for (const id of used) {
+      const t = terrainLibrary(data).find((t) => t.id === id);
+      if (!t) throw new Error("Terreno ausente em " + room.name + " · " + mapping + " · " + id);
+      const issue = terrainIssue(data, room, t, mapping, "export");
+      if (issue) throw new Error(room.name + " · " + mapping + " · " + issue);
+    }
+    mappings.push(mapping);
   }
+  if (!mappings.length) return room;
   const exported = { ...room };
-  rebuildBase(data, exported);
+  rebuildTerrainLayers(data, exported, mappings);
   return exported;
 }
 
@@ -257,8 +277,6 @@ export function saveTerrain(
   replaceInRoom?: { roomID: string; previousID: string }
 ): GBAProjectData {
   if (!t.name.trim() || !t.source || !t.id || t.id.startsWith("four:")) return data;
-  const refs = terrainUsage(data, t.id);
-  if (refs.some((r) => terrainIssue(data, r, t))) return data;
   const next = structuredClone(data);
   const tools = child(next.advancedTools);
   const entries = Array.isArray(tools.autotileSets) ? tools.autotileSets : [];
@@ -266,14 +284,20 @@ export function saveTerrain(
   next.advancedTools = tools;
   const rooms = terrainRooms(next);
   for (const [i, room] of rooms.entries()) {
-    const cells = cellsFor(room, "BG2");
-    if (replaceInRoom && (room.id ?? `room-${i + 1}`) === replaceInRoom.roomID) {
-      if (terrainIssue(next, room, t)) return data;
-      for (const key of Object.keys(cells).map(Number))
-        if (cells[key] === replaceInRoom.previousID) cells[key] = t.id;
-      writeCells(room, "BG2", cells);
+    const local = replaceInRoom && (room.id ?? `room-${i + 1}`) === replaceInRoom.roomID;
+    const changed: Mapping[] = [];
+    for (const mapping of terrainMappings) {
+      const cells = cellsFor(room, mapping);
+      const previous = local ? replaceInRoom.previousID : t.id;
+      if (!Object.values(cells).includes(previous)) continue;
+      if (terrainIssue(next, room, t, mapping)) return data;
+      if (local) {
+        for (const key of Object.keys(cells).map(Number)) if (cells[key] === previous) cells[key] = t.id;
+        writeCells(room, mapping, cells);
+      }
+      changed.push(mapping);
     }
-    if (Object.values(cells).includes(t.id)) rebuildBase(next, room);
+    if (changed.length) rebuildTerrainLayers(next, room, changed);
   }
   publishRooms(next, rooms);
   return next;
@@ -284,8 +308,10 @@ export function saveTerrain(
 export function terrainPatch(data: GBAProjectData, room: Room, brush: TerrainBrush, indexes: Iterable<number>) {
   const width = Number(room.width),
     height = Number(room.height);
-  const cells = cellsFor(room, "BG2");
-  const base = layerOf(room, "BG2")?.tilemap ?? (room.tilemap as number[] | undefined);
+  const mapping = activeTileLayerMappingFromProject(data);
+  const cells = cellsFor(room, mapping);
+  const base =
+    layerOf(room, mapping)?.tilemap ?? (mapping === "BG2" ? (room.tilemap as number[] | undefined) : undefined);
   const tiles = new Map<number, number>();
   const touched = new Set<number>();
   for (const i of indexes) {
@@ -314,11 +340,12 @@ function applyPatch(data: GBAProjectData, source: Room, cells: Cells, tiles: Map
   const next = structuredClone(data);
   const rooms = terrainRooms(next);
   const room = rooms[terrainRooms(data).indexOf(source)];
-  const layers = ensureRoomSceneTileLayers(room, "topdown");
-  writeCells(room, "BG2", cells);
+  const mapping = activeTileLayerMappingFromProject(data);
+  const layers = ensureRoomSceneTileLayers(room, String(room.sceneType));
+  writeCells(room, mapping, cells);
   writeTiles(
     room,
-    layers.find((l) => l.mapping === "BG2")!,
+    layers.find((l) => l.mapping === mapping)!,
     tiles
   );
   room.tilemap = composeSceneTilemap(layers, Number(room.width), Number(room.height));
@@ -335,7 +362,7 @@ export function applyTerrainStroke(
 ): GBAProjectData {
   const room = terrainRooms(data).find((r, i) => (r.id ?? `room-${i + 1}`) === roomID);
   const t = terrainLibrary(data).find((t) => t.id === brush.id);
-  if (!room || !t || activeTileLayerMappingFromProject(data) !== "BG2" || terrainIssue(data, room, t)) return data;
+  if (!room || !t || terrainIssue(data, room, t)) return data;
   const { cells, tiles } = terrainPatch(data, room, brush, indexes);
   return applyPatch(data, room, cells, tiles);
 }
@@ -349,8 +376,8 @@ export function copyTerrainRegion(
   move: boolean
 ): GBAProjectData {
   const room = terrainRooms(data).find((r, i) => (r.id ?? `room-${i + 1}`) === roomID);
-  if (!room || activeTileLayerMappingFromProject(data) !== "BG2" || terrainBlockReason(data, room, "BG2"))
-    return data;
+  const mapping = activeTileLayerMappingFromProject(data);
+  if (!room || terrainLayerIssue(data, room, mapping, "paint")) return data;
   const w = Number(room.width),
     h = Number(room.height);
   if (w % 2 || h % 2 || ![start, end, dest].every((i) => Number.isInteger(i) && i >= 0 && i < w * h)) return data;
@@ -360,9 +387,9 @@ export function copyTerrainRegion(
   const width = Math.abs((a % w) - (b % w)) + 2,
     height = Math.abs(Math.floor(a / w) - Math.floor(b / w)) + 2;
   if ((target % w) + width > w || Math.floor(target / w) + height > h) return data;
-  const original = cellsFor(room, "BG2"),
+  const original = cellsFor(room, mapping),
     cells = { ...original };
-  const base = layerOf(room, "BG2")?.tilemap;
+  const base = layerOf(room, mapping)?.tilemap;
   if (!base) return data;
   const tiles = new Map<number, number>();
   const offsets = Array.from({ length: height * width }, (_, i) => Math.floor(i / width) * w + (i % width));
