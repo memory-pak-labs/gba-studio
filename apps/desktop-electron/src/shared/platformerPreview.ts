@@ -220,6 +220,49 @@ function hasFloorSupport(body: PlatformerPreviewBody, map: PlatformerPreviewMap,
   return verticalBlocked(candidate, map, 1, body.y + body.height, ignoreOneWay, false);
 }
 
+// Use the same uphill edge for walking and landing as in gbs_platformer.cpp.
+function uphillFloorY(body: PlatformerPreviewBody, map: PlatformerPreviewMap, low: number, high: number): number | null {
+  const left = Math.floor(body.x);
+  const right = Math.ceil(body.x + body.width) - 1;
+  for (let row = Math.floor(low / TILE_SIZE); row <= Math.floor(high / TILE_SIZE); row++) {
+    for (const edge of ["right", "left"] as const) {
+      const x = edge === "right" ? right : left;
+      if (cellType(map, Math.floor(x / TILE_SIZE), row) !== `slope_up_${edge}`) continue;
+      const floor = slopeFloorYAt(map, x, row);
+      if (floor !== null && floor >= low && floor <= high) return floor;
+    }
+  }
+  return null;
+}
+
+function walkAcrossSlopes(body: PlatformerPreviewBody, map: PlatformerPreviewMap) {
+  const direction = Math.sign(body.velocityX);
+  const footY = body.y + body.height;
+  let supported = uphillFloorY(body, map, footY, footY) !== null;
+  let remaining = Math.abs(body.velocityX);
+  while (remaining > 0.0001) {
+    const step = Math.min(1, remaining);
+    const next = { ...body, x: body.x + direction * step };
+    const bottom = body.y + body.height;
+    const floor = uphillFloorY(next, map, bottom - 1, bottom + 1);
+    if (floor !== null) {
+      next.y = floor - body.height;
+    } else if (supported && bottom % TILE_SIZE === TILE_SIZE - 1 &&
+      verticalBlocked({ ...next, y: next.y + 2 }, map, 1, bottom + 1, false, false)) {
+      next.y++;
+    }
+    if (horizontalBlocked(next, map, direction, false) ||
+        (next.y < body.y && verticalBlocked(next, map, -1, bottom, false, false))) {
+      return { hit: true, supported };
+    }
+    body.x = next.x;
+    body.y = next.y;
+    supported = floor !== null;
+    remaining -= step;
+  }
+  return { hit: false, supported };
+}
+
 function snapBodyToSlopeFloor(body: PlatformerPreviewBody, map: PlatformerPreviewMap, maxSnapPixels = 4): boolean {
   const footX = Math.floor(body.x + body.width / 2);
   const footY = body.y + body.height;
@@ -376,24 +419,33 @@ export function stepPlatformerPreview(
   }
 
   const ignoreOneWay = body.dropThroughFrames > 0;
-  const horizontal = moveAxis(body, map, body.velocityX, true, false, body.ignoresTileCollisions);
+  const canFollowSlope = !body.dashing && !body.onLadder && !ignoreOneWay && body.velocityY >= 0;
+  const horizontal = body.onGround && canFollowSlope
+    ? walkAcrossSlopes(body, map)
+    : { ...moveAxis(body, map, body.velocityX, true, false, body.ignoresTileCollisions), supported: false };
   if (horizontal.hit) {
     body.hitWall = true;
     body.velocityX = 0;
   }
 
-  const vertical = moveAxis(body, map, body.velocityY, false, ignoreOneWay, body.ignoresTileCollisions);
-  const slopeSnapped = !body.dashing && body.velocityY >= 0
-    ? snapBodyToSlopeFloor(body, map)
-    : false;
+  const bottom = body.y + body.height;
+  const vertical = horizontal.supported
+    ? { hit: true, landed: true }
+    : moveAxis(body, map, body.velocityY, false, ignoreOneWay, body.ignoresTileCollisions);
+  if (!body.onGround && canFollowSlope) {
+    const floor = uphillFloorY(body, map, bottom, body.y + body.height + 1);
+    if (floor !== null && !verticalBlocked({ ...body, y: floor - body.height }, map, 1, bottom, false, false)) {
+      body.y = floor - body.height;
+      vertical.hit = vertical.landed = true;
+    }
+  }
   if (vertical.hit) {
     if (vertical.landed) body.onGround = true;
     else body.hitCeiling = true;
     body.velocityY = 0;
     body.jumpHoldFrames = 0;
-    if (slopeSnapped) body.onGround = true;
   } else {
-    body.onGround = slopeSnapped || hasFloorSupport(body, map, ignoreOneWay);
+    body.onGround = hasFloorSupport(body, map, ignoreOneWay) || (canFollowSlope && snapBodyToSlopeFloor(body, map));
     if (body.onGround) body.velocityY = 0;
   }
 

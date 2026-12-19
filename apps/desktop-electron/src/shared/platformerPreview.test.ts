@@ -102,6 +102,59 @@ describe("Platformer Preview physics", () => {
     expect(dashed.ignoresTileCollisions).toBe(true);
   });
 
+  it.each([
+    [false, false], [true, false], [false, true], [true, true]
+  ])("walks both ways over a ramp with stops (mirrored %s, one-way lip %s)", (mirrored, oneWay) => {
+    const width = 30;
+    const collisionTypes = Array<string>(width * 20).fill("free");
+    const cell = (x: number, y: number) => y * width + (mirrored ? width - 1 - x : x);
+    for (let x = 0; x < width; x++) {
+      if (!oneWay || x < 9 || x >= 14) collisionTypes[cell(x, 16)] = "solid";
+      if (x >= 14) {
+        for (let y = 12; y < 16; y++) collisionTypes[cell(x, y)] = "solid";
+      }
+    }
+    if (oneWay) collisionTypes[cell(14, 12)] = "down";
+    for (let i = 0; i < 4; i++) {
+      collisionTypes[cell(10 + i, 15 - i)] = mirrored ? "slope_up_left" : "slope_up_right";
+    }
+    const map = { width, height: 20, collisionTypes };
+    const config = { ...DEFAULT_PLATFORMER_SCENE_CONFIG, acceleration: 1, walkSpeed: 1, friction: 1 };
+    let body = createPlatformerPreviewBody(mirrored ? 160 : 64, 112, 16, 16);
+    const step = (direction: number) => {
+      const { x, y } = body;
+      body = stepPlatformerPreview(body, input({ left: direction < 0, right: direction > 0 }), config, map);
+      expect(body.x).toBe(x + direction);
+      expect(body.hitWall).toBe(false);
+      expect(body.onGround).toBe(true);
+      expect(Math.abs(body.y - y)).toBeLessThanOrEqual(1);
+      if (!direction) expect(body.y).toBe(y);
+      else expect((body.y - y) * direction * (mirrored ? -1 : 1)).toBeLessThanOrEqual(0);
+    };
+    for (let pass = 0; pass < 4; pass++) {
+      const direction = (pass % 2 === 0 ? 1 : -1) * (mirrored ? -1 : 1);
+      for (let i = 0; i < 64; i++) {
+        step(direction);
+        if (pass >= 2 && i % 4 === 3) step(0);
+      }
+      step(0);
+      expect(body.y).toBe(pass % 2 === 0 ? 80 : 112);
+    }
+    if (!mirrored && !oneWay) {
+      for (let i = 0; i < 16; i++) step(1);
+      step(0);
+      const beforeJump = body.y;
+      body = stepPlatformerPreview(body, input({ jumpHeld: true, jumpPressed: true }), config, map);
+      expect(body.onGround).toBe(false);
+      expect(body.y).toBeLessThan(beforeJump);
+      for (let i = 0; i < 85; i++) body = stepPlatformerPreview(body, input(), config, map);
+      expect(body.onGround).toBe(true);
+      expect(body.y).toBe(beforeJump);
+      for (let i = 0; i < 48; i++) step(1);
+      expect(body.y).toBe(80);
+    }
+  });
+
   it("snaps a non-square body to the authored slope floor", () => {
     const config = { ...DEFAULT_PLATFORMER_SCENE_CONFIG, gravity: 0 };
     const width = 4;
