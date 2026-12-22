@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, ChevronRight, Circle, Monitor, RotateCcw, Settings2 } from "lucide-react";
 import { applyStudioUiAppearance, DEFAULT_STUDIO_UI_APPEARANCE, readStudioUiAppearance, writeStudioUiAppearance, type StudioUiAppearance } from "../shared/studioUiAppearance";
 import { applyStudioUiFontSize, readStudioUiFontSize, writeStudioUiFontSize, type StudioUiFontSize } from "../shared/studioUiFontSize";
+import { OfficialLinks } from "./OfficialLinks";
 import { InspectorRange } from "./InspectorControls";
 import { StudioLanguageSwitcher, useStudioI18n } from "./i18n";
 import { useStudioTheme } from "./useStudioTheme";
@@ -85,5 +86,6 @@ export function SettingsInterfaceSection(): React.ReactElement {
       <div className="settings-interface-ranges">{ranges.map(range => <InspectorRange key={range.key} className="settings-ui-appearance-range" ariaLabel={t(range.label)} label={t(range.label)} description={t(range.description)} min={0} max={100} showNumber={false} unit="%" value={appearance[range.key]} onChange={value => updateAppearance({ [range.key]: value })} />)}</div>
     </details>
     <p className="settings-interface-autosave" role="note"><Monitor size={20} aria-hidden="true" />{t("settings.interface.savedLocally")}</p>
+    <OfficialLinks heading="h3" />
   </section>;
 }

@@ -1,4 +1,6 @@
-import { app, Menu, type BrowserWindow, type MenuItemConstructorOptions, type WebContents } from "electron";
+import { officialLinks, officialLinksText } from "../shared/officialLinks.js";
+import { openOfficialLink } from "./officialLinks.js";
+import { app, dialog, Menu, type BrowserWindow, type MenuItemConstructorOptions, type WebContents } from "electron";
 import { ipcChannels, type AppCommand } from "../shared/ipc.js";
 import { translateStudioMessage } from "../shared/studioUiMessages.js";
 import { DEFAULT_APP_LOCALE } from "../shared/appLocale.js";
@@ -127,9 +129,20 @@ export function createAppMenuTemplate(options: AppMenuOptions): MenuItemConstruc
     ]
   });
 
+  const linksText = officialLinksText(options.locale ?? DEFAULT_APP_LOCALE);
   template.push({
     label: "Ajuda",
     submenu: [
+      {
+        label: linksText.menu,
+        submenu: officialLinks.map(link => ({
+          label: link.id === "site" ? linksText.site : link.name,
+          click: async () => {
+            if (!await openOfficialLink(link.id)) dialog.showErrorBox(linksText.menu, linksText.error);
+          }
+        }))
+      },
+      { type: "separator" },
       { label: "Reportar problema", click: () => options.sendCommand("app:report-problem") },
       { label: "Verificar atualizações...", click: () => options.sendCommand("app:check-updates") }
     ]

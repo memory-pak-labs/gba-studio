@@ -9,7 +9,7 @@ eventos, importar gráficos e áudio e exportar uma ROM `.gba`.
 O aplicativo desktop usa Electron e o motor próprio GBAStudioEngine, escrito
 em C/C++. É um projeto da Memory Pak Labs.
 
-[Site oficial](https://gbastudio.dev.br/) · [Guia de uso](https://gbastudio.dev.br/guia) · [Memory Pak Labs](https://github.com/memory-pak-labs)
+[Site oficial](https://www.gbastudio.dev.br) · [Guia de uso](https://gbastudio.dev.br/guia) · [Memory Pak Labs](https://github.com/memory-pak-labs)
 
 ## Instalação
 
@@ -39,6 +39,16 @@ Engine Pack e executar as verificações. [Guia de desenvolvimento](docs/develop
 | [`packages/project-contract`](packages/project-contract) | Contrato e operações de leitura e escrita de `.gba-project` |
 | [`packages/scene-contracts`](packages/scene-contracts) | Contratos compartilhados dos tipos de cena |
 | [`tools/gba-sprite-prep`](tools/gba-sprite-prep) | Preparação e validação de sprites e fundos |
+
+## Comunidade e links oficiais
+
+Encontre a comunidade na tela inicial, em **Ajustes → Interface** ou em
+**Ajuda → Links oficiais**. Os links abrem no navegador padrão.
+
+- Converse com outros criadores no [Discord](https://discord.gg/cfxCkryC3) e no [Reddit](https://www.reddit.com/r/gbastudio/).
+- Acompanhe o projeto no [Instagram](https://www.instagram.com/gbastudiodev/) e no [YouTube](https://www.youtube.com/@gbastudiodev).
+- Visite o [site oficial](https://www.gbastudio.dev.br), o [GitHub](https://github.com/memory-pak-labs/gba-studio) e a página no [itch.io](https://matheusmelo.itch.io/gba-studio).
+- Apoie o desenvolvimento no [Patreon](https://www.patreon.com/gbastudio).
 
 ## Contribuição e suporte
 

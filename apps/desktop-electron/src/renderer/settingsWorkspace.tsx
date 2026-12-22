@@ -1,3 +1,5 @@
+import { officialLinks, officialLinksText, type OfficialLinkID } from "../shared/officialLinks";
+import { useStudioLocale } from "./i18n";
 import { PrivacySettings } from "./FailureSharing";
 import { useWorkspaceState, useWorkspaceRef, useWorkspaceChangeEffect } from "./workspaceSessionState";
 import { uiText as ui, useStudioUiText } from "./studioUiText";
@@ -1416,6 +1418,8 @@ export function SettingsWorkspace({
   sceneActionHistory
 }: SettingsWorkspaceProps): React.ReactElement {
   const ui = useStudioUiText();
+  const linksText = officialLinksText(useStudioLocale());
+  const [focusLink, setFocusLink] = useState<OfficialLinkID | null>(null);
   const workspaceTitle = title ?? (scope === "scene" ? "Tipos de cena" : scope === "export" ? "Exportar" : "Ajustes");
   const isGlobalWorkspace = scope === "global";
   const isExportWorkspace = scope === "export";
@@ -1455,10 +1459,16 @@ export function SettingsWorkspace({
       const text = normalize(`${ui(section.title)} ${ui(section.detail)} ${section.keywords}`);
       return tokens.every(token => text.includes(token));
     }) : [];
+    const channel = isGlobalWorkspace && tokens.length ? officialLinks.find(link => {
+      const terms = normalize([linksText.title, link.name, link.id === "site" ? linksText.site : ""].join(" "));
+      return tokens.every(token => terms.includes(token));
+    }) : undefined;
+    const linkResults = channel
+      ? [{ sectionID: "interface" as const, title: linksText.title, detail: ui("Interface"), linkID: channel.id }] : [];
     const healthResults = isExportWorkspace && tokens.length && tokens.every(token => normalize(`${ui("Saúde do projeto")} ${ui("Preflight do projeto e da ROM")}`).includes(token))
       ? [{ sectionID: "health" as const, title: "Saúde do projeto", detail: "Preflight do projeto e da ROM" }] : [];
-    return [...localResults, ...projectResults, ...healthResults];
-  }, [hasPluginsSection, isGlobalWorkspace, isExportWorkspace, presentation, searchQuery, visibleSections, ui]);
+    return [...localResults, ...linkResults, ...projectResults, ...healthResults];
+  }, [hasPluginsSection, isGlobalWorkspace, isExportWorkspace, presentation, searchQuery, visibleSections, ui, linksText]);
   useWorkspaceChangeEffect(() => {
     setSearchQuery("");
     setResetConfirmationSectionID(null);
@@ -1523,6 +1533,14 @@ export function SettingsWorkspace({
     }
   }, [isDiscreteWorkspace, isSceneWorkspace, isExportWorkspace, selectedSectionID]);
 
+  useEffect(() => {
+    if (!focusLink) return;
+    const links = document.querySelector<HTMLElement>(".settings-interface-page .official-links");
+    links?.scrollIntoView?.({ block: "nearest" });
+    links?.querySelector<HTMLButtonElement>(`[data-channel="${focusLink}"]`)?.focus({ preventScroll: true });
+    setFocusLink(null);
+  }, [focusLink]);
+
   const updateActiveSectionFromScroll = (panel: HTMLElement): void => {
     if (isDiscreteWorkspace) return;
     // A short final section cannot align with the panel's top at maximum scroll.
@@ -1571,8 +1589,11 @@ export function SettingsWorkspace({
           {searchResults.length > 0 ? searchResults.map((result) => (
             <button
               aria-label={ui("Abrir {0}", { 0: ui(result.title) })}
-              key={result.sectionID}
-              onClick={() => navigateToSection(result.sectionID)}
+              key={"linkID" in result ? "official-links" : result.sectionID}
+              onClick={() => {
+                navigateToSection(result.sectionID);
+                if ("linkID" in result) setFocusLink(result.linkID);
+              }}
               type="button"
             >
               <strong>{polishSettingsText(result.title)}</strong>

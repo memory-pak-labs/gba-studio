@@ -5,6 +5,7 @@ avisos de componentes e recursos de terceiros.
 
 | Componente | Uso | Licença / fonte |
 | --- | --- | --- |
+| [Simple Icons 14.15.0](https://github.com/simple-icons/simple-icons/tree/14.15.0/icons) | Símbolos de Discord, Reddit, Instagram, YouTube, GitHub, itch.io e Patreon em [officialBrandIcons.ts](apps/desktop-electron/src/renderer/officialBrandIcons.ts) | [CC0-1.0](https://github.com/simple-icons/simple-icons/blob/14.15.0/LICENSE.md) · [Fontes e diretrizes das marcas](https://github.com/simple-icons/simple-icons/blob/14.15.0/_data/simple-icons.json) |
 | [GB Studio](https://github.com/chrismaltby/gb-studio) | Referência para conceitos, nomes e organização da autoria de eventos | MIT; [aviso preservado](apps/desktop-electron/default-assets/licenses/gb-studio-events-MIT.txt) |
 | [mGBA 0.10.5](https://github.com/mgba-emu/mgba/tree/26b7884bc25a5933960f3cdcd98bac1ae14d42e2) | Core WebAssembly do Play | MPL-2.0; [texto](apps/desktop-electron/static/WebPlayer/licenses/mGBA-MPL-2.0.txt) |
 | [Model Context Protocol TypeScript SDK 2.4.0](https://github.com/modelcontextprotocol/typescript-sdk) | Servidor MCP e biblioteca core | Transição entre Apache-2.0 e MIT; [licenças e aviso originais](apps/desktop-electron/default-assets/licenses/model-context-protocol-2.4.0.txt) |

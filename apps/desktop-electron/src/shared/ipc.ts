@@ -508,6 +508,7 @@ export interface DownloadTranslationPackResult {
 export interface GBAStudioDesktopAPI {
   failureSharing: import("./failureSharing.js").FailureSharingAPI;
   cartridgeWriter?: import("./cartridgeWriter.js").CartridgeWriterAPI;
+  openOfficialLink(id: import("./officialLinks.js").OfficialLinkID): Promise<boolean>;
   setAppLocale?(locale: string): Promise<void>;
   platform: NodeJS.Platform;
   getAppUpdateState(): Promise<AppUpdateState>;
@@ -578,6 +579,7 @@ export const ipcChannels = {
   checkAppUpdates: "app:check-updates",
   downloadAppUpdate: "app:download-update",
   installAppUpdate: "app:install-update",
+  openOfficialLink: "app:open-official-link",
   setAppLocale: "app:set-locale",
   appCommand: "app:command",
   confirmWindowClose: "window:confirm-close",

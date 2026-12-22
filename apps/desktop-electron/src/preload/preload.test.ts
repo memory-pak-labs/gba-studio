@@ -22,6 +22,15 @@ beforeAll(async () => {
   await import("./preload.js");
 });
 
+describe("official links", () => {
+  it("forwards a single channel ID without exposing an arbitrary URL opener", async () => {
+    const api = exposeInMainWorld.mock.calls.find(([name]) => name === "gbaStudio")?.[1];
+    await api.openOfficialLink("discord");
+    expect(invoke).toHaveBeenLastCalledWith("app:open-official-link", "discord");
+    expect(api).not.toHaveProperty("openExternal");
+  });
+});
+
 describe("preload asset bridge", () => {
   it("forwards bounded recording operations without exposing renderer execution", async () => {
     const api = exposeInMainWorld.mock.calls.find(([name]) => name === "gbaStudio")?.[1];
