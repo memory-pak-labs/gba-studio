@@ -307,6 +307,10 @@
   line-height: var(--studio-line-height-tight);
 }
 
+.official-links-grid button {
+  font-weight: var(--studio-font-weight-semibold);
+}
+
 .welcome-learning-heading h2 {
   font-size: var(--studio-font-size-lg);
   font-weight: var(--studio-font-weight-bold);

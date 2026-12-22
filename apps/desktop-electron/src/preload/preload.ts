@@ -48,6 +48,7 @@ const api: GBAStudioDesktopAPI = {
       return () => ipcRenderer.removeListener(cartridgeWriterChannels.progress, subscription);
     }
   },
+  openOfficialLink: id => ipcRenderer.invoke(ipcChannels.openOfficialLink, id),
   setAppLocale: (locale: string) => ipcRenderer.invoke(ipcChannels.setAppLocale, locale),
   platform: process.platform,
   getAppUpdateState: () => ipcRenderer.invoke(ipcChannels.getAppUpdateState),
