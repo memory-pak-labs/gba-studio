@@ -132,6 +132,53 @@ it("allows 895 background tiles, identifies 896 locally and never reuses a stale
 
 const cases = [
   {
+    filename: "Piso pequeno.png",
+    kind: "Background",
+    bytes: () => encodeRgbaPng(16, 16, new Uint8Array(16 * 16 * 4).fill(255)),
+    cause: "TILE_SOURCE_OUT_OF_RANGE",
+    reason: /tile 5.*4 entradas.*Remapeie/
+  },
+  {
+    filename: "Caminhada.png",
+    kind: "Sprite",
+    bytes: () => encodeRgbaPng(24, 32, new Uint8Array(24 * 32 * 4).fill(255)),
+    cause: "SPRITE_FRAME_MISMATCH",
+    reason: /24 × 32.*quadro.*16 × .*Ajuste/
+  },
+  {
+    filename: "Som quebrado.wav",
+    kind: "SFX",
+    bytes: () => Buffer.from("RIFF"),
+    cause: "INVALID_WAV",
+    reason: /WAV.*[Rr]eimporte/
+  },
+  {
+    filename: "Sino cortado.wav",
+    kind: "SFX",
+    bytes: () => legacyWav(1, 16).subarray(0, 45),
+    cause: "INVALID_WAV",
+    reason: /WAV.*incompleto.*[Rr]eimporte/
+  },
+  {
+    filename: "Som vazio.wav",
+    kind: "SFX",
+    bytes: () => {
+      const empty = legacyWav(1, 16).subarray(0, 44);
+      empty.writeUInt32LE(36, 4);
+      empty.writeUInt32LE(0, 40);
+      return empty;
+    },
+    cause: "INVALID_WAV",
+    reason: /WAV.*amostras.*[Rr]eimporte/
+  },
+  {
+    filename: "Céu incompleto.png",
+    kind: "Background",
+    bytes: () => tiledBackground(4).subarray(0, 38),
+    cause: "INVALID_IMAGE",
+    reason: /PNG.*[Rr]eimporte/
+  },
+  {
     filename: "Herói da estação.png",
     kind: "Sprite",
     bytes: () => opaqueSprite(16),
@@ -189,7 +236,13 @@ it.each(cases)("identifies $filename locally and shares only $cause", async ({ f
     for (const room of rooms) {
       if (room.id === "room" && kind === "Background") {
         room.backgroundAssetName = filename;
-        room.gbStudioUseBackgroundLayout = true;
+        room.gbStudioUseBackgroundLayout = cause !== "TILE_SOURCE_OUT_OF_RANGE";
+        if (cause === "TILE_SOURCE_OUT_OF_RANGE") {
+          room.sceneType = "platformer";
+          room.tileLayers = [];
+          room.tilemapIndexBase = 1;
+          room.tilemap = [5, ...Array(599).fill(0)];
+        }
       }
     }
     const engine = resolve("../../packages/GBAStudioEngine");
@@ -211,8 +264,9 @@ it.each(cases)("identifies $filename locally and shares only $cause", async ({ f
     expect(failure.message).toContain(filename);
     expect(failure.message).toMatch(reason);
     expect(failure.message).not.toContain(root);
-    if (cause === "SPRITE_PALETTE_OVERFLOW" || cause === "UNSUPPORTED_WAV_CHANNELS") {
-      await checkDelivery(root, report!, failure.message);
+    await checkDelivery(root, report!, failure.message);
+    if (cause === "SPRITE_PALETTE_OVERFLOW" || cause === "UNSUPPORTED_WAV_CHANNELS" ||
+        cause === "SPRITE_FRAME_MISMATCH" || cause === "INVALID_WAV") {
       const validInputs = kind === "Sprite" ? [opaqueSprite(15)] : [legacyWav(1, 16), legacyWav(2, 16)];
       for (const input of validInputs) {
         await writeFile(source, input);
