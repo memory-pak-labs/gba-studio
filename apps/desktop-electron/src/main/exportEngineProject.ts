@@ -1,4 +1,5 @@
-import { resolveTerrainExport } from "../shared/terrainPaint.js";
+import { exportBudgetCauses } from "../shared/failureSharing.js";
+import { resolveTerrainExport, TerrainExportError } from "../shared/terrainPaint.js";
 import { isLargeAffineSource, pagedAffineSceneIssue } from "../shared/affineScene.js";
 import { isSfxInstanceAudio, isSfxInstanceVerb, parseSfxInstanceCommand } from "../shared/sfxInstanceCommands.js";
 import { hasSceneRasterEffects, hasSceneScanlineControls, normalizeSceneRasterEffects, rgb555, sceneRasterEffectIssues } from "../shared/sceneRasterEffects.js";
@@ -11682,7 +11683,9 @@ function prepareEngineProjectExportUncached(
         const explanation = [first.message, first.resolution].filter(Boolean).join(" ");
         return { exportCause: first.code, error: [explanation, ...blockers.slice(1).map(formatHardwareBlocker)].join(" | ") };
       }
-      return { error: `Export bloqueado: ${blockers.map(formatHardwareBlocker).join(" | ")}` };
+      const exportCause = exportBudgetCauses.find(code => code === first.code);
+      const details = blockers.map(issue => [formatHardwareBlocker(issue), issue.resolution].filter(Boolean).join(" "));
+      return { exportCause, error: `Export bloqueado: ${details.join(" | ")}` };
     }
 
     const spriteVramBlockingErrors = auditProjectSpriteVramBlockingErrors(data);
@@ -11703,6 +11706,7 @@ function prepareEngineProjectExportUncached(
       }
     };
   } catch (error) {
+    if (error instanceof TerrainExportError) return { exportCause: "TERRAIN_INVALID", error: error.message };
     return { error: error instanceof Error ? error.message : String(error) };
   }
 }
