@@ -13,8 +13,11 @@ import { writeEngineSchemaExport } from "./engineProjectExport.js";
 import { ensureWebExportRomSource } from "./exportWebProject.js";
 import { FailureSharing, makeFailureReport } from "./failureSharing.js";
 import type { FailureReport } from "../shared/failureSharing.js";
+import { applyTerrainStroke, saveTerrain, terrainRooms } from "../shared/terrainPaint.js";
+import { setActiveTileLayerMappingInProject } from "../shared/roomsWorkspace/core.js";
+import { createTerrain } from "../shared/terrainShapes.js";
 import { encodeRgbaPng } from "./gifAnimationImport.js";
-import { AssetcInputError, exportFailureDetails } from "./assetcInputError.js";
+import { AssetcInputError, exportFailureDetails, readAssetcInputError } from "./assetcInputError.js";
 
 function legacyWav(channels = 1, bits = 24): Buffer {
   const frameSize = channels * bits / 8;
@@ -132,6 +135,53 @@ it("allows 895 background tiles, identifies 896 locally and never reuses a stale
 
 const cases = [
   {
+    filename: "Piso pequeno.png",
+    kind: "Background",
+    bytes: () => encodeRgbaPng(16, 16, new Uint8Array(16 * 16 * 4).fill(255)),
+    cause: "TILE_SOURCE_OUT_OF_RANGE",
+    reason: /tile 5.*4 entradas.*Remapeie/
+  },
+  {
+    filename: "Caminhada.png",
+    kind: "Sprite",
+    bytes: () => encodeRgbaPng(24, 32, new Uint8Array(24 * 32 * 4).fill(255)),
+    cause: "SPRITE_FRAME_MISMATCH",
+    reason: /24 × 32.*quadro.*16 × .*Ajuste/
+  },
+  {
+    filename: "Som quebrado.wav",
+    kind: "SFX",
+    bytes: () => Buffer.from("RIFF"),
+    cause: "INVALID_WAV",
+    reason: /WAV.*[Rr]eimporte/
+  },
+  {
+    filename: "Sino cortado.wav",
+    kind: "SFX",
+    bytes: () => legacyWav(1, 16).subarray(0, 45),
+    cause: "INVALID_WAV",
+    reason: /WAV.*incompleto.*[Rr]eimporte/
+  },
+  {
+    filename: "Som vazio.wav",
+    kind: "SFX",
+    bytes: () => {
+      const empty = legacyWav(1, 16).subarray(0, 44);
+      empty.writeUInt32LE(36, 4);
+      empty.writeUInt32LE(0, 40);
+      return empty;
+    },
+    cause: "INVALID_WAV",
+    reason: /WAV.*amostras.*[Rr]eimporte/
+  },
+  {
+    filename: "Céu incompleto.png",
+    kind: "Background",
+    bytes: () => tiledBackground(4).subarray(0, 38),
+    cause: "INVALID_IMAGE",
+    reason: /PNG.*[Rr]eimporte/
+  },
+  {
     filename: "Herói da estação.png",
     kind: "Sprite",
     bytes: () => opaqueSprite(16),
@@ -189,7 +239,13 @@ it.each(cases)("identifies $filename locally and shares only $cause", async ({ f
     for (const room of rooms) {
       if (room.id === "room" && kind === "Background") {
         room.backgroundAssetName = filename;
-        room.gbStudioUseBackgroundLayout = true;
+        room.gbStudioUseBackgroundLayout = cause !== "TILE_SOURCE_OUT_OF_RANGE";
+        if (cause === "TILE_SOURCE_OUT_OF_RANGE") {
+          room.sceneType = "platformer";
+          room.tileLayers = [];
+          room.tilemapIndexBase = 1;
+          room.tilemap = [5, ...Array(599).fill(0)];
+        }
       }
     }
     const engine = resolve("../../packages/GBAStudioEngine");
@@ -211,8 +267,9 @@ it.each(cases)("identifies $filename locally and shares only $cause", async ({ f
     expect(failure.message).toContain(filename);
     expect(failure.message).toMatch(reason);
     expect(failure.message).not.toContain(root);
-    if (cause === "SPRITE_PALETTE_OVERFLOW" || cause === "UNSUPPORTED_WAV_CHANNELS") {
-      await checkDelivery(root, report!, failure.message);
+    await checkDelivery(root, report!, failure.message);
+    if (cause === "SPRITE_PALETTE_OVERFLOW" || cause === "UNSUPPORTED_WAV_CHANNELS" ||
+        cause === "SPRITE_FRAME_MISMATCH" || cause === "INVALID_WAV") {
       const validInputs = kind === "Sprite" ? [opaqueSprite(15)] : [legacyWav(1, 16), legacyWav(2, 16)];
       for (const input of validInputs) {
         await writeFile(source, input);
@@ -229,4 +286,56 @@ it.each(cases)("identifies $filename locally and shares only $cause", async ({ f
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+it.each([
+  ["topdown", "BG2"], ["topdown", "BG1"], ["platformer", "BG2"], ["platformer", "BG1"]
+] as const)("remaps the last source cell of a 32×32 sheet after a %s %s brush stroke", async (sceneType, mapping) => {
+  const root = await mkdtemp(join(tmpdir(), "gbs-terrain-"));
+  try {
+    const filename = "Rocha.png";
+    const engine = resolve("../../packages/GBAStudioEngine");
+    await writeFile(join(root, filename), tiledBackground(4));
+    const terrain = createTerrain("stone", "Pedra", filename, 32, 32, "full");
+    terrain.pieces[0] = 991; // Bottom right 2×2 block ends at cell 1024.
+    const blank = createRoomInProject(buildProjectFromTemplate("empty", { name: "Teste" }), {
+      id: "room", name: "Escarpa", sceneType, width: 30, height: 20
+    });
+    const data = saveTerrain(updateRoomFieldsInProject({
+      ...blank, assets: [{ id: "map", name: filename, kind: "Tileset", relativePath: filename,
+        metadata: { source: filename, width: 256, height: 256 } }]
+    }, "room", { backgroundAssetName: filename }), terrain);
+    const painted = applyTerrainStroke(setActiveTileLayerMappingInProject(data, mapping), "room", { id: terrain.id, tool: "brush", replace: false }, [0]);
+    expect((terrainRooms(painted)[0].tilemap as number[])[31]).toBe(1024);
+    const prepared = prepareEngineProjectExport(painted, { enginePackPath: engine, enginePackVersion: "2.27.0" });
+    expect(prepared.error).toBeUndefined();
+    const contract = prepared.generated!.contract;
+    const room = (sceneType === "topdown" ? contract.topdown_project : contract.platformer_project)!.rooms[0];
+    expect(room.visual_tilemap_layout).toBe("editor_tiles");
+    const tiles = mapping === "BG2" ? room.visual_tiles
+      : sceneType === "topdown" ? contract.topdown_project!.rooms[0].foreground_tiles
+      : contract.platformer_project!.rooms[0].background_layers?.find(layer => layer.layer === "bg1")?.tiles;
+    expect(tiles?.[31]).toBe(1024);
+    const destination = join(root, "Exportação");
+    await writeEngineSchemaExport({
+      destination, prepared: prepared.generated!, projectPath: join(root, "Projeto.gba-project"),
+      assetcPath: join(engine, "tools/assetc/assetc.py")
+    });
+    const pack = JSON.parse(await readFile(join(destination, "asset_pack_report.json"), "utf8"));
+    expect(pack).toMatchObject({ ok: true, allocations: [{ resources: { bg_tiles: 4 } }] });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it.each(["MISSING_INPUT", "PERMISSION_DENIED"])("keeps WAV access details local for %s", code => {
+  const source = join(tmpdir(), "privado", "Sino.wav");
+  const diagnostic = JSON.stringify({ code, source, message: "Confira o arquivo." });
+  const error = readAssetcInputError(`ERRO_ASSETC ${diagnostic}\r\n`, tmpdir(), []);
+  expect(error).toBeInstanceOf(AssetcInputError);
+  expect(error?.message).toBe('Arquivo "Sino.wav". Confira o arquivo.');
+  const identity = { editor: "0.1.0-rc.15", platform: process.platform, arch: process.arch };
+  expect(makeFailureReport("export", exportFailureDetails(error), identity)).toEqual({
+    ...identity, schema: 1, id: expect.any(String), stage: "assetc", cause: code
+  });
 });

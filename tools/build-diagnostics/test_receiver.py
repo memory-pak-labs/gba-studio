@@ -61,8 +61,14 @@ class ReceiverTests(unittest.TestCase):
         self.assertEqual(self.request(method="GET")[0], 405)
 
     def test_export_budget_causes_are_scoped_and_private(self):
-        for cause in ("SCENE_EXCEEDS_GBA_BACKGROUND_MAP", "INVALID_TILE_INDEX",
-                      "PALETTE_BANK_LIMIT_EXCEEDED", "SPRITE_VRAM_OVERFLOW"):
+        causes = ("SCENE_EXCEEDS_GBA_BACKGROUND_MAP", "INVALID_TILE_INDEX",
+                  "PALETTE_BANK_LIMIT_EXCEEDED", "SPRITE_VRAM_OVERFLOW",
+                  "FOUR_BPP_PALETTE_BANK_REQUIRED", "OBJ_SHARED_PALETTE_LIMIT_EXCEEDED",
+                  "SPRITE_ASSET_COLOR_MODE_UNSUPPORTED", "SPRITE_ASSET_NOT_TILE_ALIGNED",
+                  "SPRITE_FRAME_COLOR_MODE_UNSUPPORTED", "SPRITE_FRAME_NOT_TILE_ALIGNED",
+                  "SPRITE_METASPRITE_PART_LIMIT_EXCEEDED", "SPRITE_METASPRITE_PART_NOT_TILE_ALIGNED",
+                  "TERRAIN_INVALID")
+        for cause in causes:
             for stage in ("export", "web-export"):
                 report = {**self.report, "id": str(uuid4()), "cause": cause, "stage": stage}
                 self.assertEqual(self.request(report={**report, "scene": "private"})[0], 400)
@@ -72,19 +78,21 @@ class ReceiverTests(unittest.TestCase):
                 self.assertEqual(self.request(report=report)[0], 204)
                 self.assertEqual(self.request(report=report)[0], 204)
         with sqlite3.connect(self.database) as db:
-            self.assertEqual(db.execute("SELECT COUNT(*) FROM reports").fetchone()[0], 8)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM reports").fetchone()[0], 2 * len(causes))
 
     def test_groups_assetc_input_causes_without_accepting_filenames(self):
         causes = ("INVALID_PNG_DIMENSIONS", "SPRITE_PALETTE_OVERFLOW",
-                  "UNSUPPORTED_WAV_BIT_DEPTH", "UNSUPPORTED_WAV_CHANNELS")
+                  "UNSUPPORTED_WAV_BIT_DEPTH", "UNSUPPORTED_WAV_CHANNELS",
+                  "INVALID_WAV", "SPRITE_FRAME_MISMATCH", "TILE_SOURCE_OUT_OF_RANGE")
         for cause in causes:
             report = {**self.report, "id": str(uuid4()), "cause": cause}
             self.assertEqual(self.request(report={**report, "filename": "private.png"})[0], 400)
-            self.assertEqual(self.request(report={**report, "stage": "build"})[0], 400)
+            for other in ("build", "export", "web-export", "preflight", "runtime"):
+                self.assertEqual(self.request(report={**report, "stage": other})[0], 400)
             self.assertEqual(self.request(report=report)[0], 204)
         with sqlite3.connect(self.database) as db:
             rows = db.execute("SELECT cause, COUNT(*) FROM reports GROUP BY cause ORDER BY cause").fetchall()
-        self.assertEqual(rows, [(cause, 1) for cause in causes])
+        self.assertEqual(rows, [(cause, 1) for cause in sorted(causes)])
 
     def test_accepts_runtime_reports_and_shows_only_escaped_manual_descriptions(self):
         auth = "Basic " + base64.b64encode(b"team:team-password").decode()

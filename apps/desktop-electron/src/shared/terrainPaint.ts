@@ -251,6 +251,8 @@ function rebuildTerrainLayers(data: GBAProjectData, room: Room, mappings: Mappin
   room.tilemap = composeSceneTilemap(layers, Number(room.width), Number(room.height));
 }
 
+export class TerrainExportError extends Error {}
+
 export function resolveTerrainExport(data: GBAProjectData, room: Room): Room {
   if (!room.terrainCells) return room;
   const mappings: Mapping[] = [];
@@ -259,9 +261,11 @@ export function resolveTerrainExport(data: GBAProjectData, room: Room): Room {
     if (!used.size) continue;
     for (const id of used) {
       const t = terrainLibrary(data).find((t) => t.id === id);
-      if (!t) throw new Error("Terreno ausente em " + room.name + " · " + mapping + " · " + id);
+      if (!t) throw new TerrainExportError(
+        `${room.name} · ${mapping} · terreno ausente (${id}). Restaure o terreno ou repinte a área com um terreno disponível.`
+      );
       const issue = terrainIssue(data, room, t, mapping, "export");
-      if (issue) throw new Error(room.name + " · " + mapping + " · " + issue);
+      if (issue) throw new TerrainExportError(room.name + " · " + mapping + " · " + issue);
     }
     mappings.push(mapping);
   }

@@ -603,6 +603,13 @@ def read_runtime_source(path, data=None):
     return data
 
 
+def reject_png(path):
+    reject_asset_input(
+        "INVALID_IMAGE", path,
+        "PNG inválido, incompleto ou incompatível. Exporte um PNG RGBA de 8 bits sem entrelaçamento e reimporte a imagem.",
+    )
+
+
 def read_png(path, max_colors=16, include_transparency=False, _source_bytes=None):
     path = Path(path)
     data = read_runtime_source(path, _source_bytes)
@@ -616,7 +623,7 @@ def read_png(path, max_colors=16, include_transparency=False, _source_bytes=None
     if cached is not None:
         return cached
     if not data.startswith(b"\x89PNG\r\n\x1a\n"):
-        raise SystemExit(f"{path}: nao e PNG")
+        reject_png(path)
 
     offset = 8
     width = height = bit_depth = color_type = None
@@ -625,16 +632,24 @@ def read_png(path, max_colors=16, include_transparency=False, _source_bytes=None
     indexed_transparency = None
 
     while offset < len(data):
+        if offset + 12 > len(data):
+            reject_png(path)
         length = struct.unpack(">I", data[offset:offset + 4])[0]
+        if offset + 12 + length > len(data):
+            reject_png(path)
         kind = data[offset + 4:offset + 8]
         payload = data[offset + 8:offset + 8 + length]
         offset += 12 + length
 
         if kind == b"IHDR":
+            if length != 13:
+                reject_png(path)
             width, height, bit_depth, color_type, compression, filter_method, interlace = struct.unpack(">IIBBBBB", payload)
-            if compression != 0 or filter_method != 0 or interlace != 0:
-                raise SystemExit("PNG precisa ser nao entrelacado, compressao/filter padrao")
+            if not width or not height or compression != 0 or filter_method != 0 or interlace != 0:
+                reject_png(path)
         elif kind == b"PLTE":
+            if length % 3:
+                reject_png(path)
             palette = [tuple(payload[i:i + 3]) for i in range(0, len(payload), 3)]
         elif kind == b"tRNS":
             indexed_transparency = list(payload)
@@ -643,18 +658,18 @@ def read_png(path, max_colors=16, include_transparency=False, _source_bytes=None
         elif kind == b"IEND":
             break
 
-    if color_type == 3 and bit_depth not in (1, 2, 4, 8):
-        raise SystemExit("assetc aceita PNG indexed de 1, 2, 4 ou 8 bpp, ou RGBA 8-bit")
-    if color_type == 6 and bit_depth != 8:
-        raise SystemExit("assetc aceita PNG indexed de 1, 2, 4 ou 8 bpp, ou RGBA 8-bit")
-    if color_type not in (3, 6):
-        raise SystemExit("assetc aceita PNG indexed de 1, 2, 4 ou 8 bpp, ou RGBA 8-bit")
-
-    raw = zlib.decompress(b"".join(chunks))
+    if not ((color_type == 3 and bit_depth in (1, 2, 4, 8)) or (color_type == 6 and bit_depth == 8)):
+        reject_png(path)
+    try:
+        raw = zlib.decompress(b"".join(chunks))
+    except zlib.error:
+        reject_png(path)
     indexed = color_type == 3
     channels = 1 if indexed else 4
     filter_bytes_per_pixel = channels
     stride = ((width * bit_depth + 7) // 8) if indexed else width * channels
+    if len(raw) != height * (stride + 1):
+        reject_png(path)
     rows = []
     previous = [0] * stride
     pos = 0
@@ -685,6 +700,10 @@ def read_png(path, max_colors=16, include_transparency=False, _source_bytes=None
             elif filter_type == 4:
                 recon[i] = (value + paeth(left, up, up_left)) & 255
             else:
+                report_asset_input_error(
+                    "INVALID_IMAGE", path,
+                    f"Filtro PNG {filter_type} inválido. Exporte a imagem sem entrelaçamento e reimporte o arquivo.",
+                )
                 raise SystemExit(f"Filtro PNG nao suportado: {filter_type}")
         rows.append(recon)
         previous = recon
@@ -2150,11 +2169,17 @@ def mirrored_sprite_part_tiles(width, indices, origin_x, origin_y, part_width, p
     ]
 
 
-def build_sprite_tile_plan(width, height, indices, sprite_width, sprite_height, bpp=4):
+def build_sprite_tile_plan(width, height, indices, sprite_width, sprite_height, bpp=4, *, source=None):
     if bpp not in (4, 8):
         raise SystemExit("sprite_bpp suporta somente 4 ou 8")
     parts = decompose_sprite_frame(sprite_width, sprite_height)
     if width % sprite_width != 0 or height % sprite_height != 0:
+        if source is not None:
+            reject_asset_input(
+                "SPRITE_FRAME_MISMATCH", source,
+                f"A folha de {width} × {height} px não contém apenas quadros inteiros de {sprite_width} × {sprite_height} px. "
+                "Ajuste o tamanho do quadro em Sprites ou reimporte a folha com dimensões múltiplas do quadro.",
+            )
         raise SystemExit("spritesheet precisa ter dimensoes multiplas do tamanho do sprite")
 
     frame_columns = width // sprite_width
@@ -3158,11 +3183,20 @@ def convert_wav_to_pcm8(path, target_sample_rate=None):
             frame_count = wav.getnframes()
             compression = wav.getcomptype()
             frames = wav.readframes(frame_count)
-    except (wave.Error, OSError) as exc:
-        raise SystemExit(f"{path}: WAV invalido ou ilegivel") from exc
+    except FileNotFoundError:
+        reject_asset_input("MISSING_INPUT", path, "WAV ausente. Reimporte o áudio ou restaure o arquivo original.")
+    except PermissionError:
+        reject_asset_input("PERMISSION_DENIED", path, "Sem permissão para ler o WAV. Confira o acesso ao arquivo.")
+    except OSError as exc:
+        raise SystemExit(f"{Path(path).name}: falha de leitura do WAV") from exc
+    except (wave.Error, EOFError, struct.error):
+        reject_asset_input(
+            "INVALID_WAV", path,
+            "WAV inválido ou incompatível. Exporte em WAV PCM sem compressão e reimporte o áudio.",
+        )
 
     if compression != "NONE":
-        raise SystemExit("WAV precisa ser PCM sem compressao")
+        reject_asset_input("INVALID_WAV", path, "WAV comprimido. Reimporte o áudio em WAV PCM sem compressão.")
     if channels <= 0 or channels > 2:
         reject_asset_input(
             "UNSUPPORTED_WAV_CHANNELS", path,
@@ -3174,7 +3208,9 @@ def convert_wav_to_pcm8(path, target_sample_rate=None):
             f"WAV PCM de {sample_width * 8} bits. Reimporte o efeito para converter para WAV PCM de 8 ou 16 bits.",
         )
     if frame_count <= 0:
-        raise SystemExit("WAV precisa conter samples")
+        reject_asset_input("INVALID_WAV", path, "WAV sem amostras. Reimporte o áudio com pelo menos uma amostra.")
+    if len(frames) != frame_count * channels * sample_width:
+        reject_asset_input("INVALID_WAV", path, "WAV incompleto. Exporte o áudio novamente e reimporte o arquivo.")
 
     mono = []
     if sample_width == 1:
@@ -5967,7 +6003,9 @@ def pack_png_resources(asset, base_dir):
         )
         sprite_width = int(asset.get("sprite_width", 16))
         sprite_height = int(asset.get("sprite_height", 16))
-        sprite_plan = build_sprite_tile_plan(width, height, indices, sprite_width, sprite_height, sprite_bpp)
+        sprite_plan = build_sprite_tile_plan(
+            width, height, indices, sprite_width, sprite_height, sprite_bpp, source=path,
+        )
         tile_count = max(sprite_plan["frame_tile_counts"]) if asset.get("stream_frames") else len(sprite_plan["tiles"])
         parts_per_frame = len(decompose_sprite_frame(sprite_width, sprite_height))
         return {
@@ -8801,16 +8839,24 @@ def validate_topdown_paged_background(room, width, height, room_index, asset_rep
     return values
 
 
-def remap_editor_tilemap_indices(tiles, tilemap_values, description):
-    # Editor IDs reserve zero for an empty cell; source entries are zero-based.
+def remap_tilemap_indices(tiles, tilemap_values, asset_report, asset_id, location, *, editor, foreground=False):
+    # Editor IDs reserve zero for empty cells. Legacy foregrounds reserve only negative IDs.
     remapped = []
-    for tile_id in tiles:
-        if tile_id <= 0:
+    for index, tile_id in enumerate(tiles):
+        if (editor and tile_id <= 0) or (foreground and tile_id < 0):
             remapped.append(0)
-        elif tile_id > len(tilemap_values):
-            raise SystemExit(f"{description} referencia tile {tile_id}, mas a origem possui {len(tilemap_values)} entradas")
-        else:
-            remapped.append(tilemap_values[tile_id - 1])
+            continue
+        source_index = tile_id - 1 if editor else tile_id
+        if not 0 <= source_index < len(tilemap_values):
+            header = asset_pack_header_for_id(asset_report, asset_id) or {}
+            inputs = header.get("inputs")
+            source = inputs[0] if isinstance(inputs, list) and inputs and isinstance(inputs[0], str) else asset_id
+            reject_asset_input(
+                "TILE_SOURCE_OUT_OF_RANGE", source,
+                f"{location}, célula {index + 1}: tile {tile_id} fora da folha de {len(tilemap_values)} entradas. "
+                "Remapeie o tile ou restaure a imagem original do terreno.",
+            )
+        remapped.append(tilemap_values[source_index])
     return remapped
 
 
@@ -8839,17 +8885,10 @@ def remap_topdown_visual_tiles_from_asset(room, visual, room_index, asset_report
             height,
             f"topdown_project.rooms[{room_index}].visual_tilemap",
         )
-    if room.get("visual_tilemap_layout") == "editor_tiles":
-        return remap_editor_tilemap_indices(visual, tilemap_values, f"topdown_project.rooms[{room_index}].visual_tiles")
-    remapped = []
-    for tile_index in visual:
-        if tile_index < 0 or tile_index >= len(tilemap_values):
-            raise SystemExit(
-                f"topdown_project.rooms[{room_index}].visual_tiles referencia tile {tile_index}, "
-                f"mas {asset_id} possui {len(tilemap_values)} entradas"
-            )
-        remapped.append(tilemap_values[tile_index])
-    return remapped
+    return remap_tilemap_indices(
+        visual, tilemap_values, asset_report, asset_id, f"Cena {room_index + 1} · BG2",
+        editor=room.get("visual_tilemap_layout") == "editor_tiles",
+    )
 
 
 def remap_platformer_visual_tiles_from_asset(room, visual, room_index, asset_report, base_dir):
@@ -8877,17 +8916,10 @@ def remap_platformer_visual_tiles_from_asset(room, visual, room_index, asset_rep
             height,
             f"platformer_project.rooms[{room_index}].visual_tilemap",
         )
-    if room.get("visual_tilemap_layout") == "editor_tiles":
-        return remap_editor_tilemap_indices(visual, tilemap_values, f"platformer_project.rooms[{room_index}].visual_tiles")
-    remapped = []
-    for tile_index in visual:
-        if tile_index < 0 or tile_index >= len(tilemap_values):
-            raise SystemExit(
-                f"platformer_project.rooms[{room_index}].visual_tiles referencia tile {tile_index}, "
-                f"mas {asset_id} possui {len(tilemap_values)} entradas"
-            )
-        remapped.append(tilemap_values[tile_index])
-    return remapped
+    return remap_tilemap_indices(
+        visual, tilemap_values, asset_report, asset_id, f"Cena {room_index + 1} · BG2",
+        editor=room.get("visual_tilemap_layout") == "editor_tiles",
+    )
 
 
 def remap_platformer_layer_tiles_from_asset(layer, tiles, room_width, room_height, room_index, layer_index, asset_report, base_dir):
@@ -8914,17 +8946,10 @@ def remap_platformer_layer_tiles_from_asset(layer, tiles, room_width, room_heigh
             room_height,
             f"{description}.tilemap",
         )
-    if layer.get("tilemap_layout") == "editor_tiles":
-        return remap_editor_tilemap_indices(tiles, tilemap_values, f"{description}.tiles")
-    remapped = []
-    for tile_index in tiles:
-        if tile_index < 0 or tile_index >= len(tilemap_values):
-            raise SystemExit(
-                f"{description}.tiles referencia tile {tile_index}, "
-                f"mas {asset_id} possui {len(tilemap_values)} entradas"
-            )
-        remapped.append(tilemap_values[tile_index])
-    return remapped
+    return remap_tilemap_indices(
+        tiles, tilemap_values, asset_report, asset_id, f"Cena {room_index + 1} · {str(layer.get('layer', layer_index + 1)).upper()}",
+        editor=layer.get("tilemap_layout") == "editor_tiles",
+    )
 
 
 def remap_topdown_foreground_tiles_from_asset(room, foreground, room_index, asset_report, base_dir):
@@ -8941,20 +8966,10 @@ def remap_topdown_foreground_tiles_from_asset(room, foreground, room_index, asse
         asset_id,
         f"topdown_project.rooms[{room_index}].visual_tilemap",
     )
-    if room.get("visual_tilemap_layout") == "editor_tiles":
-        return remap_editor_tilemap_indices(foreground, tilemap_values, f"topdown_project.rooms[{room_index}].foreground_tiles")
-    remapped = []
-    for tile_index in foreground:
-        if tile_index < 0:
-            remapped.append(0)
-            continue
-        if tile_index >= len(tilemap_values):
-            raise SystemExit(
-                f"topdown_project.rooms[{room_index}].foreground_tiles referencia tile {tile_index}, "
-                f"mas {asset_id} possui {len(tilemap_values)} entradas"
-            )
-        remapped.append(tilemap_values[tile_index])
-    return remapped
+    return remap_tilemap_indices(
+        foreground, tilemap_values, asset_report, asset_id, f"Cena {room_index + 1} · BG1",
+        editor=room.get("visual_tilemap_layout") == "editor_tiles", foreground=True,
+    )
 
 
 def resolve_project_metasprite_symbol(value, fallback, asset_report, description):

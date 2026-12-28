@@ -32,10 +32,51 @@ const cases = [
     cause: "SPRITE_VRAM_OVERFLOW", detail: /Salto.*Heroi.png.*32 KB.*[Rr]eduza/,
     input: (over: boolean) => ({ animations: [{ name: "Salto", spriteSheet: "Heroi.png", frameWidth: 64, frameHeight: 64,
       frameCount: over ? 17 : 16, colorMode: "4bpp" }] })
+  },
+  {
+    cause: "SPRITE_ASSET_NOT_TILE_ALIGNED", detail: /Rã.png.*17×32.*Ajuste/,
+    input: (over: boolean) => ({ assets: [{ id: "hero", name: "Rã.png", kind: "Sprite", relativePath: "Rã.png",
+      metadata: { width: over ? 17 : 16, height: 32 } }] })
+  },
+  {
+    cause: "SPRITE_FRAME_NOT_TILE_ALIGNED", detail: /Pulo.*17×32.*Altere/,
+    input: (over: boolean) => ({ animations: [{ name: "Pulo", spriteSheet: "Heroi.png", frameWidth: over ? 17 : 16, frameHeight: 32 }] })
+  },
+  {
+    cause: "SPRITE_ASSET_COLOR_MODE_UNSUPPORTED", detail: /Rã.png.*24bpp.*Escolha/,
+    input: (over: boolean) => ({ assets: [{ id: "hero", name: "Rã.png", relativePath: "Rã.png", kind: "Sprite", metadata: { colorMode: over ? "24bpp" : "4bpp" } }] })
+  },
+  {
+    cause: "SPRITE_FRAME_COLOR_MODE_UNSUPPORTED", detail: /Pulo.*24bpp.*Escolha/,
+    input: (over: boolean) => ({ animations: [{ name: "Pulo", spriteSheet: "Heroi.png", frameWidth: 16, frameHeight: 32, colorMode: over ? "24bpp" : "4bpp" }] })
+  },
+  {
+    cause: "OBJ_SHARED_PALETTE_LIMIT_EXCEEDED", detail: /Rã.png.*208.*207.*Revise/,
+    input: (over: boolean) => ({ assets: [{ id: "hero", name: "Rã.png", relativePath: "Rã.png", kind: "Sprite", metadata: { colorMode: "8bpp", maxVisibleColors: over ? 208 : 207 } }] })
+  },
+  {
+    cause: "FOUR_BPP_PALETTE_BANK_REQUIRED", detail: /Sol.png.*17 cores.*Use até 16/,
+    input: (over: boolean) => ({ assets: [{ id: "sky", name: "Sol.png", relativePath: "Sol.png", kind: "Background",
+      metadata: { colorMode: "4bpp", paletteBankCount: 1, colorCount: over ? 17 : 16 } }] })
+  },
+  {
+    cause: "SPRITE_METASPRITE_PART_NOT_TILE_ALIGNED", detail: /Pulo.*slice 3,0.*Use larguras/,
+    input: (over: boolean) => ({ animations: [{ name: "Pulo", spriteSheet: "Heroi.png", frameWidth: 16, frameHeight: 32,
+      frames: [{ frameIndex: 0, tiles: [{ x: 0, y: 0, sliceX: over ? 3 : 8, sliceY: 0, tileWidth: 8, tileHeight: 8 }] }] }] })
+  },
+  {
+    cause: "SPRITE_METASPRITE_PART_LIMIT_EXCEEDED", detail: /Pulo.*33 partes.*Reduza/,
+    input: (over: boolean) => ({ animations: [{ name: "Pulo", spriteSheet: "Heroi.png", frameWidth: 16, frameHeight: 32,
+      frames: [{ frameIndex: 0, tiles: Array.from({ length: over ? 33 : 32 }, () => ({ x: 0, y: 0, sliceX: 0, sliceY: 0, tileWidth: 8, tileHeight: 8 })) }] }] })
+  },
+  {
+    cause: "TERRAIN_INVALID", detail: /Estação.*BG1.*grama.*[Rr]estaure/,
+    input: (over: boolean) => ({ scenas: [{ id: "room", name: "Estação", sceneType: "platformer", width: 30, height: 20,
+      terrainCells: { BG1: over ? { 0: "grama" } : {} } }] })
   }
 ] as const;
 
-it.each(cases)("reports $cause only above its limit without disclosing project data", ({ cause, detail, input }) => {
+it.each(cases)("reports $cause only for invalid input without disclosing project data", ({ cause, detail, input }) => {
   const good = prepareEngineProjectExport({ ...project(), ...input(false) });
   expect(good.error).toBeUndefined();
   expect(makeFailureReport("export", good, identity)).toBeNull();

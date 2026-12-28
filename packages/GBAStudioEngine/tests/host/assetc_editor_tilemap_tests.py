@@ -1,4 +1,7 @@
 import importlib.util
+import io
+import json
+from contextlib import redirect_stderr
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -31,10 +34,17 @@ class EditorTilemapTests(unittest.TestCase):
             with self.subTest(kind=kind):
                 self.assertEqual(self.remap(kind, [0, 1, 2], None), [0x1001, 0x2402, 0x3803])
 
-    def test_editor_indices_reject_a_tile_outside_the_source(self):
+    def test_both_index_bases_reject_the_first_tile_outside_the_source(self):
         for kind in ["topdown", "platformer", "layer", "foreground"]:
-            with self.subTest(kind=kind), self.assertRaises(SystemExit):
-                self.remap(kind, [4])
+            for layout, invalid in [("editor_tiles", 4), (None, 3)]:
+                log = io.StringIO()
+                with self.subTest(kind=kind, layout=layout), redirect_stderr(log), self.assertRaises(SystemExit):
+                    self.remap(kind, [invalid], layout)
+                diagnostic = json.loads(log.getvalue().removeprefix("ERRO_ASSETC "))
+                self.assertEqual(diagnostic["code"], "TILE_SOURCE_OUT_OF_RANGE")
+                self.assertIn(f"tile {invalid}", diagnostic["message"])
+                self.assertIn("3 entradas", diagnostic["message"])
+                self.assertIn("Remapeie", diagnostic["message"])
 
     def test_empty_foreground_cells_do_not_reference_the_first_source_tile(self):
         self.assertEqual(self.remap("foreground", [-1, 0, 1]), [0, 0, 0x1001])
