@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 import importlib.util
+import io
 import math
 import json
 import struct
 import tempfile
 import wave
 import subprocess
+from contextlib import redirect_stderr
 from pathlib import Path
+from unittest.mock import patch
 
 
 ASSETC_PATH = Path(__file__).parents[2] / "tools" / "assetc" / "assetc.py"
@@ -98,11 +101,29 @@ def test_wav_tracker_instrument_pitch_loop_and_fingerprint():
         doc["tracker"][0]["samples"][0]["loop"] = False
         assert "false, 0, 0" in ASSETC.emit_audio_header("music", doc, root)
         source.unlink()
+        log = io.StringIO()
+        with redirect_stderr(log):
+            try:
+                ASSETC.emit_audio_header("music", doc, root)
+                assert False, "missing samples must block generation"
+            except SystemExit as exc:
+                assert "sample.wav" in str(exc)
+        error = json.loads(log.getvalue().removeprefix("ERRO_ASSETC "))
+        assert error["code"] == "MISSING_INPUT" and Path(error["source"]) == source.resolve()
+        assert "Reimporte" in error["message"]
+
+
+def test_unreadable_wav_is_not_a_format_error():
+    log = io.StringIO()
+    with patch.object(ASSETC.wave, "open", side_effect=PermissionError()), redirect_stderr(log):
         try:
-            ASSETC.emit_audio_header("music", doc, root)
-            assert False, "missing samples must block generation"
-        except SystemExit:
-            pass
+            ASSETC.convert_wav_to_pcm8(Path("locked.wav"))
+            assert False, "unreadable samples must block generation"
+        except SystemExit as exc:
+            assert "locked.wav" in str(exc)
+    error = json.loads(log.getvalue().removeprefix("ERRO_ASSETC "))
+    assert error["code"] == "PERMISSION_DENIED"
+    assert "permissão" in error["message"]
 
 
 def test_shared_wav_bank_deduplicates_conversion_and_pcm_without_stale_cache():
@@ -271,5 +292,6 @@ if __name__ == "__main__":
     test_audio_bank_is_shared_by_linked_cpp_translation_units()
     test_shared_wav_bank_deduplicates_conversion_and_pcm_without_stale_cache()
     test_wav_tracker_instrument_pitch_loop_and_fingerprint()
+    test_unreadable_wav_is_not_a_format_error()
     test_filtered_downsampling_rejects_aliasing()
     test_wav_conversion_keeps_headroom_and_supports_32768_hz()

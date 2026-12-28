@@ -17,7 +17,7 @@ import { applyTerrainStroke, saveTerrain, terrainRooms } from "../shared/terrain
 import { setActiveTileLayerMappingInProject } from "../shared/roomsWorkspace/core.js";
 import { createTerrain } from "../shared/terrainShapes.js";
 import { encodeRgbaPng } from "./gifAnimationImport.js";
-import { AssetcInputError, exportFailureDetails } from "./assetcInputError.js";
+import { AssetcInputError, exportFailureDetails, readAssetcInputError } from "./assetcInputError.js";
 
 function legacyWav(channels = 1, bits = 24): Buffer {
   const frameSize = channels * bits / 8;
@@ -326,4 +326,16 @@ it.each([
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+it.each(["MISSING_INPUT", "PERMISSION_DENIED"])("keeps WAV access details local for %s", code => {
+  const source = join(tmpdir(), "privado", "Sino.wav");
+  const diagnostic = JSON.stringify({ code, source, message: "Confira o arquivo." });
+  const error = readAssetcInputError(`ERRO_ASSETC ${diagnostic}\r\n`, tmpdir(), []);
+  expect(error).toBeInstanceOf(AssetcInputError);
+  expect(error?.message).toBe('Arquivo "Sino.wav". Confira o arquivo.');
+  const identity = { editor: "0.1.0-rc.15", platform: process.platform, arch: process.arch };
+  expect(makeFailureReport("export", exportFailureDetails(error), identity)).toEqual({
+    ...identity, schema: 1, id: expect.any(String), stage: "assetc", cause: code
+  });
 });

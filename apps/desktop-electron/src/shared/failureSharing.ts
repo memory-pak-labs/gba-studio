@@ -14,7 +14,8 @@ export type ExportBudgetCause = typeof exportBudgetCauses[number];
 
 export const assetcInputCauses = [
   "INVALID_PNG_DIMENSIONS", "SPRITE_PALETTE_OVERFLOW", "UNSUPPORTED_WAV_BIT_DEPTH", "UNSUPPORTED_WAV_CHANNELS",
-  "ASSET_BUDGET", "INVALID_IMAGE", "INVALID_WAV", "SPRITE_FRAME_MISMATCH", "TILE_SOURCE_OUT_OF_RANGE"
+  "ASSET_BUDGET", "INVALID_IMAGE", "INVALID_WAV", "SPRITE_FRAME_MISMATCH", "TILE_SOURCE_OUT_OF_RANGE",
+  "MISSING_INPUT", "PERMISSION_DENIED"
 ] as const;
 export type AssetcInputCause = typeof assetcInputCauses[number];
 

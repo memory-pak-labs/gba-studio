@@ -3183,6 +3183,12 @@ def convert_wav_to_pcm8(path, target_sample_rate=None):
             frame_count = wav.getnframes()
             compression = wav.getcomptype()
             frames = wav.readframes(frame_count)
+    except FileNotFoundError:
+        reject_asset_input("MISSING_INPUT", path, "WAV ausente. Reimporte o áudio ou restaure o arquivo original.")
+    except PermissionError:
+        reject_asset_input("PERMISSION_DENIED", path, "Sem permissão para ler o WAV. Confira o acesso ao arquivo.")
+    except OSError as exc:
+        raise SystemExit(f"{Path(path).name}: falha de leitura do WAV") from exc
     except (wave.Error, EOFError, struct.error):
         reject_asset_input(
             "INVALID_WAV", path,
