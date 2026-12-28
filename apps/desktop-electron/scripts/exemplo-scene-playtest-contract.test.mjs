@@ -16,6 +16,7 @@ import {
   auditExemploSessionSoak,
   auditExemploInterfaceScenePlaytest,
   auditExemploVisualQualityGate,
+  battleIntroDialogueState,
   resolveTopdownActorFramebufferTarget,
   resolveTopdownCameraPosition,
   resolveTopdownActorFramebufferTargets,
@@ -38,6 +39,22 @@ import {
 const appRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const templatePath = join(appRoot, "default-assets", "templates", "exemplo-gba", "exemplo-gba.gba-project");
 const project = JSON.parse(await readFile(templatePath, "utf8"));
+
+describe("diálogo inicial do Guardião Relé", () => {
+  const showDialogue = { op: 1, status: 2 };
+  const end = { op: 0, status: 1 };
+  const state = (...entries) => ({ eventTrace: { entries } });
+
+  it("permite confirmar páginas até o diálogo terminar", () => {
+    expect(battleIntroDialogueState(state())).toBe("waiting");
+    expect(battleIntroDialogueState(state(showDialogue))).toBe("open");
+    expect(battleIntroDialogueState(state(showDialogue, end))).toBe("closed");
+  });
+
+  it("distingue o fim de uma ação da batalha do fim do diálogo", () => {
+    expect(battleIntroDialogueState(state(showDialogue, end, { op: 148, status: 0 }, end))).toBe("waiting");
+  });
+});
 
 describe("teclas do Play configuradas no projeto", () => {
   it("resolve A e B por aliases separados por vírgula, sem trocar as máscaras", () => {

@@ -86,6 +86,18 @@ export function resolveExemploSmokeFaceButton(controls, action) {
   };
 }
 
+export function battleIntroDialogueState(runtimeState) {
+  const entries = runtimeState?.eventTrace?.entries ?? [];
+  const isDialoguePause = (entry) => entry?.op === 1 && entry.status === 2;
+  const latest = entries.at(-1);
+  // ShowDialogue pauses the opening script. Its next command is End.
+  if (isDialoguePause(latest)) return "open";
+  if (latest?.op === 0 && latest.status === 1 && isDialoguePause(entries.at(-2))) {
+    return "closed";
+  }
+  return "waiting";
+}
+
 export function exemploLaunchContract(exported) {
   const runtime = exported?.runtime_dispatch?.initial_runtime;
   const initialScene = exported?.runtime_dispatch?.initial_scene;
