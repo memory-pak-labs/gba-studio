@@ -13,6 +13,9 @@ import { writeEngineSchemaExport } from "./engineProjectExport.js";
 import { ensureWebExportRomSource } from "./exportWebProject.js";
 import { FailureSharing, makeFailureReport } from "./failureSharing.js";
 import type { FailureReport } from "../shared/failureSharing.js";
+import { applyTerrainStroke, saveTerrain, terrainRooms } from "../shared/terrainPaint.js";
+import { setActiveTileLayerMappingInProject } from "../shared/roomsWorkspace/core.js";
+import { createTerrain } from "../shared/terrainShapes.js";
 import { encodeRgbaPng } from "./gifAnimationImport.js";
 import { AssetcInputError, exportFailureDetails } from "./assetcInputError.js";
 
@@ -280,6 +283,46 @@ it.each(cases)("identifies $filename locally and shares only $cause", async ({ f
       data, romFileName: "teste.gba", projectPath, requireRom: true,
       buildRom: () => Promise.reject(failure)
     })).rejects.toBe(failure);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it.each([
+  ["topdown", "BG2"], ["topdown", "BG1"], ["platformer", "BG2"], ["platformer", "BG1"]
+] as const)("remaps the last source cell of a 32×32 sheet after a %s %s brush stroke", async (sceneType, mapping) => {
+  const root = await mkdtemp(join(tmpdir(), "gbs-terrain-"));
+  try {
+    const filename = "Rocha.png";
+    const engine = resolve("../../packages/GBAStudioEngine");
+    await writeFile(join(root, filename), tiledBackground(4));
+    const terrain = createTerrain("stone", "Pedra", filename, 32, 32, "full");
+    terrain.pieces[0] = 991; // Bottom right 2×2 block ends at cell 1024.
+    const blank = createRoomInProject(buildProjectFromTemplate("empty", { name: "Teste" }), {
+      id: "room", name: "Escarpa", sceneType, width: 30, height: 20
+    });
+    const data = saveTerrain(updateRoomFieldsInProject({
+      ...blank, assets: [{ id: "map", name: filename, kind: "Tileset", relativePath: filename,
+        metadata: { source: filename, width: 256, height: 256 } }]
+    }, "room", { backgroundAssetName: filename }), terrain);
+    const painted = applyTerrainStroke(setActiveTileLayerMappingInProject(data, mapping), "room", { id: terrain.id, tool: "brush", replace: false }, [0]);
+    expect((terrainRooms(painted)[0].tilemap as number[])[31]).toBe(1024);
+    const prepared = prepareEngineProjectExport(painted, { enginePackPath: engine, enginePackVersion: "2.27.0" });
+    expect(prepared.error).toBeUndefined();
+    const contract = prepared.generated!.contract;
+    const room = (sceneType === "topdown" ? contract.topdown_project : contract.platformer_project)!.rooms[0];
+    expect(room.visual_tilemap_layout).toBe("editor_tiles");
+    const tiles = mapping === "BG2" ? room.visual_tiles
+      : sceneType === "topdown" ? contract.topdown_project!.rooms[0].foreground_tiles
+      : contract.platformer_project!.rooms[0].background_layers?.find(layer => layer.layer === "bg1")?.tiles;
+    expect(tiles?.[31]).toBe(1024);
+    const destination = join(root, "Exportação");
+    await writeEngineSchemaExport({
+      destination, prepared: prepared.generated!, projectPath: join(root, "Projeto.gba-project"),
+      assetcPath: join(engine, "tools/assetc/assetc.py")
+    });
+    const pack = JSON.parse(await readFile(join(destination, "asset_pack_report.json"), "utf8"));
+    expect(pack).toMatchObject({ ok: true, allocations: [{ resources: { bg_tiles: 4 } }] });
   } finally {
     await rm(root, { recursive: true, force: true });
   }

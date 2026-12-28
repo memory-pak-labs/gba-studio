@@ -26,6 +26,16 @@ function numericTileValues(tilemap: unknown): number[] {
     .map(Math.floor);
 }
 
+// An authored ID names a cell before assetc packs duplicate and flipped tiles.
+// The hardware index limit applies to the packed result, not to the source position.
+function sourceCells(asset: Record<string, unknown> | undefined): number | undefined {
+  const metadata = asset?.metadata as Record<string, unknown> | undefined;
+  const width = Number(metadata?.width);
+  const height = Number(metadata?.height);
+  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 8 || height < 8) return undefined;
+  return Math.floor(width / 8) * Math.floor(height / 8);
+}
+
 function auditTileValues(roomLabel: string, tilemap: unknown, warnings: Set<string>, sourceCellCount?: number): void {
   const values = numericTileValues(tilemap);
   if (values.length === 0) return;
@@ -38,9 +48,9 @@ function auditTileValues(roomLabel: string, tilemap: unknown, warnings: Set<stri
   const positive = values.filter((value) => value >= 0);
   if (positive.length === 0) return;
 
-  const maxTileId = Math.max(...positive);
+  const maxTileId = positive.reduce((max, value) => Math.max(max, value), 0);
   if (sourceCellCount !== undefined) {
-    if (maxTileId > sourceCellCount) warnings.add(`Piso afim referencia celula fora da imagem fonte (${roomLabel}: max=${maxTileId}, cells=${sourceCellCount})`);
+    if (maxTileId > sourceCellCount) warnings.add(`${roomLabel} usa o tile ${maxTileId}, mas a imagem possui ${sourceCellCount} células.`);
   } else if (maxTileId > tilemapGbaMaxTileIndex) {
     warnings.add(`${tilemapAuditWarningLabels.tileIndexAboveHardwareLimit} (${roomLabel}: max=${maxTileId})`);
   }
@@ -48,19 +58,45 @@ function auditTileValues(roomLabel: string, tilemap: unknown, warnings: Set<stri
 
 export function auditProjectTilemapWarnings(data: GBAProjectData): string[] {
   const warnings = new Set<string>();
+  const assets = projectArray(data, "assets");
 
-  projectArray(data, "scenas").forEach((room, index) => {
+  const scenes = projectArray(data, "scenas");
+  const rooms = scenes.length ? scenes : projectArray(data, "rooms");
+  rooms.forEach((room, index) => {
     const label = roomName(room, index);
-    const runtime=room.runtime as Record<string,unknown> | undefined;
-    const config=runtime?.config as Record<string,unknown> | undefined;
-    const visuals=config?.pseudo3dVisuals as Record<string,unknown> | undefined;
-    const source=runtime?.type === "racing" && config?.presentation === "pseudo3d" && config?.topdownTrack
-      ? projectArray(data,"assets").find(a=>a.name===visuals?.floorTilemapId || a.id===visuals?.floorTilemapId) : undefined;
-    const metadata=source?.metadata as Record<string,unknown> | undefined;
-    const sourceCells=metadata && Number(metadata.width)>0 && Number(metadata.height)>0
-      ? Math.floor(Number(metadata.width)/8)*Math.floor(Number(metadata.height)/8) : undefined;
-    // Affine editor IDs address source PNG cells (1-based), before assetc deduplication.
-    auditTileValues(label, room.tilemap, warnings,sourceCells);
+    const runtime = room.runtime as Record<string, unknown> | undefined;
+    const config = runtime?.config as Record<string, unknown> | undefined;
+    const visuals = config?.pseudo3dVisuals as Record<string, unknown> | undefined;
+    const affine = runtime?.type === "racing" && config?.presentation === "pseudo3d" && config?.topdownTrack;
+    const editable = (room.sceneType === "topdown" || room.sceneType === "platformer") &&
+      room.tilemapIndexBase === 1 && room.gbStudioUseBackgroundLayout !== true;
+    if (affine) {
+      const floor = assets.find(a => a.name === visuals?.floorTilemapId || a.id === visuals?.floorTilemapId);
+      auditTileValues(label, room.tilemap, warnings, sourceCells(floor));
+    } else if (editable) {
+      const auditSheet = (name: unknown, mapping: string, tiles: unknown) => {
+        const sheet = typeof name === "string" && name ? assets.find(a => a.name === name) : undefined;
+        const cells = sourceCells(sheet);
+        const layer = `${label}/${mapping}`;
+        auditTileValues(cells === undefined ? layer : `${layer} · ${name}`, tiles, warnings, cells);
+      };
+      // The composite preview may hide a cell or combine different sheets.
+      const tileLayers = projectArray(room, "tileLayers");
+      if (!tileLayers.some(layer => layer.mapping === "BG2" && Array.isArray(layer.tilemap))) {
+        auditSheet(room.backgroundAssetName, "BG2", room.tilemap);
+      }
+      for (const layer of tileLayers) {
+        const mapping = String(layer.mapping);
+        if (mapping !== "BG2" && mapping !== "BG1" && !(mapping === "BG3" && room.sceneType === "platformer")) continue;
+        const source = Array.isArray(layer.tileSourceAssetNames)
+          ? layer.tileSourceAssetNames.find(value => typeof value === "string" && value.trim()) : undefined;
+        const sheet = room.sceneType === "topdown" ? room.backgroundAssetName
+          : source ?? (mapping === "BG2" ? room.backgroundAssetName : undefined);
+        auditSheet(sheet, mapping, layer.tilemap);
+      }
+    } else {
+      auditTileValues(label, room.tilemap, warnings);
+    }
 
     const layers = room.layers;
     if (!Array.isArray(layers)) return;
