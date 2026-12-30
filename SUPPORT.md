@@ -1,6 +1,11 @@
 # Suporte e colaboração
 
-O GBA Studio está em beta. Use os canais deste repositório:
+O GBA Studio está em beta. Para começar, consulte o [guia do site oficial](https://gbastudio.dev.br/guia).
+Para conversar com outros criadores, entre no [Discord do GBA Studio](https://discord.gg/cfxCkryC3)
+ou visite o [Reddit](https://www.reddit.com/r/gbastudio/). O menu **Ajuda → Links oficiais**
+reúne [todos os canais do projeto](README.md#comunidade-e-links-oficiais).
+
+Use os canais abaixo para registrar pedidos que precisam de acompanhamento.
 
 - Dúvidas de uso e propostas amplas: [Discussions](https://github.com/memory-pak-labs/gba-studio/discussions).
 - Bugs reproduzíveis e melhorias específicas: [Issues](https://github.com/memory-pak-labs/gba-studio/issues).

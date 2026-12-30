@@ -17,6 +17,7 @@ import { buildProjectRomArtifact } from "./webRomPipeline.js";
 import { launchRomInEmulator } from "./launchRomInEmulator.js";
 import { openRomPlayerWindow, resolveWebPlayerRoot } from "./romPlayerWindow.js";
 import { controlRomPlayerRecording } from "./romPlayerRecording.js";
+import { openEditorLink } from "./officialLinks.js";
 import { installAppMenu } from "./appMenu.js";
 import { createProjectSaveQueue } from "./projectSaveQueue.js";
 import { writeEngineSchemaExport } from "./engineProjectExport.js";
@@ -115,6 +116,10 @@ function showLocalizedOpenDialog(options: OpenDialogOptions) {
 function showLocalizedSaveDialog(options: SaveDialogOptions) {
   return dialog.showSaveDialog(localizeNativeDialog({ buttonLabel: "Salvar", ...options }, appLocale));
 }
+ipcMain.handle(ipcChannels.openOfficialLink, (event, id: unknown) =>
+  openEditorLink(event, targetWindow()?.webContents, id)
+);
+
 ipcMain.handle(ipcChannels.setAppLocale, (_event, locale: unknown) => {
   if (!isAppLocale(locale)) throw new Error("Unsupported application locale.");
   appLocale = locale;

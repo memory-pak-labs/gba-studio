@@ -51,3 +51,15 @@ describe("settings presentation localization", () => {
     expect(screen.getByRole("button", { name: "Open Offline translation" })).toBeInTheDocument();
   });
 });
+
+it("finds the official links in Interface by channel name or localized section title", () => {
+  window.localStorage.setItem("gbaStudio.locale", "en-US");
+  render(<StudioI18nProvider><SettingsWorkspace presentation={deriveSettingsWorkspacePresentation({ settings: {} })} {...handlers} /></StudioI18nProvider>);
+  for (const query of ["discord", "official links", "youtube", "itch.io"]) {
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: query } });
+    const result = screen.getByRole("button", { name: "Open Community and official links" });
+    fireEvent.click(result);
+    const channel = query === "official links" ? "Website" : new RegExp(query, "i");
+    expect(screen.getByRole("button", { name: channel })).toHaveFocus();
+  }
+});

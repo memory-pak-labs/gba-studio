@@ -6,6 +6,7 @@ import { EXEMPLO_GBA_SCENE_COUNT, projectTemplateDefinitions, type ProjectTempla
 import { welcomeIconURL } from "./brandingAssets";
 import { StudioLanguageSwitcher, useStudioI18n, type StudioTranslationKey } from "./i18n";
 import { StudioThemeToggle } from "./StudioThemeToggle";
+import { OfficialLinks } from "./OfficialLinks";
 import { WelcomeCreditsModal } from "./WelcomeCreditsModal";
 
 interface WelcomeScreenProps {
@@ -189,6 +190,7 @@ export function WelcomeScreen({
             );
           })}
         </div>
+        <OfficialLinks heading="h2" />
         <p className="welcome-footer">
           {t("welcome.footer")}
         </p>
